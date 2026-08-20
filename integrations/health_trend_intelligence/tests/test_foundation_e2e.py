@@ -1269,9 +1269,13 @@ def test_pinned_config_anchor_rejects_hard_link(
     )
 
 
-def test_boundary_cli_allows_untracked_business_json_outside_config_paths(
+def test_boundary_profiles_handle_untracked_business_json_explicitly(
     boundary_run: SyntheticRun,
+    boundary_module: ModuleType,
 ) -> None:
+    relative_path = b"task8-r2-probe/business/record.json"
+    assert not boundary_module._is_protected_repository_file(relative_path)
+
     probe_directory = PROJECT_ROOT / "task8-r2-probe" / "business"
     probe = probe_directory / "record.json"
     assert not probe_directory.parent.exists()
@@ -1289,7 +1293,16 @@ def test_boundary_cli_allows_untracked_business_json_outside_config_paths(
         probe_directory.rmdir()
         probe_directory.parent.rmdir()
 
-    assert completed.returncode == 0, completed.stderr.decode("utf-8", errors="replace")
+    if CHECKOUT_AUDIT_PROFILE == "clean-checkout-validation":
+        assert completed.returncode != 0
+        assert completed.stdout == b""
+        assert completed.stderr.replace(b"\r\n", b"\n") == (
+            b"boundary_verification_failed\n"
+        )
+    else:
+        assert completed.returncode == 0, completed.stderr.decode(
+            "utf-8", errors="replace"
+        )
 
 
 def test_boundary_cli_rejects_repository_raw_even_when_untracked(
