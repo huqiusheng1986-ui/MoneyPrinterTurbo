@@ -33,6 +33,7 @@ CURRENT_WORKTREE_AUDIT = "current-worktree-audit"
 CLEAN_CHECKOUT_VALIDATION = "clean-checkout-validation"
 AUDIT_PROFILES = (CURRENT_WORKTREE_AUDIT, CLEAN_CHECKOUT_VALIDATION)
 PINNED_TASK8_BASE = "f5f6d900b78cc583272d3f29bb1c6e3976b1109e"
+PINNED_FOUNDATION_PHASE_COMMIT = "fab909b6d15ea7308b06df471204560ae07f7302"
 PINNED_MEDIA_CRAWLER_COMMIT = "d6f7c5bb906b6dac40ddf343ef9e26438a3de092"
 PINNED_MANUAL_DELETION_COUNT = 240
 PINNED_MANUAL_DELETION_SHA256 = (
@@ -700,34 +701,55 @@ def _scan_repository_disk(
     return raw_found, protected_untracked
 
 
-def _assert_task8_repository_boundary(repo_root: Path, audit_profile: str) -> bool:
-    if _git_text(repo_root, "rev-parse", "--show-prefix"):
-        raise BoundaryFailure
+def _pinned_foundation_changed_paths(repo_root: Path) -> tuple[bytes, ...]:
     _run_git(repo_root, "cat-file", "-e", f"{PINNED_TASK8_BASE}^{{commit}}")
+    _run_git(
+        repo_root,
+        "cat-file",
+        "-e",
+        f"{PINNED_FOUNDATION_PHASE_COMMIT}^{{commit}}",
+    )
     if (
         _git_status_code(
             repo_root,
             "merge-base",
             "--is-ancestor",
             PINNED_TASK8_BASE,
+            PINNED_FOUNDATION_PHASE_COMMIT,
+        )
+        != 0
+    ):
+        raise BoundaryFailure
+    if (
+        _git_status_code(
+            repo_root,
+            "merge-base",
+            "--is-ancestor",
+            PINNED_FOUNDATION_PHASE_COMMIT,
             "HEAD",
         )
         != 0
     ):
         raise BoundaryFailure
-
-    changed_payload = tuple(
+    return tuple(
         path
         for path in _run_git(
             repo_root,
             "diff",
             "--name-only",
             "-z",
-            f"{PINNED_TASK8_BASE}..HEAD",
+            f"{PINNED_TASK8_BASE}..{PINNED_FOUNDATION_PHASE_COMMIT}",
             "--",
         ).split(b"\0")
         if path
     )
+
+
+def _assert_task8_repository_boundary(repo_root: Path, audit_profile: str) -> bool:
+    if _git_text(repo_root, "rev-parse", "--show-prefix"):
+        raise BoundaryFailure
+
+    changed_payload = _pinned_foundation_changed_paths(repo_root)
     changed_paths = set(changed_payload)
     if (
         not TASK8_REQUIRED_PATHS <= changed_paths

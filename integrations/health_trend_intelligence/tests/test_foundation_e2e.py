@@ -661,6 +661,33 @@ def test_current_profile_media_crawler_root_uses_git_common_checkout(
     )
 
 
+def test_repository_scope_is_anchored_to_completed_foundation_phase(
+    boundary_module: ModuleType,
+) -> None:
+    checked_repo = boundary_module._existing_absolute_directory(PROJECT_ROOT)
+    head = subprocess.run(
+        [
+            "git",
+            "-c",
+            f"safe.directory={PROJECT_ROOT.as_posix()}",
+            "-C",
+            str(PROJECT_ROOT),
+            "rev-parse",
+            "HEAD",
+        ],
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout.strip()
+
+    assert head != boundary_module.PINNED_FOUNDATION_PHASE_COMMIT
+    changed_paths = set(
+        boundary_module._pinned_foundation_changed_paths(checked_repo.resolved)
+    )
+    assert boundary_module.TASK8_REQUIRED_PATHS <= changed_paths
+    assert changed_paths <= boundary_module.FINAL_FIX_ALLOWED_PATHS
+
+
 def test_boundary_cli_requires_explicit_audit_profile(tmp_path: Path) -> None:
     run = _run_synthetic_pipeline(tmp_path / "profile-required")
     command = _boundary_command(run)
