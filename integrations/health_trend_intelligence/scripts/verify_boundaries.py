@@ -981,15 +981,36 @@ def _tree_snapshot(path: Path) -> dict[str, tuple[int, str]]:
     return snapshot
 
 
+def _expected_media_crawler_root(repo_root: CheckedDirectory) -> Path:
+    common_relative = Path(
+        _git_text(
+            repo_root.resolved,
+            "rev-parse",
+            "--path-format=relative",
+            "--git-common-dir",
+        )
+    )
+    if common_relative.is_absolute() or common_relative.drive:
+        raise BoundaryFailure
+    common_candidate = Path(
+        os.path.abspath(os.fspath(repo_root.lexical / common_relative))
+    )
+    common_directory = _existing_absolute_directory(common_candidate)
+    if common_directory.resolved.name != ".git":
+        raise BoundaryFailure
+    primary_checkout = _existing_absolute_directory(common_directory.resolved.parent)
+    return Path(
+        os.path.abspath(os.fspath(primary_checkout.resolved.parent / "MediaCrawler"))
+    )
+
+
 def _assert_media_crawler_boundary(
     repo_root: CheckedDirectory,
     media_root: CheckedDirectory,
     audit_profile: str,
 ) -> tuple[str, bool]:
     if audit_profile == CURRENT_WORKTREE_AUDIT:
-        expected = Path(
-            os.path.abspath(os.fspath(repo_root.lexical.parents[2] / "MediaCrawler"))
-        )
+        expected = _expected_media_crawler_root(repo_root)
         if _normalized_path(media_root.lexical) != _normalized_path(expected):
             raise BoundaryFailure
     elif audit_profile != CLEAN_CHECKOUT_VALIDATION:

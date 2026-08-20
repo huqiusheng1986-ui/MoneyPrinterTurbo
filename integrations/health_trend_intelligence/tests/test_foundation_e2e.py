@@ -27,7 +27,20 @@ from health_trend_intelligence.privacy import PrivacyHasher
 from health_trend_intelligence.storage import DataLayout
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-MEDIA_CRAWLER_ROOT = PROJECT_ROOT.parents[2] / "MediaCrawler"
+
+
+def _locate_fixture_media_crawler_root(project_root: Path) -> Path:
+    matches = [
+        candidate
+        for parent in project_root.parents
+        if (candidate := parent / "MediaCrawler").is_dir()
+    ]
+    if len(matches) != 1:
+        raise RuntimeError("expected exactly one MediaCrawler sibling repository")
+    return matches[0]
+
+
+MEDIA_CRAWLER_ROOT = _locate_fixture_media_crawler_root(PROJECT_ROOT)
 BOUNDARY_SCRIPT = (
     PROJECT_ROOT
     / "integrations"
@@ -44,6 +57,36 @@ SNAPSHOT = datetime(2026, 4, 20, 12, tzinfo=timezone(timedelta(hours=8)))
 HASH_KEY = b"task8-completely-synthetic-hash-key-v1"
 EXPECTED_DISCLAIMER = "该包只是选题情报，不是医学事实来源或可直接发布的脚本。"
 EXPECTED_MEDICAL_RISK_FLAG = "medical_claim_unverified"
+
+
+def _checkout_audit_profile() -> str:
+    completed = subprocess.run(
+        [
+            "git",
+            "-c",
+            f"safe.directory={PROJECT_ROOT.as_posix()}",
+            "-C",
+            str(PROJECT_ROOT),
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=no",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise RuntimeError("unable to determine checkout audit profile")
+    deleted_manual_pack_files = sum(
+        field.startswith(b" D ") and b"/04_grok_batch/manual_pack/" in field[3:]
+        for field in completed.stdout.split(b"\0")
+    )
+    if deleted_manual_pack_files == MANUAL_DELETION_COUNT:
+        return "current-worktree-audit"
+    return "clean-checkout-validation"
+
+
+CHECKOUT_AUDIT_PROFILE = _checkout_audit_profile()
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,7 +317,7 @@ def _jsonl(path: Path) -> list[dict[str, object]]:
 def _boundary_command(
     run: SyntheticRun,
     *,
-    audit_profile: str = "current-worktree-audit",
+    audit_profile: str = CHECKOUT_AUDIT_PROFILE,
     repo_root: Path = PROJECT_ROOT,
 ) -> list[str]:
     return [
@@ -606,6 +649,16 @@ def test_boundary_cli_is_canonical_fail_closed_and_payload_safe(tmp_path: Path) 
     )
     assert rejected.returncode != 0
     assert str(tmp_path).encode("utf-8") not in rejected.stdout + rejected.stderr
+
+
+def test_current_profile_media_crawler_root_uses_git_common_checkout(
+    boundary_module: ModuleType,
+) -> None:
+    checked_repo = boundary_module._existing_absolute_directory(PROJECT_ROOT)
+
+    assert boundary_module._expected_media_crawler_root(checked_repo) == (
+        MEDIA_CRAWLER_ROOT.resolve()
+    )
 
 
 def test_boundary_cli_requires_explicit_audit_profile(tmp_path: Path) -> None:
