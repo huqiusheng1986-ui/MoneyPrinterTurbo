@@ -624,7 +624,7 @@ def test_boundary_cli_is_canonical_fail_closed_and_payload_safe(tmp_path: Path) 
     report = load_unique_json(completed.stdout)
     assert completed.stdout == canonical_json_bytes(report)
     assert report == {
-        "audit_profile": "current-worktree-audit",
+        "audit_profile": CHECKOUT_AUDIT_PROFILE,
         "approved_verified": True,
         "credentials_detected": False,
         "curated_verified": True,
