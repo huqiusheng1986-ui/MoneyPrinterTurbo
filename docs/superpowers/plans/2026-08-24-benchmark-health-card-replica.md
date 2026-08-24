@@ -54,7 +54,24 @@
 - [ ] Implement minimal rewrite types and fail-closed safety/originality validation, reusing existing health-content forbidden-expression policy where available.
 - [ ] Run tests and commit with `feat: gate benchmark topic rewrites`.
 
-### Task 3: Replica-style original card rendering and episode assembly
+### Task 3: Sanitized wx_channel export adapter
+
+**Files:**
+- Create: `app/services/wx_channel_benchmark_import.py`
+- Create: `test/services/test_wx_channel_benchmark_import.py`
+- Create: `09_泛健康日更/templates/wx-channel-import-policy-v1.json`
+
+**Interfaces:**
+- Consumes: an explicit local `wx_channel` JSON or CSV export path
+- Produces: `import_wx_channel_export(path: Path) -> SanitizedBenchmarkImport`
+
+- [ ] Write failing tests for standard JSON/CSV records, stable hashed public IDs, duplicate removal, comment aggregate counts and local reference SHA-256.
+- [ ] Add adversarial failing tests proving that `url`, `key`, `decryptorPrefix`, cookies, authorization headers, device/account binding data and raw commenter identifiers never appear in serialized output or logs; path escapes and live HTTP/Hub endpoints are rejected.
+- [ ] Run `pytest test/services/test_wx_channel_benchmark_import.py -q` and verify the failures are caused by the missing adapter.
+- [ ] Implement an offline-only parser and strict allow-list serializer. Do not install, launch or call `wx_channel`; do not retain raw media bytes. Convert imported records into Task 1 catalog candidates after Task 1 validation.
+- [ ] Run the focused test plus catalog and health-content regressions; commit with `feat: import sanitized wx channel exports`.
+
+### Task 4: Replica-style original card rendering and episode assembly
 
 **Files:**
 - Create: `app/services/benchmark_card_renderer.py`
@@ -72,7 +89,7 @@
 - [ ] Implement deterministic Pillow cards using a cream textured background, deep-teal headings and original accent geometry. Do not render benchmark branding; do not accept benchmark raster assets. Assemble image clips through the existing video stack, allowing only cut/fade/slow-scale transitions.
 - [ ] Run both new test files plus `test/services/test_video.py` and commit with `feat: render benchmark-style original card episodes`.
 
-### Task 4: Review pack, idempotent orchestration and sample
+### Task 5: Review pack, idempotent orchestration and sample
 
 **Files:**
 - Create: `app/services/benchmark_replica_pipeline.py`
@@ -82,7 +99,7 @@
 - Generate: `09_泛健康日更/work/benchmark-replica-v1/sample-001/`
 
 **Interfaces:**
-- Consumes: catalog, approved evidence, optional local voice/BGM
+- Consumes: catalog or sanitized `wx_channel` import, approved evidence, optional local voice/BGM
 - Produces: sample artifacts and `review-pack-v1.json`
 
 - [ ] Write failing tests for highest-ranked safe selection, red-topic exclusion, independent failure recording, resumable/idempotent reruns, artifact hashes, originality receipt, medical evidence receipt and a hard-coded false publication flag.
