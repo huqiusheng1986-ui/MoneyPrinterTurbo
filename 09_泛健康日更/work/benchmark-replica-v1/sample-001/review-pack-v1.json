@@ -41,6 +41,7 @@
   "publication_capability": "not_implemented",
   "render_receipt": null,
   "request_sha256": "e95fb3ba6228cefc00d9f29d8d5e0e3344dd4ce73a902181305d183130fa5fc7",
+  "review_lifecycle": "pending_created",
   "review_tasks": [
     "human_medical_review",
     "rights_and_originality_review",

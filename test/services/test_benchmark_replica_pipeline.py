@@ -145,6 +145,37 @@ def _approved_output(tmp_path: Path) -> tuple[object, dict[str, object], Path]:
     return source, approved, output
 
 
+def _upgraded_output(tmp_path: Path) -> tuple[object, dict[str, object], Path]:
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    output = tmp_path / "upgraded"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=output,
+    )
+    evidence = json.loads(
+        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
+    )
+    approved = _approve_authoring(pending, evidence["review_subject_sha256"])
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": approved},
+        output_dir=output,
+        fps=1,
+    )
+    return source, approved, output
+
+
+def _update_artifact_binding(
+    pack: dict[str, object], output: Path, relative: str
+) -> None:
+    path = output / Path(relative)
+    artifact = next(item for item in pack["artifacts"] if item["path"] == relative)
+    artifact["sha256"] = _file_sha256(path)
+    artifact["bytes"] = path.stat().st_size
+
+
 def test_pipeline_selects_highest_ranked_safe_topic_and_excludes_red(tmp_path: Path):
     """A red metric winner or selecting a lower safe metric must fail this test."""
     source = _catalog(
@@ -755,6 +786,263 @@ def test_valid_looking_transition_history_tampering_is_rejected(tmp_path: Path):
             artifact["bytes"] = history_bytes
     pack["transition_history"]["sha256"] = history_hash
     pack["transition_history"]["bytes"] = history_bytes
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+@pytest.mark.parametrize(
+    "summary_key",
+    (
+        "selected_topic",
+        "originality_receipt",
+        "medical_evidence_receipt",
+    ),
+)
+def test_resealed_extra_approval_like_field_in_pending_summary_is_rejected(
+    tmp_path: Path, summary_key: str
+):
+    """Nested summaries are closed schemas, not extension points for approval."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    authoring = _authoring()
+    output = tmp_path / "pending"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": authoring},
+        output_dir=output,
+    )
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack[summary_key]["human_approved"] = True
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": authoring},
+            output_dir=output,
+        )
+
+
+@pytest.mark.parametrize("summary_key", ("draft", "render_receipt"))
+def test_resealed_extra_field_in_fresh_approved_summary_is_rejected(
+    tmp_path: Path, summary_key: str
+):
+    """Fresh-approved render summaries also use exact nested schemas."""
+    source, approved, output = _approved_output(tmp_path)
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack[summary_key]["human_approved"] = True
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+def test_resealed_extra_field_in_upgrade_transition_summary_is_rejected(
+    tmp_path: Path,
+):
+    """Upgrade history summaries reject approval-like extension fields."""
+    source, approved, output = _upgraded_output(tmp_path)
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack["transition_history"]["human_approved"] = True
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+def test_transition_count_rejects_boolean_integer_alias(tmp_path: Path):
+    """Python's bool/int equality cannot bypass the exact summary type contract."""
+    source, approved, output = _upgraded_output(tmp_path)
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack["transition_history"]["transition_count"] = True
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+def test_resealed_upgrade_cannot_delete_history_and_prior_state_rows(tmp_path: Path):
+    """An upgraded output cannot be relabelled as a history-free fresh approval."""
+    source, approved, output = _upgraded_output(tmp_path)
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    removed_paths = {
+        item["path"]
+        for item in pack["artifacts"]
+        if item["path"] == "transition-history-v1.json"
+        or item["path"].startswith("prior-state/")
+    }
+    assert removed_paths == {
+        "transition-history-v1.json",
+        "prior-state/review-pack-v1.json",
+        "prior-state/review-pack-manifest-v1.json",
+    }
+    for relative in removed_paths:
+        (output / Path(relative)).unlink()
+    pack["artifacts"] = [
+        item for item in pack["artifacts"] if item["path"] not in removed_paths
+    ]
+    pack["transition_history"] = None
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+def test_fresh_approved_output_rejects_prior_state_without_transition(tmp_path: Path):
+    """Fresh approval is an exact distinct state, not a partial upgrade state."""
+    source, approved, output = _approved_output(tmp_path)
+    prior = output / "prior-state" / "review-pack-v1.json"
+    prior.parent.mkdir()
+    prior.write_text("{}", encoding="utf-8")
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack["artifacts"].append(
+        {
+            "path": "prior-state/review-pack-v1.json",
+            "sha256": _file_sha256(prior),
+            "bytes": prior.stat().st_size,
+        }
+    )
+    pack["artifacts"].sort(key=lambda item: item["path"])
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+def test_resealed_arbitrary_prior_hashes_are_rejected_against_preserved_bytes(
+    tmp_path: Path,
+):
+    """Syntactically valid hashes cannot replace the measured pending state."""
+    source, approved, output = _upgraded_output(tmp_path)
+    history_path = output / "transition-history-v1.json"
+    history = json.loads(history_path.read_text(encoding="utf-8"))
+    history["transitions"][0]["prior_request_sha256"] = "a" * 64
+    history["transitions"][0]["prior_review_pack_sha256"] = "b" * 64
+    history_path.write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    _update_artifact_binding(pack, output, "transition-history-v1.json")
+    history_artifact = next(
+        item
+        for item in pack["artifacts"]
+        if item["path"] == "transition-history-v1.json"
+    )
+    pack["transition_history"] = {
+        **history_artifact,
+        "transition_count": 1,
+    }
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+@pytest.mark.parametrize("target", ("pack", "nested_summary", "manifest"))
+def test_resealed_tampered_preserved_prior_bundle_is_rejected(
+    tmp_path: Path, target: str
+):
+    """The preserved pending pack and its original detached seal stay immutable."""
+    source, approved, output = _upgraded_output(tmp_path)
+    prior_pack_path = output / "prior-state" / "review-pack-v1.json"
+    prior_manifest_path = output / "prior-state" / "review-pack-manifest-v1.json"
+    assert prior_pack_path.is_file() and prior_manifest_path.is_file()
+    if target in {"pack", "nested_summary"}:
+        prior_pack = json.loads(prior_pack_path.read_text(encoding="utf-8"))
+        if target == "pack":
+            prior_pack["public_title"] = "被改写的历史标题"
+        else:
+            prior_pack["originality_receipt"]["path"] = (
+                "medical-evidence-receipt-v1.json"
+            )
+        prior_pack_path.write_text(
+            json.dumps(prior_pack, ensure_ascii=False), encoding="utf-8"
+        )
+        prior_manifest = json.loads(prior_manifest_path.read_text(encoding="utf-8"))
+        prior_manifest["review_pack_sha256"] = _file_sha256(prior_pack_path)
+        prior_manifest["review_pack_bytes"] = prior_pack_path.stat().st_size
+        prior_manifest_path.write_text(
+            json.dumps(prior_manifest, ensure_ascii=False), encoding="utf-8"
+        )
+    else:
+        prior_manifest = json.loads(prior_manifest_path.read_text(encoding="utf-8"))
+        prior_manifest["human_approved"] = True
+        prior_manifest_path.write_text(
+            json.dumps(prior_manifest, ensure_ascii=False), encoding="utf-8"
+        )
+
+    history_path = output / "transition-history-v1.json"
+    history = json.loads(history_path.read_text(encoding="utf-8"))
+    transition = history["transitions"][0]
+    transition["prior_review_pack_sha256"] = _file_sha256(prior_pack_path)
+    transition["prior_review_pack_bytes"] = prior_pack_path.stat().st_size
+    transition["prior_review_pack_manifest_sha256"] = _file_sha256(prior_manifest_path)
+    transition["prior_review_pack_manifest_bytes"] = prior_manifest_path.stat().st_size
+    history_path.write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
+
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    for relative in (
+        "prior-state/review-pack-v1.json",
+        "prior-state/review-pack-manifest-v1.json",
+        "transition-history-v1.json",
+    ):
+        _update_artifact_binding(pack, output, relative)
+    history_artifact = next(
+        item
+        for item in pack["artifacts"]
+        if item["path"] == "transition-history-v1.json"
+    )
+    pack["transition_history"] = {**history_artifact, "transition_count": 1}
     pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
     _reseal_pack(output)
 

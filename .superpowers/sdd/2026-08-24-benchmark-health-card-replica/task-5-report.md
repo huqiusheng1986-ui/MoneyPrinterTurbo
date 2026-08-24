@@ -251,3 +251,80 @@ The software verifies receipt structure and exact subject/byte binding, but it
 cannot independently establish a reviewer's identity or clinical credentials.
 The production sample therefore remains pending until an explicit valid human
 medical approval is supplied. No publishing or upload capability exists.
+
+## Fix round 2 — closed nested schemas and immutable upgrade provenance
+
+### Findings resolved
+
+- Closed every structured review-pack summary schema. `selected_topic`,
+  originality and medical receipt summaries, draft, Task 4 render receipt,
+  transition summary, artifact rows, failure rows, and the top-level pack now
+  require exact field sets and concrete value types. Resealed fields such as
+  `human_approved: true` are rejected instead of ignored.
+- Added the exact `review_lifecycle` state contract:
+  - `pending_created` requires only the four canonical pending artifacts and no
+    draft or transition.
+  - `fresh_approved` requires render artifacts but forbids transition/prior-state
+    artifacts.
+  - `pending_upgrade` requires transition history and both preserved prior-state
+    artifacts.
+- A pending-to-approved upgrade now copies the exact prior
+  `review-pack-v1.json` and its exact detached manifest bytes into fixed
+  `prior-state/` artifact paths before rendering. Both are included in the
+  current pack's artifact manifest.
+- Transition history records and validates the fixed prior paths, SHA-256 values,
+  byte counts, prior and approved request hashes, and approval review-subject
+  hash. Verification measures the preserved bytes, validates the preserved
+  detached manifest against the preserved pack, and validates the prior pending
+  pack's exact state and nested receipt-to-artifact bindings.
+- Deleting transition history and all of its artifact rows cannot relabel an
+  upgraded output as fresh approval because `review_lifecycle` remains an exact
+  mandatory state marker.
+- Fresh approved outputs remain supported as a deliberately distinct state and
+  contain neither transition history nor prior-state artifacts.
+
+### Adversarial TDD record
+
+The initial reviewer-probe run produced seven expected RED failures: extra
+approval-like fields survived in two receipt summaries; upgrade history deletion
+could erase provenance; a fresh approved pack accepted an orphan prior-state
+artifact; arbitrary valid 64-hex prior hashes were not measured against old
+bytes; and no preserved prior pack/manifest existed. Four already-secured draft,
+render, selected-topic, and transition-summary probes passed.
+
+After the first GREEN pass, a further test changed a nested receipt summary
+inside the preserved prior pack while consistently resealing the prior manifest,
+transition artifact, current pack, and detached current seal. It failed RED and
+then passed after prior receipt summaries were cross-bound to the prior pack's
+artifact rows. A final type-confusion probe demonstrated that Python considers
+`true == 1`; `transition_count: true` was initially accepted, then rejected by
+an explicit non-boolean integer check.
+
+Final Task 5 focused verification:
+
+```text
+39 passed in 115.79s
+```
+
+Remaining benchmark catalog/rewrite/import/render/CLI regressions:
+
+```text
+154 passed, 1 skipped, 10 warnings in 50.65s
+```
+
+Combined final benchmark result: 193 passed, 1 skipped. The ten warnings are the
+pre-existing Pydantic V2 class-config deprecations in `app/models/schema.py`.
+Ruff check and formatting checks passed for both affected Python files.
+
+### Real sample and boundary
+
+The real `sample-001` was regenerated with `review_lifecycle:
+pending_created`. Its detached manifest was regenerated for the new pack bytes;
+it remains `pending_human_review`, `automatic_publishing: false`, and contains
+zero MP4 files.
+
+These hashes provide deterministic local integrity and cross-binding, not a
+secret signature. A fully coordinated attacker able to rewrite every artifact,
+every manifest, the lifecycle marker, and all detached roots is outside this
+local-hash threat model. Reviewer identity/credentials still require external
+human process and the production sample remains pending.
