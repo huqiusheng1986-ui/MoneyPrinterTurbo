@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import tempfile
 from typing import Any, Iterable, Mapping
 import unicodedata
@@ -21,12 +22,16 @@ from urllib.parse import urlparse
 
 from app.services.benchmark_topic_catalog import (
     BenchmarkCatalog,
+    BenchmarkTopic,
     CatalogValidationError,
     contains_media_location,
     load_benchmark_catalog,
 )
 from app.services.benchmark_rewrite import (
-    compute_normalized_comparison_text_sha256,
+    MAX_ORIGINALITY_SOURCE_FINGERPRINTS,
+    RewriteValidationError,
+    compute_normalized_12gram_sha256s,
+    validate_normalized_12gram_sha256s,
 )
 
 
@@ -42,6 +47,27 @@ _WINDOWS_RESERVED_NAMES = frozenset(
 _FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
 _COMMENT_ID_FIELDS = ("comment_id", "commentId")
 _COMMENTER_ID_FIELDS = ("commenter_id", "commenterId")
+_SANITIZED_RECORD_FIELDS = frozenset(
+    {
+        "public_id_sha256",
+        "title",
+        "duration",
+        "public_metric",
+        "abstract_topic",
+        "source_comparison_text_sha256s",
+        "source_label",
+        "observed_at",
+        "comment_count",
+    }
+)
+_SANITIZED_IMPORT_FIELDS = frozenset(
+    {
+        "schema",
+        "records",
+        "reference_sha256",
+        "structural_analysis_rights_note",
+    }
+)
 
 
 class WxChannelImportError(ValueError):
@@ -104,12 +130,91 @@ def import_wx_channel_export(path: Path) -> SanitizedBenchmarkImport:
     records = _sanitize_records(raw_records)
     _reject_live_endpoints(raw_records)
     catalog = _validate_catalog_candidates(records)
-    return SanitizedBenchmarkImport(
-        records=records,
-        catalog=catalog,
-        reference_sha256=reference_sha256,
-        structural_analysis_rights_note=_RIGHTS_NOTE,
+    return validate_sanitized_benchmark_import(
+        SanitizedBenchmarkImport(
+            records=records,
+            catalog=catalog,
+            reference_sha256=reference_sha256,
+            structural_analysis_rights_note=_RIGHTS_NOTE,
+        )
     )
+
+
+def validate_sanitized_benchmark_import(
+    value: SanitizedBenchmarkImport,
+) -> SanitizedBenchmarkImport:
+    """Validate the exact in-memory/serialized wx exchange schema."""
+    if (
+        type(value) is not SanitizedBenchmarkImport
+        or type(value.catalog) is not BenchmarkCatalog
+        or type(value.records) is not tuple
+        or type(value.catalog.topics) is not tuple
+        or any(type(record) is not SanitizedBenchmarkRecord for record in value.records)
+        or any(type(topic) is not BenchmarkTopic for topic in value.catalog.topics)
+    ):
+        raise WxChannelImportError("sanitized import schema")
+    for record in value.records:
+        try:
+            validate_normalized_12gram_sha256s(
+                record.source_comparison_text_sha256s,
+                require_tuple=True,
+            )
+        except RewriteValidationError:
+            raise WxChannelImportError("sanitized record schema") from None
+    payload = value.to_dict()
+    if (
+        not isinstance(payload, dict)
+        or set(payload) != _SANITIZED_IMPORT_FIELDS
+        or payload.get("schema") != _SCHEMA
+        or value.catalog.schema != "benchmark-topic-catalog-v1"
+        or value.structural_analysis_rights_note != _RIGHTS_NOTE
+        or (
+            value.reference_sha256 is not None
+            and (
+                not isinstance(value.reference_sha256, str)
+                or re.fullmatch(r"[0-9a-f]{64}", value.reference_sha256) is None
+            )
+        )
+        or len(value.records) != len(value.catalog.topics)
+    ):
+        raise WxChannelImportError("sanitized import schema")
+    for record, topic, serialized in zip(
+        value.records,
+        value.catalog.topics,
+        payload["records"],
+        strict=True,
+    ):
+        if (
+            type(topic) is not BenchmarkTopic
+            or not isinstance(serialized, dict)
+            or set(serialized) != _SANITIZED_RECORD_FIELDS
+            or not isinstance(record.public_id_sha256, str)
+            or re.fullmatch(r"[0-9a-f]{64}", record.public_id_sha256) is None
+            or record.abstract_topic != f"wx-topic-{record.public_id_sha256[:12]}"
+            or isinstance(record.comment_count, bool)
+            or not isinstance(record.comment_count, int)
+            or record.comment_count < 0
+            or topic.title != record.title
+            or topic.duration != record.duration
+            or topic.public_metric != record.public_metric
+            or topic.abstract_topic != record.abstract_topic
+            or topic.source_label != record.source_label
+            or topic.observed_at != _parse_observed_at(record.observed_at)
+        ):
+            raise WxChannelImportError("sanitized record schema")
+    return value
+
+
+def _parse_observed_at(value: object) -> datetime:
+    if not isinstance(value, str):
+        raise WxChannelImportError("sanitized record schema")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise WxChannelImportError("sanitized record schema") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise WxChannelImportError("sanitized record schema")
+    return parsed
 
 
 def _validate_export_path(path: Path) -> Path:
@@ -347,18 +452,23 @@ def _first_text(raw: Mapping[str, Any], *keys: str) -> str | None:
 
 
 def _source_comparison_text_sha256s(raw: Mapping[str, Any]) -> tuple[str, ...]:
-    retained_only_as_hash = tuple(
-        value
-        for key in ("abstract_topic", "description", "desc")
-        for value in (_retained_text(raw, key),)
-        if value is not None
-    )
-    return tuple(
-        dict.fromkeys(
-            compute_normalized_comparison_text_sha256(value)
-            for value in retained_only_as_hash
-        )
-    )
+    fingerprints: set[str] = set()
+    for key in ("abstract_topic", "description", "desc"):
+        raw_value = raw.get(key)
+        if raw_value is None:
+            continue
+        if not isinstance(raw_value, str):
+            raise WxChannelImportError("source comparison text schema")
+        value = _retained_text(raw, key)
+        if value is None:
+            continue
+        try:
+            fingerprints.update(compute_normalized_12gram_sha256s(value))
+        except RewriteValidationError:
+            raise WxChannelImportError("source comparison text length") from None
+        if len(fingerprints) > MAX_ORIGINALITY_SOURCE_FINGERPRINTS:
+            raise WxChannelImportError("source comparison fingerprint length")
+    return tuple(sorted(fingerprints))
 
 
 def _retained_text(raw: Mapping[str, Any], *keys: str) -> str | None:

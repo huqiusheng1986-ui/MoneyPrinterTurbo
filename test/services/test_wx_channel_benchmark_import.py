@@ -70,9 +70,88 @@ def test_import_drops_raw_description_and_retains_only_its_comparison_hash(
 
     assert raw_description not in serialized
     assert raw_description not in record.abstract_topic
-    assert record.source_comparison_text_sha256s == (
-        hashlib.sha256(raw_description.encode("utf-8")).hexdigest(),
+    assert record.source_comparison_text_sha256s == tuple(
+        sorted(
+            {
+                hashlib.sha256(
+                    raw_description[index : index + 12].encode("utf-8")
+                ).hexdigest()
+                for index in range(len(raw_description) - 11)
+            }
+        )
     )
+
+
+def test_import_emits_sorted_deduplicated_normalized_12gram_hashes(
+    tmp_path: Path,
+) -> None:
+    """Whole-text hashing or unstable gram ordering would miss substring copies."""
+    export = _write_json(
+        tmp_path / "ngrams.json",
+        [_record(description="abcdefghijklmn")],
+    )
+    expected = tuple(
+        sorted(
+            {
+                hashlib.sha256(gram.encode("utf-8")).hexdigest()
+                for gram in ("abcdefghijkl", "bcdefghijklm", "cdefghijklmn")
+            }
+        )
+    )
+
+    record = import_wx_channel_export(export).records[0]
+
+    assert record.source_comparison_text_sha256s == expected
+
+
+def test_import_description_shorter_than_12_normalized_codepoints_has_no_grams(
+    tmp_path: Path,
+) -> None:
+    """Padding or whole-text fallback would create misleading 12-gram evidence."""
+    export = _write_json(
+        tmp_path / "short-description.json",
+        [_record(description="short")],
+    )
+
+    record = import_wx_channel_export(export).records[0]
+
+    assert record.source_comparison_text_sha256s == ()
+
+
+@pytest.mark.parametrize("description", ("x" * 5000, ["not", "text"]))
+def test_import_rejects_abnormal_or_oversized_description_fingerprinting_input(
+    tmp_path: Path,
+    description: object,
+) -> None:
+    """Unbounded or structured descriptions must not drive fingerprint work."""
+    export = _write_json(
+        tmp_path / "abnormal-description.json",
+        [_record(description=description)],
+    )
+
+    with pytest.raises(WxChannelImportError, match="comparison|length"):
+        import_wx_channel_export(export)
+
+
+def test_sanitized_record_serializer_has_the_exact_fingerprint_schema(
+    tmp_path: Path,
+) -> None:
+    """Dropping or adding a sanitized record field must fail the exchange contract."""
+    imported = import_wx_channel_export(
+        _write_json(tmp_path / "schema.json", [_record()])
+    )
+
+    assert set(imported.to_dict()["records"][0]) == {
+        "public_id_sha256",
+        "title",
+        "duration",
+        "public_metric",
+        "abstract_topic",
+        "source_comparison_text_sha256s",
+        "source_label",
+        "observed_at",
+        "comment_count",
+    }
 
 
 def test_import_csv_aggregates_comment_counts_and_removes_duplicate_public_ids(

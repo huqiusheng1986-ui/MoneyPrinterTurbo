@@ -49,6 +49,9 @@ _MAX_CARDS = 10
 _MIN_DURATION_SECONDS = 35
 _MAX_DURATION_SECONDS = 70
 _LONG_COMMON_SUBSTRING = 12
+ORIGINALITY_NGRAM_SIZE = 12
+MAX_ORIGINALITY_FINGERPRINT_TEXT_CODEPOINTS = 4096
+MAX_ORIGINALITY_SOURCE_FINGERPRINTS = 4096
 _MAX_SOURCE_SNAPSHOT_CHARS = 12_000
 _MAX_SUPPORTING_PASSAGE_CHARS = 2_000
 _PUBLIC_FORBIDDEN = frozenset(
@@ -148,6 +151,9 @@ class OriginalityReceipt:
     algorithm_version: str
     normalized_title_overlap_threshold: str
     long_common_substring_threshold: int
+    source_fingerprint_count: int
+    source_fingerprint_set_sha256: str
+    matched_source_fingerprint_sha256s: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +183,57 @@ def compute_normalized_comparison_text_sha256(value: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise RewriteValidationError("原创比较文本必须是非空文本")
     return hashlib.sha256(_normalize(value).encode("utf-8")).hexdigest()
+
+
+def compute_normalized_12gram_sha256s(value: str) -> tuple[str, ...]:
+    """Return sorted SHA-256s of normalized 12-codepoint sliding windows.
+
+    Normalization is Unicode NFKC followed by casefolding and removal of
+    whitespace, punctuation/separators, controls, format controls and the
+    default-ignorable code points used by the Task 2 safety normalizer. Length
+    is counted in Python Unicode code points after normalization.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise RewriteValidationError("原创比较文本必须是非空文本")
+    if len(value) > MAX_ORIGINALITY_FINGERPRINT_TEXT_CODEPOINTS:
+        raise RewriteValidationError("原创比较文本length超出上限")
+    normalized = _normalize(value)
+    if len(normalized) > MAX_ORIGINALITY_FINGERPRINT_TEXT_CODEPOINTS:
+        raise RewriteValidationError("原创比较文本规范化length超出上限")
+    if len(normalized) < ORIGINALITY_NGRAM_SIZE:
+        return ()
+    return tuple(
+        sorted(
+            {
+                hashlib.sha256(
+                    normalized[index : index + ORIGINALITY_NGRAM_SIZE].encode("utf-8")
+                ).hexdigest()
+                for index in range(len(normalized) - ORIGINALITY_NGRAM_SIZE + 1)
+            }
+        )
+    )
+
+
+def validate_normalized_12gram_sha256s(
+    value: Any, *, require_tuple: bool = False
+) -> tuple[str, ...]:
+    """Return a canonical fingerprint set or fail on an unsafe exchange value."""
+    if (
+        (require_tuple and type(value) is not tuple)
+        or (not require_tuple and type(value) not in {list, tuple})
+        or len(value) > MAX_ORIGINALITY_SOURCE_FINGERPRINTS
+    ):
+        raise RewriteValidationError("12-gram指纹集合schema无效")
+    fingerprints = tuple(value)
+    if any(
+        not isinstance(fingerprint, str)
+        or re.fullmatch(r"[0-9a-f]{64}", fingerprint) is None
+        for fingerprint in fingerprints
+    ):
+        raise RewriteValidationError("12-gram指纹集合schema无效")
+    if fingerprints != tuple(sorted(set(fingerprints))):
+        raise RewriteValidationError("12-gram指纹集合必须去重并确定排序")
+    return fingerprints
 
 
 def _is_ignored_for_safety(character: str) -> bool:
@@ -577,19 +634,16 @@ def _originality_receipt(
     brief: RewriteBrief | None,
     reasons: tuple[str, ...],
     normalized_benchmarks: tuple[str, ...],
-    extra_comparison_sha256s: tuple[str, ...] = (),
+    source_fingerprints: tuple[str, ...] = (),
+    matched_source_fingerprints: tuple[str, ...] = (),
 ) -> OriginalityReceipt:
     comparison_hashes = tuple(
-        dict.fromkeys(
-            (
-                *(
-                    hashlib.sha256(value.encode("utf-8")).hexdigest()
-                    for value in normalized_benchmarks
-                ),
-                *extra_comparison_sha256s,
-            )
-        )
+        hashlib.sha256(value.encode("utf-8")).hexdigest()
+        for value in normalized_benchmarks
     )
+    source_fingerprint_set_sha256 = hashlib.sha256(
+        "\n".join(source_fingerprints).encode("ascii")
+    ).hexdigest()
     return OriginalityReceipt(
         approved=not reasons,
         reasons=reasons,
@@ -597,10 +651,16 @@ def _originality_receipt(
         if brief is None
         else compute_canonical_rewrite_brief_sha256(brief),
         normalized_comparison_text_sha256s=comparison_hashes,
-        algorithm="unicode-nfkc-casefold-longest-common-substring",
-        algorithm_version="1",
+        algorithm=(
+            "unicode-nfkc-casefold-longest-common-substring+"
+            "normalized-12-codepoint-sha256-intersection"
+        ),
+        algorithm_version="2",
         normalized_title_overlap_threshold="exact",
         long_common_substring_threshold=_LONG_COMMON_SUBSTRING,
+        source_fingerprint_count=len(source_fingerprints),
+        source_fingerprint_set_sha256=source_fingerprint_set_sha256,
+        matched_source_fingerprint_sha256s=matched_source_fingerprints,
     )
 
 
@@ -622,7 +682,7 @@ def validate_originality(
     brief: RewriteBrief,
     benchmark_texts: Any,
     *,
-    normalized_comparison_text_sha256s: Any = (),
+    normalized_source_12gram_sha256s: Any = (),
 ) -> OriginalityReceipt:
     """Check public rewrite copy against supplied benchmark texts without approving gaps."""
     if not isinstance(brief, RewriteBrief):
@@ -631,18 +691,18 @@ def validate_originality(
         return _originality_receipt(brief, ("invalid_benchmark_texts",), ())
     if any(not isinstance(text, str) or not text.strip() for text in benchmark_texts):
         return _originality_receipt(brief, ("invalid_benchmark_texts",), ())
-    if not isinstance(normalized_comparison_text_sha256s, (list, tuple)) or any(
-        not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
-        for value in normalized_comparison_text_sha256s
-    ):
+    try:
+        source_fingerprints = validate_normalized_12gram_sha256s(
+            normalized_source_12gram_sha256s
+        )
+    except RewriteValidationError:
         return _originality_receipt(
             brief,
-            ("invalid_comparison_text_sha256s",),
+            ("invalid_source_12gram_sha256s",),
             (),
         )
 
     normalized_benchmarks = tuple(_normalize(text) for text in benchmark_texts)
-    comparison_sha256s = tuple(dict.fromkeys(normalized_comparison_text_sha256s))
     title = _normalize(brief.public_title)
     public_copy = tuple(
         _normalize(value)
@@ -657,16 +717,26 @@ def validate_originality(
         for benchmark in normalized_benchmarks
     ):
         reasons.append("long_common_substring")
-    if any(
-        hashlib.sha256(copy.encode("utf-8")).hexdigest() in comparison_sha256s
-        for copy in public_copy
-    ):
-        reasons.append("normalized_source_hash_overlap")
+    try:
+        public_fingerprints = {
+            fingerprint
+            for value in (brief.public_title, *(card.claim for card in brief.cards))
+            for fingerprint in compute_normalized_12gram_sha256s(value)
+        }
+    except RewriteValidationError:
+        reasons.append("invalid_public_copy_fingerprint_input")
+        public_fingerprints = set()
+    matched_source_fingerprints = tuple(
+        sorted(public_fingerprints.intersection(source_fingerprints))
+    )
+    if matched_source_fingerprints:
+        reasons.append("normalized_source_12gram_overlap")
     return _originality_receipt(
         brief,
         tuple(reasons),
         normalized_benchmarks,
-        comparison_sha256s,
+        source_fingerprints,
+        matched_source_fingerprints,
     )
 
 
@@ -674,7 +744,7 @@ def verify_approved_rewrite_brief(
     brief: RewriteBrief,
     *,
     comparison_texts: Any = (),
-    normalized_comparison_text_sha256s: Any = (),
+    normalized_source_12gram_sha256s: Any = (),
 ) -> ApprovedRewriteBrief:
     """Rebuild and bind an approved brief before any rendering boundary."""
     if (
@@ -736,7 +806,7 @@ def verify_approved_rewrite_brief(
                 (rebuilt.topic.title, rebuilt.topic.abstract_topic, *comparison_texts)
             )
         ),
-        normalized_comparison_text_sha256s=normalized_comparison_text_sha256s,
+        normalized_source_12gram_sha256s=normalized_source_12gram_sha256s,
     )
     canonical_sha256 = compute_canonical_rewrite_brief_sha256(rebuilt)
     if (

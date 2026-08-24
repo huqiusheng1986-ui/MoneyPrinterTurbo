@@ -465,3 +465,48 @@ Full benchmark catalog/import/rewrite/render/Task 4/Task 5 verification:
 The ten warnings remain the pre-existing Pydantic V2 class-config deprecations.
 The real sample remains `pending_created`, `automatic_publishing: false`, with
 zero MP4 files and no publication/upload capability.
+
+## Final branch audit fix round 2 — bounded wx substring fingerprints
+
+The prior whole-description SHA-256 comparison was not sufficient: a copied
+substring could not equal the hash of the longer source description. Strict RED
+probes demonstrated the reviewer example, a public-title copy, and an NFKC
+full-width variant being approved before this fix.
+
+- Task 3 now discards raw `abstract_topic`, `description`, and `desc` text while
+  producing a deterministic, sorted, deduplicated set of SHA-256 hashes over
+  every contiguous 12-codepoint window. The shared normalizer applies Unicode
+  NFKC, casefolding, and removal of whitespace, punctuation/separators,
+  controls, format controls, and defined default-ignorable code points before
+  measuring Python Unicode codepoints.
+- Each input is capped at 4096 raw and normalized codepoints; the combined
+  fingerprint set is capped at 4096 entries. Structured, oversized, malformed,
+  duplicate, unsorted, and non-string fingerprint exchanges fail closed.
+- Task 5 exact-validates the in-memory sanitized import before consuming its
+  catalog. The originality gate intersects all 12-gram hashes from the public
+  title and every ordered card claim with the source set. Any match rejects the
+  brief. The receipt records only algorithm/version, counts, the canonical set
+  binding and matching hashes; it does not contain discarded source text.
+- Tests cover the exact Chinese reviewer substring, whole 12-codepoint copy,
+  title copy, Unicode compatibility variants, text shorter than 12 normalized
+  codepoints, deterministic ordering/deduplication, oversized/structured input,
+  and five schema-tampering forms, including a non-iterable constructed field.
+
+Verification after implementation and formatting:
+
+```text
+Focused rewrite/import/pipeline: 152 passed, 1 skipped in 182.26s
+Full benchmark suite: 225 passed, 1 skipped, 10 warnings in 309.56s
+Health/video/effects/BGM/web UI regressions: 284 passed, 70 subtests passed,
+10 warnings in 29.79s
+ruff check: all checks passed
+ruff format --check: all files formatted
+Additional direct exact-schema probe: 5 passed in 0.12s
+```
+
+The warnings are the pre-existing Pydantic V2 class-config deprecations. The
+real sample was regenerated from an isolated staging directory and rerun
+idempotently: six artifact hashes were unchanged, status is
+`pending_human_review` / `pending_created`, `automatic_publishing` is false,
+publication capability is `not_implemented`, and the sample contains zero MP4
+files. No publication or upload action was added or executed.

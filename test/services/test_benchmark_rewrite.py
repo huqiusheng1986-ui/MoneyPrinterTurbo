@@ -247,15 +247,24 @@ def test_originality_receipt_is_independently_auditable() -> None:
     assert receipt.normalized_comparison_text_sha256s == (
         hashlib.sha256(comparison.encode("utf-8")).hexdigest(),
     )
-    assert receipt.algorithm == "unicode-nfkc-casefold-longest-common-substring"
-    assert receipt.algorithm_version == "1"
+    assert receipt.algorithm == (
+        "unicode-nfkc-casefold-longest-common-substring+"
+        "normalized-12-codepoint-sha256-intersection"
+    )
+    assert receipt.algorithm_version == "2"
     assert receipt.normalized_title_overlap_threshold == "exact"
     assert receipt.long_common_substring_threshold == 12
+    assert receipt.source_fingerprint_count == 0
+    assert receipt.source_fingerprint_set_sha256 == hashlib.sha256(b"").hexdigest()
+    assert receipt.matched_source_fingerprint_sha256s == ()
 
 
-def test_originality_rejects_an_exact_public_copy_from_a_hash_only_source() -> None:
-    """Ignoring a sanitized source hash would approve description text copied verbatim."""
-    source_text = "晚饭以后沿河缓慢步行十二分钟"
+def test_originality_rejects_a_public_12gram_intersection_without_leaking_source() -> (
+    None
+):
+    """Ignoring source gram intersections would approve copied description substrings."""
+    source_text = "abcdefghijkl"
+    matching_sha256 = hashlib.sha256(source_text.encode("utf-8")).hexdigest()
     brief = build_rewrite_brief(
         _topic(),
         _evidence(),
@@ -265,13 +274,14 @@ def test_originality_rejects_an_exact_public_copy_from_a_hash_only_source() -> N
     receipt = validate_originality(
         brief,
         ["无关的公开标题"],
-        normalized_comparison_text_sha256s=(
-            hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
-        ),
+        normalized_source_12gram_sha256s=(matching_sha256,),
     )
 
     assert not receipt.approved
-    assert "normalized_source_hash_overlap" in receipt.reasons
+    assert "normalized_source_12gram_overlap" in receipt.reasons
+    assert receipt.source_fingerprint_count == 1
+    assert receipt.matched_source_fingerprint_sha256s == (matching_sha256,)
+    assert source_text not in repr(receipt)
 
 
 @pytest.mark.parametrize(

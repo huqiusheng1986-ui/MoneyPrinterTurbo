@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 import hashlib
 import json
 import os
@@ -818,7 +819,8 @@ def test_sanitized_wx_description_hash_cannot_bypass_originality(
     tmp_path: Path,
 ) -> None:
     """Dropping the source-description hash would approve an exact copied card."""
-    raw_description = "晚饭以后沿河缓慢步行十二分钟"
+    copied_claim = "晚饭以后沿河缓慢步行十二分钟"
+    raw_description = f"前置信息{copied_claim}后置信息"
     export = tmp_path / "wx-description.json"
     export.write_text(
         json.dumps(
@@ -839,7 +841,7 @@ def test_sanitized_wx_description_hash_cannot_bypass_originality(
     source = import_wx_channel_export(export)
     abstract_topic = source.catalog.topics[0].abstract_topic
     copied = _authoring()
-    copied["cards"]["items"][0]["claim"] = raw_description
+    copied["cards"]["items"][0]["claim"] = copied_claim
 
     with pytest.raises(PipelineError, match="原创|安全主题"):
         run_benchmark_replica_pipeline(
@@ -849,6 +851,91 @@ def test_sanitized_wx_description_hash_cannot_bypass_originality(
         )
 
     assert not (tmp_path / "copied-output").exists()
+
+
+def test_sanitized_wx_description_12gram_blocks_public_title_and_unicode_evasion(
+    tmp_path: Path,
+) -> None:
+    """Checking claims only or hashing pre-normalized text would leave two bypasses."""
+    source_phrase = "abcdefghijkl"
+    export = tmp_path / "wx-unicode-description.json"
+    export.write_text(
+        json.dumps(
+            [
+                {
+                    "video_id": "wx-description-unicode",
+                    "title": "餐后日常记录",
+                    "duration": "00:45",
+                    "like_count": 88,
+                    "description": "前缀ＡＢＣＤＥＦＧＨＩＪＫＬ后缀",
+                    "observed_at": "2026-08-24T16:00:00+08:00",
+                }
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    source = import_wx_channel_export(export)
+    abstract_topic = source.catalog.topics[0].abstract_topic
+    copied = _authoring()
+    copied["cards"]["public_title"] = source_phrase
+
+    with pytest.raises(PipelineError, match="原创|安全主题"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={abstract_topic: copied},
+            output_dir=tmp_path / "unicode-output",
+        )
+
+
+@pytest.mark.parametrize(
+    "fingerprints",
+    (
+        ("f" * 64, "0" * 64),
+        ["0" * 64],
+        ("0" * 64, "0" * 64),
+        (7,),
+        7,
+    ),
+)
+def test_pipeline_rejects_tampered_sanitized_fingerprint_schema(
+    tmp_path: Path, fingerprints: object
+) -> None:
+    """Constructible objects cannot bypass exact fingerprint exchange validation."""
+    export = tmp_path / "wx-tampered-schema.json"
+    export.write_text(
+        json.dumps(
+            [
+                {
+                    "video_id": "wx-tampered-schema",
+                    "title": "餐后日常记录",
+                    "duration": "00:45",
+                    "like_count": 88,
+                    "description": "abcdefghijklmn",
+                    "observed_at": "2026-08-24T16:00:00+08:00",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    source = import_wx_channel_export(export)
+    record = source.records[0]
+    tampered = replace(
+        source,
+        records=(
+            replace(
+                record,
+                source_comparison_text_sha256s=fingerprints,  # type: ignore[arg-type]
+            ),
+        ),
+    )
+
+    with pytest.raises(PipelineError, match="脱敏|校验|schema"):
+        run_benchmark_replica_pipeline(
+            source=tampered,
+            authoring_by_topic={record.abstract_topic: _authoring()},
+            output_dir=tmp_path / "tampered-output",
+        )
 
 
 def test_safe_artifact_path_rejects_an_ancestor_symlink_or_reparse_escape(

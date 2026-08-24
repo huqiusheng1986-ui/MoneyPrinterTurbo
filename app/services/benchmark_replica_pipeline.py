@@ -23,6 +23,7 @@ import uuid
 
 from app.services.benchmark_card_renderer import DEFAULT_STYLE_PATH
 from app.services.benchmark_rewrite import (
+    ORIGINALITY_NGRAM_SIZE,
     RewriteBrief,
     RewriteValidationError,
     build_rewrite_brief,
@@ -36,7 +37,11 @@ from app.services.benchmark_topic_catalog import (
     classify_benchmark_risk,
     rank_topics,
 )
-from app.services.wx_channel_benchmark_import import SanitizedBenchmarkImport
+from app.services.wx_channel_benchmark_import import (
+    SanitizedBenchmarkImport,
+    WxChannelImportError,
+    validate_sanitized_benchmark_import,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -247,7 +252,10 @@ def _catalog_from_source(
     if isinstance(source, BenchmarkCatalog):
         return source
     if isinstance(source, SanitizedBenchmarkImport):
-        return source.catalog
+        try:
+            return validate_sanitized_benchmark_import(source).catalog
+        except WxChannelImportError as error:
+            raise PipelineError(f"脱敏wx_channel导入校验失败: {error}") from None
     raise PipelineError("必须提供已验证的主题目录或脱敏wx_channel导入")
 
 
@@ -391,7 +399,7 @@ def _select_brief(
         originality = validate_originality(
             brief,
             originality_inputs,
-            normalized_comparison_text_sha256s=source_hashes,
+            normalized_source_12gram_sha256s=source_hashes,
         )
         if not originality.approved:
             failure = {
@@ -1209,6 +1217,7 @@ def _verify_pending_for_transition(
         "algorithm_version",
         "thresholds",
         "benchmark_text_count",
+        "source_fingerprint_check",
     }
     if any(
         incoming_originality.get(key) != stored_originality.get(key)
@@ -1356,7 +1365,7 @@ def run_benchmark_replica_pipeline(
     originality = validate_originality(
         brief,
         benchmark_texts,
-        normalized_comparison_text_sha256s=source_comparison_hashes,
+        normalized_source_12gram_sha256s=source_comparison_hashes,
     )
     originality_document = {
         "schema": "benchmark-originality-receipt-v1",
@@ -1373,6 +1382,12 @@ def run_benchmark_replica_pipeline(
         "thresholds": {
             "normalized_title_overlap": originality.normalized_title_overlap_threshold,
             "long_common_substring": originality.long_common_substring_threshold,
+        },
+        "source_fingerprint_check": {
+            "ngram_size": ORIGINALITY_NGRAM_SIZE,
+            "fingerprint_count": originality.source_fingerprint_count,
+            "fingerprint_set_sha256": originality.source_fingerprint_set_sha256,
+            "matched_sha256s": list(originality.matched_source_fingerprint_sha256s),
         },
     }
     medical_receipt = _medical_evidence_receipt(brief)

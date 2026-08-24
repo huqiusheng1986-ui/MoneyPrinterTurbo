@@ -6,9 +6,9 @@
       "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14"
     },
     {
-      "bytes": 718,
+      "bytes": 973,
       "path": "originality-receipt-v1.json",
-      "sha256": "247fe70bce3c252702feacbbbb454a1c3e1c2d47f35876b5b88ae206555037dd"
+      "sha256": "d4521dd1ecd010f1b0d40383b12640ffa91325d6026999703d6b547152510e08"
     },
     {
       "bytes": 4195,
@@ -33,9 +33,9 @@
   },
   "originality_receipt": {
     "approved": true,
-    "bytes": 718,
+    "bytes": 973,
     "path": "originality-receipt-v1.json",
-    "sha256": "247fe70bce3c252702feacbbbb454a1c3e1c2d47f35876b5b88ae206555037dd"
+    "sha256": "d4521dd1ecd010f1b0d40383b12640ffa91325d6026999703d6b547152510e08"
   },
   "public_title": "秤上的突然变化先别急着下结论",
   "publication_capability": "not_implemented",
