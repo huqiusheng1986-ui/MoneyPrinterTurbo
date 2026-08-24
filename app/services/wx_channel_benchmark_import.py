@@ -1,0 +1,289 @@
+"""Offline, fail-closed import of sanitized local ``wx_channel`` exports.
+
+This module deliberately has no client, subprocess, or network dependency.
+It accepts only an explicit JSON or CSV file and emits a narrow public-metadata
+projection suitable for the benchmark topic catalog.
+"""
+
+from __future__ import annotations
+
+import csv
+from dataclasses import dataclass
+import hashlib
+import json
+import math
+from pathlib import Path
+import tempfile
+from typing import Any, Iterable, Mapping
+from urllib.parse import urlparse
+
+from app.services.benchmark_topic_catalog import BenchmarkCatalog, CatalogValidationError, load_benchmark_catalog
+
+
+_SCHEMA = "wx-channel-sanitized-benchmark-import-v1"
+_SOURCE_LABEL = "本地 wx_channel 导出（已脱敏）"
+_RIGHTS_NOTE = "仅限非公开的结构分析；不得发布、复用或分发参考文件内容。"
+_SUPPORTED_SUFFIXES = frozenset({".json", ".csv"})
+
+
+class WxChannelImportError(ValueError):
+    """Raised when an export is not a safe, explicit local snapshot."""
+
+
+@dataclass(frozen=True, slots=True)
+class SanitizedBenchmarkRecord:
+    public_id: str
+    title: str
+    duration: str
+    public_metric: int | float
+    abstract_topic: str
+    source_label: str
+    observed_at: str
+    comment_count: int
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "public_id": self.public_id,
+            "title": self.title,
+            "duration": self.duration,
+            "public_metric": self.public_metric,
+            "abstract_topic": self.abstract_topic,
+            "source_label": self.source_label,
+            "observed_at": self.observed_at,
+            "comment_count": self.comment_count,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class SanitizedBenchmarkImport:
+    records: tuple[SanitizedBenchmarkRecord, ...]
+    catalog: BenchmarkCatalog
+    reference_sha256: str | None
+    structural_analysis_rights_note: str
+
+    def to_dict(self) -> dict[str, object]:
+        """Return the sole serializable, allow-listed export projection."""
+        return {
+            "schema": _SCHEMA,
+            "records": [record.to_dict() for record in self.records],
+            "reference_sha256": self.reference_sha256,
+            "structural_analysis_rights_note": self.structural_analysis_rights_note,
+        }
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def import_wx_channel_export(path: Path) -> SanitizedBenchmarkImport:
+    """Parse one local JSON/CSV export without launching or contacting wx_channel."""
+    export_path = _validate_export_path(path)
+    raw_records = _read_records(export_path)
+    reference_sha256 = _load_single_reference_hash(export_path.parent, raw_records)
+    records = _sanitize_records(raw_records)
+    catalog = _validate_catalog_candidates(records)
+    return SanitizedBenchmarkImport(
+        records=records,
+        catalog=catalog,
+        reference_sha256=reference_sha256,
+        structural_analysis_rights_note=_RIGHTS_NOTE,
+    )
+
+
+def _validate_export_path(path: Path) -> Path:
+    if not isinstance(path, Path) or any(part == ".." for part in path.parts):
+        raise WxChannelImportError("path must be an explicit local export")
+    if path.suffix.lower() not in _SUPPORTED_SUFFIXES:
+        raise WxChannelImportError("path must be a JSON or CSV export")
+    try:
+        resolved = path.resolve(strict=True)
+    except OSError as error:
+        raise WxChannelImportError("path cannot be read") from error
+    if not resolved.is_file():
+        raise WxChannelImportError("path must identify a file")
+    return resolved
+
+
+def _read_records(path: Path) -> list[Mapping[str, Any]]:
+    try:
+        if path.suffix.lower() == ".json":
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(payload, dict):
+                if set(payload) != {"records"}:
+                    raise WxChannelImportError("JSON export schema")
+                payload = payload["records"]
+            if not isinstance(payload, list) or not all(isinstance(item, dict) for item in payload):
+                raise WxChannelImportError("JSON export records")
+            records = payload
+        else:
+            with path.open("r", encoding="utf-8", newline="") as handle:
+                records = list(csv.DictReader(handle))
+    except (OSError, UnicodeError, json.JSONDecodeError, csv.Error) as error:
+        raise WxChannelImportError("local export") from error
+    _reject_live_endpoints(records)
+    return records
+
+
+def _reject_live_endpoints(values: Any) -> None:
+    for value in _walk_values(values):
+        if not isinstance(value, str):
+            continue
+        parsed = urlparse(value.strip())
+        if parsed.scheme in {"http", "https"}:
+            raise WxChannelImportError("live endpoint or Hub URL is not an export")
+
+
+def _walk_values(value: Any) -> Iterable[Any]:
+    if isinstance(value, Mapping):
+        for nested in value.values():
+            yield from _walk_values(nested)
+    elif isinstance(value, list):
+        for nested in value:
+            yield from _walk_values(nested)
+    else:
+        yield value
+
+
+def _load_single_reference_hash(export_parent: Path, records: list[Mapping[str, Any]]) -> str | None:
+    names = {
+        value.strip()
+        for record in records
+        for key in ("reference_file", "referenceFile")
+        for value in [record.get(key)]
+        if isinstance(value, str) and value.strip()
+    }
+    if not names:
+        return None
+    if len(names) != 1:
+        raise WxChannelImportError("reference file")
+    name = names.pop()
+    candidate = Path(name)
+    if candidate.is_absolute() or any(part == ".." for part in candidate.parts):
+        raise WxChannelImportError("reference path")
+    try:
+        reference = (export_parent / candidate).resolve(strict=True)
+        reference.relative_to(export_parent.resolve(strict=True))
+        if not reference.is_file():
+            raise OSError("not a file")
+        return _sha256_file(reference)
+    except (OSError, ValueError) as error:
+        raise WxChannelImportError("reference path") from error
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(64 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _sanitize_records(raw_records: list[Mapping[str, Any]]) -> tuple[SanitizedBenchmarkRecord, ...]:
+    grouped: dict[str, SanitizedBenchmarkRecord] = {}
+    comment_totals: dict[str, int] = {}
+    for raw_record in raw_records:
+        record = _sanitize_record(raw_record)
+        comment_totals[record.public_id] = comment_totals.get(record.public_id, 0) + _comment_count(raw_record)
+        grouped.setdefault(record.public_id, record)
+    return tuple(
+        SanitizedBenchmarkRecord(
+            public_id=record.public_id,
+            title=record.title,
+            duration=record.duration,
+            public_metric=record.public_metric,
+            abstract_topic=record.abstract_topic,
+            source_label=record.source_label,
+            observed_at=record.observed_at,
+            comment_count=comment_totals[record.public_id],
+        )
+        for record in grouped.values()
+    )
+
+
+def _sanitize_record(raw: Mapping[str, Any]) -> SanitizedBenchmarkRecord:
+    source_id = _first_text(raw, "video_id", "videoId", "id", "content_id")
+    if source_id is None:
+        raise WxChannelImportError("record identifier")
+    title = _first_text(raw, "title")
+    duration = _first_text(raw, "duration")
+    abstract_topic = _first_text(raw, "abstract_topic", "description", "desc")
+    observed_at = _first_text(raw, "observed_at", "observedAt")
+    metric = _first_value(raw, "public_metric", "like_count", "likeCount", "likes")
+    if None in (title, duration, abstract_topic, observed_at) or metric is None:
+        raise WxChannelImportError("record public metadata")
+    return SanitizedBenchmarkRecord(
+        public_id=hashlib.sha256(f"wx-channel-public-id-v1:{source_id}".encode("utf-8")).hexdigest(),
+        title=title,
+        duration=duration,
+        public_metric=_number(metric, "public metric"),
+        abstract_topic=abstract_topic,
+        source_label=_SOURCE_LABEL,
+        observed_at=observed_at,
+        comment_count=0,
+    )
+
+
+def _first_text(raw: Mapping[str, Any], *keys: str) -> str | None:
+    value = _first_value(raw, *keys)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value.strip()
+
+
+def _first_value(raw: Mapping[str, Any], *keys: str) -> Any:
+    for key in keys:
+        if key in raw and raw[key] is not None:
+            return raw[key]
+    return None
+
+
+def _number(value: Any, label: str) -> int | float:
+    if isinstance(value, bool):
+        raise WxChannelImportError(label)
+    if isinstance(value, str):
+        try:
+            value = float(value) if "." in value else int(value)
+        except ValueError as error:
+            raise WxChannelImportError(label) from error
+    if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        raise WxChannelImportError(label)
+    return value
+
+
+def _comment_count(raw: Mapping[str, Any]) -> int:
+    comments = raw.get("comments")
+    if isinstance(comments, list):
+        return len(comments)
+    value = _first_value(raw, "comment_count", "commentCount")
+    if value is not None:
+        parsed = _number(value, "comment count")
+        if isinstance(parsed, float) and not parsed.is_integer():
+            raise WxChannelImportError("comment count")
+        return int(parsed)
+    return 1 if _first_text(raw, "commenter_id", "commenterId") is not None else 0
+
+
+def _validate_catalog_candidates(records: tuple[SanitizedBenchmarkRecord, ...]) -> BenchmarkCatalog:
+    payload = {
+        "schema": "benchmark-topic-catalog-v1",
+        "topics": [
+            {
+                "title": record.title,
+                "duration": record.duration,
+                "public_metric": record.public_metric,
+                "abstract_topic": record.abstract_topic,
+                "source_label": record.source_label,
+                "observed_at": record.observed_at,
+            }
+            for record in records
+        ],
+    }
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json", delete=False) as handle:
+            temporary_path = Path(handle.name)
+            json.dump(payload, handle, ensure_ascii=False)
+        try:
+            return load_benchmark_catalog(temporary_path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+    except (OSError, CatalogValidationError) as error:
+        raise WxChannelImportError("catalog validation") from error

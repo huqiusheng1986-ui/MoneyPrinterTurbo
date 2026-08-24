@@ -1,0 +1,42 @@
+{
+  "schema": "wx-channel-import-policy-v1",
+  "mode": "offline_local_export_only",
+  "accepted_export_suffixes": [
+    ".json",
+    ".csv"
+  ],
+  "retained_record_fields": [
+    "public_id_sha256",
+    "title",
+    "duration",
+    "public_metric",
+    "abstract_topic",
+    "source_label",
+    "observed_at",
+    "comment_count"
+  ],
+  "forbidden_retention": [
+    "url",
+    "key",
+    "decryptorPrefix",
+    "cookies",
+    "authorization",
+    "device_or_account_binding",
+    "raw_commenter_identifier",
+    "media_bytes"
+  ],
+  "reference_file": {
+    "retained": [
+      "sha256",
+      "nonpublishable_structural_analysis_rights_note"
+    ],
+    "rights_note": "仅限非公开的结构分析；不得发布、复用或分发参考文件内容。"
+  },
+  "prohibited_operations": [
+    "install_wx_channel",
+    "launch_wx_channel",
+    "call_wx_channel",
+    "http_or_hub_connection"
+  ],
+  "downstream_validation": "benchmark-topic-catalog-v1"
+}
