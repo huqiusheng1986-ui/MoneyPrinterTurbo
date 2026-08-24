@@ -1,0 +1,62 @@
+{
+  "artifacts": [
+    {
+      "bytes": 3874,
+      "path": "medical-evidence-receipt-v1.json",
+      "sha256": "8b3a7172449f2b0a484e7d9f382887f2b813b2675b55360915de6c24121bb2a5"
+    },
+    {
+      "bytes": 163,
+      "path": "originality-receipt-v1.json",
+      "sha256": "8ca2a5a54b6a13d234402c90c84f4f6cdc0efe2f26bc522f21b5816e464ea225"
+    },
+    {
+      "bytes": 4390,
+      "path": "rewrite-brief-v1.json",
+      "sha256": "3c6e13b8a98ecaaaaba7ddaaff8fd1a24193b2959a80c7c4526c4720b522b096"
+    },
+    {
+      "bytes": 928,
+      "path": "selection-receipt-v1.json",
+      "sha256": "603c84c14f86cbc7627a6567f401b1960328396bd4f9d8de177150539e1cdfa5"
+    }
+  ],
+  "automatic_publishing": false,
+  "card_count": 7,
+  "draft": null,
+  "failures": [],
+  "medical_evidence_receipt": {
+    "bytes": 3874,
+    "path": "medical-evidence-receipt-v1.json",
+    "sha256": "8b3a7172449f2b0a484e7d9f382887f2b813b2675b55360915de6c24121bb2a5",
+    "status": "pending_human_review"
+  },
+  "originality_receipt": {
+    "approved": true,
+    "bytes": 163,
+    "path": "originality-receipt-v1.json",
+    "sha256": "8ca2a5a54b6a13d234402c90c84f4f6cdc0efe2f26bc522f21b5816e464ea225"
+  },
+  "public_title": "秤上的突然变化先别急着下结论",
+  "publication_capability": "not_implemented",
+  "render_receipt": null,
+  "request_sha256": "c6d1405f9ea7f58aa4a1465dafc65f4a34ca664c58c05c31a5167133274b6c4c",
+  "review_pack_self_hash": "excluded_to_avoid_recursive_hash",
+  "review_tasks": [
+    "human_medical_review",
+    "rights_and_originality_review",
+    "manual_publish_decision_outside_this_pipeline"
+  ],
+  "schema": "benchmark-replica-review-pack-v1",
+  "selected_topic": {
+    "abstract_topic": "短期体重上涨不等于脂肪增加",
+    "duration": "01:15",
+    "duration_seconds": 75,
+    "observed_at": "2026-08-24T17:16:55+08:00",
+    "public_metric": 92,
+    "risk_flags": [],
+    "source_label": "微信视频号公开账号页面",
+    "title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！"
+  },
+  "status": "pending_human_review"
+}

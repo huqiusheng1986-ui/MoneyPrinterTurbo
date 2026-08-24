@@ -1,0 +1,84 @@
+{
+  "checked_by": "codex-evidence-precheck",
+  "claim_bindings": [
+    {
+      "card_sequence": 1,
+      "claim_sha256": "3318d5a19409fa508505d8e6c90ae0d95bf052b9fff88486963198a2babb218c",
+      "evidence_index": 0,
+      "source_snapshot_sha256": "441a03742d6835210fafa47ca1c6ef5392ce5cf8bfac1a858b748cef3d7a88c5",
+      "supporting_passage_sha256": "0bfc37b44664d3d62dff4a6785f1dc139b7dd06ca79be47fa4134cbac69dcf0d"
+    },
+    {
+      "card_sequence": 2,
+      "claim_sha256": "e5a9492bc905ddc5023d4316f3eff49a294125ac39862f0266cb1e11e128ca2b",
+      "evidence_index": 0,
+      "source_snapshot_sha256": "441a03742d6835210fafa47ca1c6ef5392ce5cf8bfac1a858b748cef3d7a88c5",
+      "supporting_passage_sha256": "308964f4f3d486817d1542f7c0c968a4494a69c0a55bf7fa3f13112997a0ae01"
+    },
+    {
+      "card_sequence": 3,
+      "claim_sha256": "99ec3a1c2e66a08f2c6bcff581eefa4e434a7d7c5a76912163f3ebc4b0d5a525",
+      "evidence_index": 1,
+      "source_snapshot_sha256": "ab520c50cca500ad81121a336e6412127ac076b3216b0839db813fdca1a135f9",
+      "supporting_passage_sha256": "4bf3c130d08e674818d5610cd355485b7cd75c022c98be90066f2cd8aacc29e4"
+    },
+    {
+      "card_sequence": 4,
+      "claim_sha256": "e896ef46044e7c548583d264dd0a6a54458c5426e4b90ddbce03db5b79aaddc8",
+      "evidence_index": 1,
+      "source_snapshot_sha256": "ab520c50cca500ad81121a336e6412127ac076b3216b0839db813fdca1a135f9",
+      "supporting_passage_sha256": "36ddbdcfb2ddae72f622ff9f746bd68c27a4c7634cc8ff2266019020192790d0"
+    },
+    {
+      "card_sequence": 5,
+      "claim_sha256": "2d348a4c434f7b3f0f09599d9fad3f7db7014ab2fd7890885c1d900d717a9562",
+      "evidence_index": 0,
+      "source_snapshot_sha256": "441a03742d6835210fafa47ca1c6ef5392ce5cf8bfac1a858b748cef3d7a88c5",
+      "supporting_passage_sha256": "bb5f35e5c507d34db3d575ccba1081a37f77c87266c8ff391ab72a9d66021afc"
+    },
+    {
+      "card_sequence": 6,
+      "claim_sha256": "63948aec7c6c1460256d29349b3c1da5239f69314026e31d7d1ca01b835a9094",
+      "evidence_index": 0,
+      "source_snapshot_sha256": "441a03742d6835210fafa47ca1c6ef5392ce5cf8bfac1a858b748cef3d7a88c5",
+      "supporting_passage_sha256": "d2d4524ab4f5673b350f37538bc1a49ebd5573c61b9ceb1c3f024eb61d2ac137"
+    },
+    {
+      "card_sequence": 7,
+      "claim_sha256": "219a3ac8e870de51563b1fc98a17c91a5b261583ee01d11c54eaa2e6b944508a",
+      "evidence_index": 0,
+      "source_snapshot_sha256": "441a03742d6835210fafa47ca1c6ef5392ce5cf8bfac1a858b748cef3d7a88c5",
+      "supporting_passage_sha256": "a363c4e6a6823da3c127fe5224be625361f0acfb7a89a729fc159a3b29ad3b02"
+    }
+  ],
+  "human_medical_review_required": true,
+  "medical_review_status": "pending",
+  "schema": "benchmark-medical-evidence-receipt-v1",
+  "sources": [
+    {
+      "checked_at": "2026-08-24T00:00:00+00:00",
+      "checked_by": "codex-evidence-precheck",
+      "evidence_index": 0,
+      "medical_review_receipt": null,
+      "medical_review_status": "pending",
+      "published_at": "2024-07-26",
+      "publisher": "Cleveland Clinic",
+      "source_snapshot_sha256": "441a03742d6835210fafa47ca1c6ef5392ce5cf8bfac1a858b748cef3d7a88c5",
+      "title": "7 Possible Reasons Why Your Weight Fluctuates",
+      "url": "https://health.clevelandclinic.org/weight-fluctuations"
+    },
+    {
+      "checked_at": "2026-08-24T00:00:00+00:00",
+      "checked_by": "codex-evidence-precheck",
+      "evidence_index": 1,
+      "medical_review_receipt": null,
+      "medical_review_status": "pending",
+      "published_at": "2017-07-04",
+      "publisher": "Physiological Reports / PubMed Central",
+      "source_snapshot_sha256": "ab520c50cca500ad81121a336e6412127ac076b3216b0839db813fdca1a135f9",
+      "title": "Composition of two-week change in body weight under unrestricted free-living conditions",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5506524/"
+    }
+  ],
+  "status": "pending_human_review"
+}
