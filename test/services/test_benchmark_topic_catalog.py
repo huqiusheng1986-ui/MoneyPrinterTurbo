@@ -140,6 +140,26 @@ def test_load_rejects_non_http_media_locations_in_every_text_field(
         load_benchmark_catalog(catalog_path)
 
 
+@pytest.mark.parametrize(
+    "media_location",
+    (
+        "abcdefghijklmnopqrstuvwxyzabcdefg://bucket/benchmark.mp4",
+        "data:video/" + "x" * 129 + ",AA==",
+    ),
+)
+def test_load_rejects_media_locations_beyond_previous_length_caps(
+    tmp_path: Path, media_location: str
+) -> None:
+    """Catches bypasses caused by arbitrary scheme and data-header length limits."""
+    catalog_path = _write(
+        tmp_path / "long-media-location.json",
+        _catalog([_topic(source_label=media_location)]),
+    )
+
+    with pytest.raises(CatalogValidationError, match="media URL"):
+        load_benchmark_catalog(catalog_path)
+
+
 @pytest.mark.parametrize("source_label", ("公开记录：日常观察", "公开记录:日常观察"))
 def test_load_allows_ordinary_chinese_text_with_a_colon(
     tmp_path: Path, source_label: str

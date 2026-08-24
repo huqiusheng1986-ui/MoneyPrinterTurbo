@@ -26,10 +26,10 @@ _TOPIC_FIELDS = frozenset(
 )
 _MEDIA_LOCATION = re.compile(
     r"(?:"
-    r"(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]{0,31}://"
+    r"(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]*://"
     r"|(?<![A-Za-z0-9:])//[^\s]+"
     r"|(?<![A-Za-z0-9.-])www\."
-    r"|(?<![A-Za-z0-9+.-])data:[^,\s]{0,128},"
+    r"|(?<![A-Za-z0-9+.-])data:[^,\s]*,"
     r")",
     re.IGNORECASE,
 )
