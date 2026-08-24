@@ -1,16 +1,21 @@
 from __future__ import annotations
 
+from copy import deepcopy
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
 
 import pytest
 
 from app.services.benchmark_replica_pipeline import (
     PipelineError,
+    _safe_artifact_path,
     run_benchmark_replica_pipeline,
 )
 from app.services.benchmark_topic_catalog import load_benchmark_catalog
+from app.services.wx_channel_benchmark_import import import_wx_channel_export
 
 
 SUPPORT = "连续数日形成的变化走向通常比单次读数更有解释力。"
@@ -89,6 +94,55 @@ def _authoring(title: str = "先看连续变化再理解秤上数字") -> dict[s
 
 def _file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _reseal_pack(output: Path) -> None:
+    pack_path = output / "review-pack-v1.json"
+    manifest_path = output / "review-pack-manifest-v1.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["review_pack_sha256"] = _file_sha256(pack_path)
+    manifest["review_pack_bytes"] = pack_path.stat().st_size
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+
+def _approve_authoring(
+    pending: dict[str, object], review_subject_sha256: str
+) -> dict[str, object]:
+    approved = deepcopy(pending)
+    for evidence in approved["evidence"]:
+        evidence["medical_review_status"] = "approved"
+        evidence["medical_review_receipt"] = {
+            "receipt_id": "SYNTHETIC-TEST-ONLY",
+            "reviewer": "synthetic-human-review-fixture",
+            "reviewed_at": "2026-08-24T01:00:00+00:00",
+            "review_subject_sha256": review_subject_sha256,
+        }
+    return approved
+
+
+def _approved_output(tmp_path: Path) -> tuple[object, dict[str, object], Path]:
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    pending_output = tmp_path / "pending-subject"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=pending_output,
+    )
+    receipt = json.loads(
+        (pending_output / "medical-evidence-receipt-v1.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    approved = _approve_authoring(pending, receipt["review_subject_sha256"])
+    output = tmp_path / "approved"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": approved},
+        output_dir=output,
+        fps=1,
+    )
+    return source, approved, output
 
 
 def test_pipeline_selects_highest_ranked_safe_topic_and_excludes_red(tmp_path: Path):
@@ -205,6 +259,23 @@ def test_pending_pack_binds_every_artifact_and_reruns_without_changes(tmp_path: 
     assert not list(output.rglob("*.mp4"))
     assert pack["originality_receipt"]["approved"] is True
     assert pack["medical_evidence_receipt"]["status"] == "pending_human_review"
+    detached = json.loads(
+        (output / "review-pack-manifest-v1.json").read_text(encoding="utf-8")
+    )
+    assert set(detached) == {
+        "schema",
+        "review_pack_path",
+        "review_pack_sha256",
+        "review_pack_bytes",
+    }
+    assert detached["schema"] == "benchmark-review-pack-detached-manifest-v1"
+    assert detached["review_pack_path"] == "review-pack-v1.json"
+    assert detached["review_pack_sha256"] == _file_sha256(
+        output / "review-pack-v1.json"
+    )
+    assert (
+        detached["review_pack_bytes"] == (output / "review-pack-v1.json").stat().st_size
+    )
 
     evidence_receipt = json.loads(
         (output / pack["medical_evidence_receipt"]["path"]).read_text(encoding="utf-8")
@@ -220,7 +291,8 @@ def test_pending_pack_binds_every_artifact_and_reruns_without_changes(tmp_path: 
     expected_files = {
         path.relative_to(output).as_posix()
         for path in output.rglob("*")
-        if path.is_file() and path.name != "review-pack-v1.json"
+        if path.is_file()
+        and path.name not in {"review-pack-v1.json", "review-pack-manifest-v1.json"}
     }
     assert {item["path"] for item in pack["artifacts"]} == expected_files
     for artifact in pack["artifacts"]:
@@ -280,6 +352,53 @@ def test_pipeline_cross_binds_review_pack_summary_to_canonical_artifacts(
         run_benchmark_replica_pipeline(**arguments)
 
 
+def test_detached_review_pack_hash_rejects_unsealed_summary_tampering(
+    tmp_path: Path,
+):
+    """A review task edit must fail the detached pack seal before resume."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    output = tmp_path / "output"
+    arguments = {
+        "source": source,
+        "authoring_by_topic": {"安全抽象主题": _authoring()},
+        "output_dir": output,
+    }
+    run_benchmark_replica_pipeline(**arguments)
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack["review_tasks"] = ["skip_all_review"]
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(**arguments)
+
+
+@pytest.mark.parametrize("tamper", ("extra_field", "review_tasks"))
+def test_resealed_pack_still_requires_exact_schema_and_review_tasks(
+    tmp_path: Path, tamper: str
+):
+    """A locally recomputed seal cannot legitimize semantic pack tampering."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    output = tmp_path / "output"
+    arguments = {
+        "source": source,
+        "authoring_by_topic": {"安全抽象主题": _authoring()},
+        "output_dir": output,
+    }
+    run_benchmark_replica_pipeline(**arguments)
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    if tamper == "extra_field":
+        pack["unexpected"] = "accepted-by-loose-schema"
+    else:
+        pack["review_tasks"] = ["skip_all_review"]
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(**arguments)
+
+
 def test_pipeline_requires_the_complete_receipt_set_on_resume(tmp_path: Path):
     """Deleting a required receipt and its manifest row must not look complete."""
     source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
@@ -320,3 +439,329 @@ def test_pending_medical_receipt_cannot_be_relabelled_as_draft_ready(tmp_path: P
 
     with pytest.raises(PipelineError, match="校验失败"):
         run_benchmark_replica_pipeline(**arguments)
+
+
+def test_pipeline_atomically_upgrades_the_same_pending_output_after_approval(
+    tmp_path: Path,
+):
+    """An exact approval should upgrade, not collide with, its pending subject."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    output = tmp_path / "output"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=output,
+    )
+    evidence_receipt = json.loads(
+        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
+    )
+    approved = _approve_authoring(pending, evidence_receipt["review_subject_sha256"])
+
+    result = run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": approved},
+        output_dir=output,
+        fps=1,
+    )
+
+    pack = json.loads(result.review_pack_path.read_text(encoding="utf-8"))
+    history = json.loads(
+        (output / "transition-history-v1.json").read_text(encoding="utf-8")
+    )
+    assert result.status == "draft_ready_for_human_review"
+    assert result.draft_path == output / "render" / "draft.mp4"
+    assert result.draft_path.is_file()
+    assert history["transitions"][0]["from_status"] == "pending_human_review"
+    assert history["transitions"][0]["to_status"] == "draft_ready_for_human_review"
+    assert (
+        history["transitions"][0]["review_subject_sha256"]
+        == evidence_receipt["review_subject_sha256"]
+    )
+    assert pack["transition_history"]["path"] == "transition-history-v1.json"
+
+
+def test_failed_approval_render_leaves_the_verified_pending_pack_byte_intact(
+    tmp_path: Path,
+):
+    """A Task 4 failure during upgrade must not damage the pending transaction."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    output = tmp_path / "output"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=output,
+    )
+    receipt = json.loads(
+        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
+    )
+    approved = _approve_authoring(pending, receipt["review_subject_sha256"])
+    before = {
+        path.relative_to(output).as_posix(): path.read_bytes()
+        for path in output.rglob("*")
+        if path.is_file()
+    }
+
+    with pytest.raises(PipelineError, match="校验失败|Task 4渲染失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            style_path=tmp_path / "missing-style.json",
+            fps=1,
+        )
+
+    after = {
+        path.relative_to(output).as_posix(): path.read_bytes()
+        for path in output.rglob("*")
+        if path.is_file()
+    }
+    assert after == before
+    assert (
+        json.loads((output / "review-pack-v1.json").read_text(encoding="utf-8"))[
+            "status"
+        ]
+        == "pending_human_review"
+    )
+
+
+def test_stale_approval_is_rejected_in_a_fresh_output_directory(tmp_path: Path):
+    """A valid-looking receipt for one subject cannot authorize changed public copy."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    first = tmp_path / "first"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=first,
+    )
+    receipt = json.loads(
+        (first / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
+    )
+    changed = _approve_authoring(pending, receipt["review_subject_sha256"])
+    changed["cards"] = {
+        **changed["cards"],
+        "public_title": "这是一份已经改变的公开标题",
+    }
+
+    with pytest.raises(PipelineError, match="审阅主体"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": changed},
+            output_dir=tmp_path / "fresh",
+            fps=1,
+        )
+
+
+def test_stale_approval_cannot_upgrade_the_existing_pending_output(tmp_path: Path):
+    """A changed subject with the old receipt leaves the pending output untouched."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    output = tmp_path / "same-output"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=output,
+    )
+    before = {
+        path.relative_to(output).as_posix(): path.read_bytes()
+        for path in output.rglob("*")
+        if path.is_file()
+    }
+    receipt = json.loads(
+        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
+    )
+    changed = _approve_authoring(pending, receipt["review_subject_sha256"])
+    changed["cards"] = {
+        **changed["cards"],
+        "public_title": "变更后却复用旧审批的标题",
+    }
+
+    with pytest.raises(PipelineError, match="审阅主体"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": changed},
+            output_dir=output,
+            fps=1,
+        )
+
+    assert {
+        path.relative_to(output).as_posix(): path.read_bytes()
+        for path in output.rglob("*")
+        if path.is_file()
+    } == before
+
+
+def test_pipeline_accepts_a_sanitized_wx_import_and_keeps_it_review_only(
+    tmp_path: Path,
+):
+    """The supported wx route consumes only its sanitized projection."""
+    export = tmp_path / "wx-export.json"
+    export.write_text(
+        json.dumps(
+            [
+                {
+                    "video_id": "wx-safe-1",
+                    "title": "餐后记录体重走向",
+                    "duration": "00:45",
+                    "like_count": 88,
+                    "description": "安全抽象主题",
+                    "observed_at": "2026-08-24T16:00:00+08:00",
+                    "comments": [{"commenter_id": "private-id", "text": "raw"}],
+                }
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    source = import_wx_channel_export(export)
+    output = tmp_path / "wx-output"
+
+    result = run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": _authoring()},
+        output_dir=output,
+    )
+
+    pack = json.loads(result.review_pack_path.read_text(encoding="utf-8"))
+    assert result.status == "pending_human_review"
+    assert pack["selected_topic"]["source_label"] == "本地 wx_channel 导出（已脱敏）"
+    assert pack["automatic_publishing"] is False
+    assert not list(output.rglob("*.mp4"))
+
+
+def test_safe_artifact_path_rejects_an_ancestor_symlink_or_reparse_escape(
+    tmp_path: Path,
+):
+    """A regular file reached through a linked ancestor is outside the pack root."""
+    root = tmp_path / "root"
+    outside = tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+    (outside / "payload.json").write_text("{}", encoding="utf-8")
+    link = root / "linked"
+    if os.name == "nt":
+        created = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(outside)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert created.returncode == 0, created.stderr
+    else:
+        link.symlink_to(outside, target_is_directory=True)
+    try:
+        with pytest.raises(PipelineError, match="校验失败"):
+            _safe_artifact_path(root, "linked/payload.json")
+    finally:
+        if link.exists():
+            link.rmdir()
+
+
+@pytest.mark.parametrize("tamper", ("draft_path", "draft_metadata", "render_summary"))
+def test_approved_pack_cross_binds_draft_and_render_summaries(
+    tmp_path: Path, tamper: str
+):
+    """Valid Task 4 files cannot excuse a forged outer approved summary."""
+    source, approved, output = _approved_output(tmp_path)
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    if tamper == "draft_path":
+        pack["draft"]["path"] = "render/cards/card-01.png"
+    elif tamper == "draft_metadata":
+        pack["draft"]["width"] = 1079
+    else:
+        timing = next(
+            item
+            for item in pack["artifacts"]
+            if item["path"] == "render/timing-v1.json"
+        )
+        pack["render_receipt"] = {**timing}
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+def test_task4_receipt_mismatch_is_rejected_even_after_outer_hashes_are_updated(
+    tmp_path: Path,
+):
+    """A self-consistent outer manifest must not hide a corrupt Task 4 receipt."""
+    source, approved, output = _approved_output(tmp_path)
+    task4_path = output / "render" / "render-receipt-v1.json"
+    task4 = json.loads(task4_path.read_text(encoding="utf-8"))
+    task4["draft"]["width"] = 1079
+    task4_path.write_text(json.dumps(task4, ensure_ascii=False), encoding="utf-8")
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    task4_hash = _file_sha256(task4_path)
+    task4_bytes = task4_path.stat().st_size
+    for artifact in pack["artifacts"]:
+        if artifact["path"] == "render/render-receipt-v1.json":
+            artifact["sha256"] = task4_hash
+            artifact["bytes"] = task4_bytes
+    pack["render_receipt"]["sha256"] = task4_hash
+    pack["render_receipt"]["bytes"] = task4_bytes
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败|Task 4渲染失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+def test_valid_looking_transition_history_tampering_is_rejected(tmp_path: Path):
+    """Resealing cannot detach an upgrade history from its approved subject."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    output = tmp_path / "upgraded"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=output,
+    )
+    evidence = json.loads(
+        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
+    )
+    approved = _approve_authoring(pending, evidence["review_subject_sha256"])
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": approved},
+        output_dir=output,
+        fps=1,
+    )
+    history_path = output / "transition-history-v1.json"
+    history = json.loads(history_path.read_text(encoding="utf-8"))
+    history["transitions"][0]["review_subject_sha256"] = "0" * 64
+    history_path.write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    history_hash = _file_sha256(history_path)
+    history_bytes = history_path.stat().st_size
+    for artifact in pack["artifacts"]:
+        if artifact["path"] == "transition-history-v1.json":
+            artifact["sha256"] = history_hash
+            artifact["bytes"] = history_bytes
+    pack["transition_history"]["sha256"] = history_hash
+    pack["transition_history"]["bytes"] = history_bytes
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )

@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
 import subprocess
 import sys
+
+from app.services.benchmark_rewrite import (
+    build_rewrite_brief,
+    compute_review_subject_sha256,
+)
+from app.services.benchmark_topic_catalog import BenchmarkTopic
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -45,7 +52,7 @@ def _content_payload(*, approved: bool) -> dict[str, object]:
         "连续记录更适合观察个人走向。",
         "异常的大幅变化需要专业人员评估。",
     ]
-    return {
+    payload = {
         "schema": "benchmark-replica-authoring-v1",
         "topics": [
             {
@@ -66,14 +73,8 @@ def _content_payload(*, approved: bool) -> dict[str, object]:
                         "checked_at": "2026-08-24T00:00:00+00:00",
                         "supporting_passages": [SUPPORT],
                         "human_medical_review_required": True,
-                        "medical_review_status": "approved" if approved else "pending",
-                        "medical_review_receipt": {
-                            "receipt_id": "SYNTHETIC-TEST-ONLY",
-                            "reviewer": "synthetic-human-review-fixture",
-                            "reviewed_at": "2026-08-24T01:00:00+00:00",
-                        }
-                        if approved
-                        else None,
+                        "medical_review_status": "pending",
+                        "medical_review_receipt": None,
                         "source_kind": "independent_authority",
                     }
                 ],
@@ -92,6 +93,27 @@ def _content_payload(*, approved: bool) -> dict[str, object]:
             }
         ],
     }
+    if approved:
+        authoring = payload["topics"][0]
+        topic = BenchmarkTopic(
+            title="体重突然上涨是否等于长胖",
+            duration="00:35",
+            duration_seconds=35,
+            public_metric=10,
+            abstract_topic="短期体重上涨不等于脂肪增加",
+            source_label="公开账号页可见条目",
+            observed_at=datetime.fromisoformat("2026-08-24T08:00:00+08:00"),
+            risk_flags=(),
+        )
+        pending = build_rewrite_brief(topic, authoring["evidence"], authoring["cards"])
+        authoring["evidence"][0]["medical_review_status"] = "approved"
+        authoring["evidence"][0]["medical_review_receipt"] = {
+            "receipt_id": "SYNTHETIC-TEST-ONLY",
+            "reviewer": "synthetic-human-review-fixture",
+            "reviewed_at": "2026-08-24T01:00:00+00:00",
+            "review_subject_sha256": compute_review_subject_sha256(pending),
+        }
+    return payload
 
 
 def _write_content(path: Path, *, approved: bool) -> Path:
@@ -196,3 +218,30 @@ def test_cli_rejects_two_topic_sources_instead_of_guessing(tmp_path: Path):
 
     assert completed.returncode != 0
     assert not (tmp_path / "sample").exists()
+
+
+def test_default_pending_sample_uses_corrected_evidence_bindings(tmp_path: Path):
+    """Digestion maps to Cleveland and no overgeneralized glycogen claim remains."""
+    output = tmp_path / "default-sample"
+
+    completed = _run_cli("--output", output)
+
+    assert completed.returncode == 0, completed.stderr
+    brief = json.loads((output / "rewrite-brief-v1.json").read_text(encoding="utf-8"))
+    evidence = brief["evidence"]
+    cards = brief["items"]
+    digestion = next(item for item in cards if "消化" in item["claim"])
+    water = next(item for item in cards if "身体总水分" in item["claim"])
+
+    assert len(cards) == 6
+    assert not any("糖原" in item["claim"] for item in cards)
+    assert digestion["evidence_index"] == 0
+    assert evidence[digestion["evidence_index"]]["url"] == (
+        "https://health.clevelandclinic.org/weight-fluctuations"
+    )
+    assert water["evidence_index"] == 1
+    assert evidence[water["evidence_index"]]["url"] == (
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC5506524/"
+    )
+    assert all(item["medical_review_status"] == "pending" for item in evidence)
+    assert not list(output.rglob("*.mp4"))

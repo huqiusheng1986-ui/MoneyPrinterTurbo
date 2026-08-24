@@ -23,7 +23,10 @@ from app.services.benchmark_card_renderer import (
     validate_episode_inputs,
     verify_draft,
 )
-from app.services.benchmark_rewrite import build_rewrite_brief
+from app.services.benchmark_rewrite import (
+    build_rewrite_brief,
+    compute_review_subject_sha256,
+)
 from app.services.benchmark_topic_catalog import BenchmarkTopic
 
 
@@ -57,12 +60,8 @@ def _approved_brief(*, card_count: int = 6, duration: int = 50):
             "checked_at": "2026-08-20T08:00:00+00:00",
             "supporting_passages": [SUPPORTING_PASSAGE],
             "human_medical_review_required": True,
-            "medical_review_status": "approved",
-            "medical_review_receipt": {
-                "receipt_id": "medical-review-001",
-                "reviewer": "licensed-reviewer-001",
-                "reviewed_at": "2026-08-21T08:00:00+00:00",
-            },
+            "medical_review_status": "pending",
+            "medical_review_receipt": None,
             "source_kind": "independent_authority",
         }
     ]
@@ -89,6 +88,14 @@ def _approved_brief(*, card_count: int = 6, duration: int = 50):
             }
             for claim in claims[:card_count]
         ],
+    }
+    pending = build_rewrite_brief(topic, evidence, cards)
+    evidence[0]["medical_review_status"] = "approved"
+    evidence[0]["medical_review_receipt"] = {
+        "receipt_id": "medical-review-001",
+        "reviewer": "licensed-reviewer-001",
+        "reviewed_at": "2026-08-21T08:00:00+00:00",
+        "review_subject_sha256": compute_review_subject_sha256(pending),
     }
     return build_rewrite_brief(topic, evidence, cards)
 

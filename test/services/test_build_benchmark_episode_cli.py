@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -9,6 +10,12 @@ import wave
 
 from PIL import Image
 import pytest
+
+from app.services.benchmark_rewrite import (
+    build_rewrite_brief,
+    compute_review_subject_sha256,
+)
+from app.services.benchmark_topic_catalog import BenchmarkTopic
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -30,7 +37,7 @@ def _brief_payload(*, card_count: int = 6, duration: int = 50) -> dict[str, obje
         "先观察连续数据再描述个人趋势。",
         "需要判断时带上完整记录咨询专业人员。",
     ]
-    return {
+    payload = {
         "schema": "benchmark-rewrite-brief-render-input-v1",
         "topic": {
             "title": "短期体重变化的观察角度",
@@ -59,12 +66,8 @@ def _brief_payload(*, card_count: int = 6, duration: int = 50) -> dict[str, obje
                 "checked_at": "2026-08-20T08:00:00+00:00",
                 "supporting_passages": [SUPPORTING_PASSAGE],
                 "human_medical_review_required": True,
-                "medical_review_status": "approved",
-                "medical_review_receipt": {
-                    "receipt_id": "medical-review-001",
-                    "reviewer": "licensed-reviewer-001",
-                    "reviewed_at": "2026-08-21T08:00:00+00:00",
-                },
+                "medical_review_status": "pending",
+                "medical_review_receipt": None,
                 "source_kind": "independent_authority",
             }
         ],
@@ -77,6 +80,34 @@ def _brief_payload(*, card_count: int = 6, duration: int = 50) -> dict[str, obje
             for claim in claims[:card_count]
         ],
     }
+    topic_value = payload["topic"]
+    topic = BenchmarkTopic(
+        title=topic_value["title"],
+        duration=topic_value["duration"],
+        duration_seconds=topic_value["duration_seconds"],
+        public_metric=topic_value["public_metric"],
+        abstract_topic=topic_value["abstract_topic"],
+        source_label=topic_value["source_label"],
+        observed_at=datetime.fromisoformat(topic_value["observed_at"]),
+        risk_flags=tuple(topic_value["risk_flags"]),
+    )
+    pending = build_rewrite_brief(
+        topic,
+        payload["evidence"],
+        {
+            "public_title": payload["public_title"],
+            "target_duration_seconds": payload["target_duration_seconds"],
+            "items": payload["items"],
+        },
+    )
+    payload["evidence"][0]["medical_review_status"] = "approved"
+    payload["evidence"][0]["medical_review_receipt"] = {
+        "receipt_id": "medical-review-001",
+        "reviewer": "licensed-reviewer-001",
+        "reviewed_at": "2026-08-21T08:00:00+00:00",
+        "review_subject_sha256": compute_review_subject_sha256(pending),
+    }
+    return payload
 
 
 def _write_silent_wav(path: Path) -> None:

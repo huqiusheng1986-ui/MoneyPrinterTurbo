@@ -1,7 +1,19 @@
 {
+  "algorithm": "unicode-nfkc-casefold-longest-common-substring",
+  "algorithm_version": "1",
   "approved": true,
   "benchmark_text_count": 3,
+  "canonical_rewrite_brief_sha256": "ed6d7b30d84c6231be49f22647b3f3fa09e715e9c4a54fad3a3499a6d96b4a5b",
   "checked_by": "codex-originality-precheck",
+  "normalized_comparison_text_sha256s": [
+    "51be94d646c56e55d062dc0943c28fee5af1101fa216c3769413f6cace519ad5",
+    "afb9c0420d71412e43ba503fa6400037ff524378e71859a9fbc6f46570eb3afe",
+    "63b4636033e805e3b8d9b5d1ac495f989aa897dcb994ae36fdcf96ce6585a15a"
+  ],
   "reasons": [],
-  "schema": "benchmark-originality-receipt-v1"
+  "schema": "benchmark-originality-receipt-v1",
+  "thresholds": {
+    "long_common_substring": 12,
+    "normalized_title_overlap": "exact"
+  }
 }

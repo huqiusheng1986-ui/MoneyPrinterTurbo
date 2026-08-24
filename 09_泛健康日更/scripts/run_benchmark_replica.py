@@ -49,15 +49,14 @@ def _default_authoring() -> dict[str, Mapping[str, object]]:
     cleveland_passages = [
         "日与日之间出现几磅变化很常见。",
         "短时起伏常与体液潴留有关。",
-        "食物消化与日常作息也会影响临时读数。",
+        "食物消化与胃肠内容物会影响临时读数。",
+        "日常作息变化也可能影响临时读数。",
         "连续数日或数周形成的走向通常比单次读数更有解释力。",
         "无法解释且幅度很大的变化应寻求医疗评估。",
     ]
     cleveland_snapshot = "".join(cleveland_passages)
     study_passages = [
         "两周内的体重变化与身体总水分及非脂肪组织变化密切相关。",
-        "糖原伴随的水分会影响秤上读数。",
-        "肠道内容物也会影响秤上读数。",
     ]
     study_snapshot = "".join(study_passages)
     evidence = [
@@ -105,34 +104,29 @@ def _default_authoring() -> dict[str, Mapping[str, object]]:
             "supporting_passage": cleveland_passages[0],
         },
         {
-            "claim": "短时间的秤上起伏常与体液变化有关。",
-            "evidence_index": 0,
-            "supporting_passage": cleveland_passages[1],
-        },
-        {
-            "claim": "胃肠内容物也会影响当天读数。",
+            "claim": "两周研究观察到短期体重变化与身体总水分变化密切相关。",
             "evidence_index": 1,
-            "supporting_passage": study_passages[2],
+            "supporting_passage": study_passages[0],
         },
         {
-            "claim": "糖原储备变化会连带改变身体水分。",
-            "evidence_index": 1,
-            "supporting_passage": study_passages[1],
-        },
-        {
-            "claim": "饮食时间和日常作息可能带来临时波动。",
+            "claim": "食物消化和胃肠内容物会影响当天读数。",
             "evidence_index": 0,
             "supporting_passage": cleveland_passages[2],
         },
         {
-            "claim": "连续数日的走向比单次数字更值得观察。",
+            "claim": "日常作息变化可能带来临时波动。",
             "evidence_index": 0,
             "supporting_passage": cleveland_passages[3],
         },
         {
-            "claim": "无法解释的大幅变化应交给专业人员评估。",
+            "claim": "连续数日的走向比单次数字更值得观察。",
             "evidence_index": 0,
             "supporting_passage": cleveland_passages[4],
+        },
+        {
+            "claim": "无法解释的大幅变化应交给专业人员评估。",
+            "evidence_index": 0,
+            "supporting_passage": cleveland_passages[5],
         },
     ]
     return {

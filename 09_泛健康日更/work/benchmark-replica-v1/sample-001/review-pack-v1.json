@@ -1,19 +1,19 @@
 {
   "artifacts": [
     {
-      "bytes": 3874,
+      "bytes": 3611,
       "path": "medical-evidence-receipt-v1.json",
-      "sha256": "8b3a7172449f2b0a484e7d9f382887f2b813b2675b55360915de6c24121bb2a5"
+      "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14"
     },
     {
-      "bytes": 163,
+      "bytes": 718,
       "path": "originality-receipt-v1.json",
-      "sha256": "8ca2a5a54b6a13d234402c90c84f4f6cdc0efe2f26bc522f21b5816e464ea225"
+      "sha256": "247fe70bce3c252702feacbbbb454a1c3e1c2d47f35876b5b88ae206555037dd"
     },
     {
-      "bytes": 4390,
+      "bytes": 4195,
       "path": "rewrite-brief-v1.json",
-      "sha256": "3c6e13b8a98ecaaaaba7ddaaff8fd1a24193b2959a80c7c4526c4720b522b096"
+      "sha256": "f6e490b4f4c5f0ebc1ca20e53884486d056ebfba878c6d581f2d000c644297b1"
     },
     {
       "bytes": 928,
@@ -22,26 +22,25 @@
     }
   ],
   "automatic_publishing": false,
-  "card_count": 7,
+  "card_count": 6,
   "draft": null,
   "failures": [],
   "medical_evidence_receipt": {
-    "bytes": 3874,
+    "bytes": 3611,
     "path": "medical-evidence-receipt-v1.json",
-    "sha256": "8b3a7172449f2b0a484e7d9f382887f2b813b2675b55360915de6c24121bb2a5",
+    "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14",
     "status": "pending_human_review"
   },
   "originality_receipt": {
     "approved": true,
-    "bytes": 163,
+    "bytes": 718,
     "path": "originality-receipt-v1.json",
-    "sha256": "8ca2a5a54b6a13d234402c90c84f4f6cdc0efe2f26bc522f21b5816e464ea225"
+    "sha256": "247fe70bce3c252702feacbbbb454a1c3e1c2d47f35876b5b88ae206555037dd"
   },
   "public_title": "秤上的突然变化先别急着下结论",
   "publication_capability": "not_implemented",
   "render_receipt": null,
-  "request_sha256": "c6d1405f9ea7f58aa4a1465dafc65f4a34ca664c58c05c31a5167133274b6c4c",
-  "review_pack_self_hash": "excluded_to_avoid_recursive_hash",
+  "request_sha256": "e95fb3ba6228cefc00d9f29d8d5e0e3344dd4ce73a902181305d183130fa5fc7",
   "review_tasks": [
     "human_medical_review",
     "rights_and_originality_review",
@@ -58,5 +57,6 @@
     "source_label": "微信视频号公开账号页面",
     "title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！"
   },
-  "status": "pending_human_review"
+  "status": "pending_human_review",
+  "transition_history": null
 }

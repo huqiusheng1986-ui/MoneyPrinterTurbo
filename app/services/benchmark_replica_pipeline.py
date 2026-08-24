@@ -9,6 +9,7 @@ no publishing or upload capability.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -24,6 +25,7 @@ from app.services.benchmark_rewrite import (
     RewriteBrief,
     RewriteValidationError,
     build_rewrite_brief,
+    compute_review_subject_sha256,
     validate_originality,
 )
 from app.services.benchmark_topic_catalog import (
@@ -38,6 +40,30 @@ from app.services.wx_channel_benchmark_import import SanitizedBenchmarkImport
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TASK4_SCRIPT = PROJECT_ROOT / "09_泛健康日更" / "scripts" / "build_benchmark_episode.py"
 _PACK_SCHEMA = "benchmark-replica-review-pack-v1"
+_PACK_MANIFEST_SCHEMA = "benchmark-review-pack-detached-manifest-v1"
+_PACK_PATH = "review-pack-v1.json"
+_PACK_MANIFEST_PATH = "review-pack-manifest-v1.json"
+_PACK_FIELDS = frozenset(
+    {
+        "schema",
+        "status",
+        "request_sha256",
+        "selected_topic",
+        "public_title",
+        "card_count",
+        "automatic_publishing",
+        "publication_capability",
+        "failures",
+        "originality_receipt",
+        "medical_evidence_receipt",
+        "render_receipt",
+        "draft",
+        "artifacts",
+        "review_tasks",
+        "transition_history",
+    }
+)
+_FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
 _ARTIFACT_FILES = (
     "selection-receipt-v1.json",
     "rewrite-brief-v1.json",
@@ -70,6 +96,14 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _is_sha256(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+    )
 
 
 def _canonical_json(value: object) -> bytes:
@@ -287,6 +321,7 @@ def _brief_payload(brief: RewriteBrief) -> dict[str, object]:
                     "receipt_id": evidence.medical_review_receipt.receipt_id,
                     "reviewer": evidence.medical_review_receipt.reviewer,
                     "reviewed_at": evidence.medical_review_receipt.reviewed_at.isoformat(),
+                    "review_subject_sha256": evidence.medical_review_receipt.review_subject_sha256,
                 },
                 "source_kind": evidence.source_kind,
             }
@@ -303,6 +338,65 @@ def _brief_payload(brief: RewriteBrief) -> dict[str, object]:
     }
 
 
+def _brief_from_document(value: Mapping[str, object]) -> RewriteBrief:
+    expected_fields = {
+        "schema",
+        "topic",
+        "public_title",
+        "target_duration_seconds",
+        "evidence",
+        "items",
+    }
+    topic_fields = {
+        "title",
+        "duration",
+        "duration_seconds",
+        "public_metric",
+        "abstract_topic",
+        "source_label",
+        "observed_at",
+        "risk_flags",
+    }
+    if (
+        set(value) != expected_fields
+        or value.get("schema") != "benchmark-rewrite-brief-render-input-v1"
+        or not isinstance(value.get("topic"), Mapping)
+        or set(value["topic"]) != topic_fields
+    ):
+        raise PipelineError("已有审阅包校验失败")
+    topic_value = value["topic"]
+    try:
+        observed_at = datetime.fromisoformat(
+            str(topic_value["observed_at"]).replace("Z", "+00:00")
+        )
+        if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+            raise ValueError("timezone")
+        risk_flags = topic_value["risk_flags"]
+        if not isinstance(risk_flags, list):
+            raise TypeError("risk_flags")
+        topic = BenchmarkTopic(
+            title=topic_value["title"],
+            duration=topic_value["duration"],
+            duration_seconds=topic_value["duration_seconds"],
+            public_metric=topic_value["public_metric"],
+            abstract_topic=topic_value["abstract_topic"],
+            source_label=topic_value["source_label"],
+            observed_at=observed_at,
+            risk_flags=tuple(risk_flags),
+        )
+        return build_rewrite_brief(
+            topic,
+            value["evidence"],
+            {
+                "public_title": value["public_title"],
+                "target_duration_seconds": value["target_duration_seconds"],
+                "items": value["items"],
+            },
+        )
+    except (KeyError, TypeError, ValueError, RewriteValidationError) as error:
+        raise PipelineError(f"已有审阅包校验失败: {error}") from None
+
+
 def _medical_evidence_receipt(brief: RewriteBrief) -> dict[str, object]:
     approved = all(
         evidence.medical_review_status == "approved"
@@ -313,6 +407,7 @@ def _medical_evidence_receipt(brief: RewriteBrief) -> dict[str, object]:
         "schema": "benchmark-medical-evidence-receipt-v1",
         "status": "approved" if approved else "pending_human_review",
         "checked_by": "codex-evidence-precheck",
+        "review_subject_sha256": compute_review_subject_sha256(brief),
         "medical_review_status": "approved" if approved else "pending",
         "human_medical_review_required": True,
         "sources": [
@@ -332,6 +427,7 @@ def _medical_evidence_receipt(brief: RewriteBrief) -> dict[str, object]:
                     "receipt_id": evidence.medical_review_receipt.receipt_id,
                     "reviewer": evidence.medical_review_receipt.reviewer,
                     "reviewed_at": evidence.medical_review_receipt.reviewed_at.isoformat(),
+                    "review_subject_sha256": evidence.medical_review_receipt.review_subject_sha256,
                 },
             }
             for index, evidence in enumerate(brief.evidence)
@@ -434,9 +530,34 @@ def _safe_artifact_path(root: Path, relative: object) -> Path:
     if pure.is_absolute() or ".." in pure.parts or not pure.parts:
         raise PipelineError("已有审阅包校验失败")
     path = root.joinpath(*pure.parts)
-    if path.is_symlink() or not path.is_file():
+    current = path
+    while True:
+        if current.is_symlink() or _is_reparse_point(current):
+            raise PipelineError("已有审阅包校验失败")
+        if current == root:
+            break
+        if current.parent == current:
+            raise PipelineError("已有审阅包校验失败")
+        current = current.parent
+    try:
+        resolved_root = root.resolve(strict=True)
+        resolved_path = path.resolve(strict=True)
+        resolved_path.relative_to(resolved_root)
+    except (OSError, ValueError):
+        raise PipelineError("已有审阅包校验失败") from None
+    if not resolved_path.is_file():
         raise PipelineError("已有审阅包校验失败")
-    return path
+    return resolved_path
+
+
+def _is_reparse_point(path: Path) -> bool:
+    try:
+        attributes = getattr(
+            path.stat(follow_symlinks=False), "st_file_attributes", None
+        )
+    except OSError:
+        return False
+    return attributes is not None and bool(attributes & _FILE_ATTRIBUTE_REPARSE_POINT)
 
 
 def _verify_existing(
@@ -449,10 +570,26 @@ def _verify_existing(
     expected_medical: Mapping[str, object],
     expected_failures: list[dict[str, str]],
 ) -> tuple[dict[str, object], BenchmarkTopic]:
-    pack_path = destination / "review-pack-v1.json"
+    pack_path = destination / _PACK_PATH
+    manifest = _load_json(destination / _PACK_MANIFEST_PATH, "已有审阅包")
+    if (
+        set(manifest)
+        != {
+            "schema",
+            "review_pack_path",
+            "review_pack_sha256",
+            "review_pack_bytes",
+        }
+        or manifest.get("schema") != _PACK_MANIFEST_SCHEMA
+        or manifest.get("review_pack_path") != _PACK_PATH
+        or manifest.get("review_pack_sha256") != _sha256_file(pack_path)
+        or manifest.get("review_pack_bytes") != pack_path.stat().st_size
+    ):
+        raise PipelineError("已有审阅包校验失败")
     pack = _load_json(pack_path, "已有审阅包")
     if (
-        pack.get("schema") != _PACK_SCHEMA
+        set(pack) != _PACK_FIELDS
+        or pack.get("schema") != _PACK_SCHEMA
         or pack.get("request_sha256") != request_sha256
         or pack.get("automatic_publishing") is not False
         or pack.get("publication_capability") != "not_implemented"
@@ -484,7 +621,7 @@ def _verify_existing(
     actual = {
         path.relative_to(destination).as_posix()
         for path in destination.rglob("*")
-        if path.is_file() and path != pack_path
+        if path.is_file() and path not in {pack_path, destination / _PACK_MANIFEST_PATH}
     }
     if listed != actual or not set(_ARTIFACT_FILES).issubset(listed):
         raise PipelineError("已有审阅包校验失败")
@@ -520,6 +657,13 @@ def _verify_existing(
         if expected_medical["medical_review_status"] == "approved"
         else "pending_human_review"
     )
+    expected_review_tasks = [
+        "human_medical_review"
+        if expected_status == "pending_human_review"
+        else "final_editorial_review",
+        "rights_and_originality_review",
+        "manual_publish_decision_outside_this_pipeline",
+    ]
     if (
         pack.get("status") != expected_status
         or pack.get("failures") != expected_failures
@@ -527,12 +671,94 @@ def _verify_existing(
         != expected_originality["approved"]
         or pack.get("medical_evidence_receipt", {}).get("status")
         != expected_medical["status"]
+        or pack.get("review_tasks") != expected_review_tasks
     ):
         raise PipelineError("已有审阅包校验失败")
     if expected_status == "pending_human_review" and (
-        pack.get("draft") is not None or pack.get("render_receipt") is not None
+        pack.get("draft") is not None
+        or pack.get("render_receipt") is not None
+        or pack.get("transition_history") is not None
     ):
         raise PipelineError("已有审阅包校验失败")
+    if expected_status == "draft_ready_for_human_review":
+        draft_artifact = artifact_by_path.get("render/draft.mp4")
+        task4_artifact = artifact_by_path.get("render/render-receipt-v1.json")
+        if draft_artifact is None or task4_artifact is None:
+            raise PipelineError("已有审阅包校验失败")
+        render_summary = pack.get("render_receipt")
+        if render_summary != task4_artifact:
+            raise PipelineError("已有审阅包校验失败")
+        task4_path = _safe_artifact_path(destination, "render/render-receipt-v1.json")
+        task4_receipt = _load_json(task4_path, "Task 4渲染回执")
+        task4_draft = task4_receipt.get("draft")
+        if (
+            task4_receipt.get("schema") != "benchmark-card-render-receipt-v1"
+            or task4_receipt.get("status") != "render_complete"
+            or not isinstance(task4_draft, dict)
+        ):
+            raise PipelineError("已有审阅包校验失败")
+        expected_draft = {
+            **draft_artifact,
+            "width": task4_draft.get("width"),
+            "height": task4_draft.get("height"),
+            "duration_seconds": task4_draft.get("duration_seconds"),
+            "fps": task4_draft.get("fps"),
+        }
+        if (
+            pack.get("draft") != expected_draft
+            or task4_draft.get("file") != "draft.mp4"
+            or task4_draft.get("sha256") != draft_artifact["sha256"]
+            or task4_draft.get("bytes") != draft_artifact["bytes"]
+        ):
+            raise PipelineError("已有审阅包校验失败")
+        transition_summary = pack.get("transition_history")
+        if transition_summary is not None:
+            transition_artifact = artifact_by_path.get("transition-history-v1.json")
+            if transition_artifact is None:
+                raise PipelineError("已有审阅包校验失败")
+            transition_document = _load_json(
+                _safe_artifact_path(destination, "transition-history-v1.json"),
+                "审阅转换历史",
+            )
+            transitions = transition_document.get("transitions")
+            if (
+                transition_document.get("schema")
+                != "benchmark-review-transition-history-v1"
+                or not isinstance(transitions, list)
+                or transition_summary
+                != {**transition_artifact, "transition_count": len(transitions)}
+            ):
+                raise PipelineError("已有审阅包校验失败")
+            transition = transitions[0] if len(transitions) == 1 else None
+            transition_fields = {
+                "sequence",
+                "from_status",
+                "to_status",
+                "prior_request_sha256",
+                "approved_request_sha256",
+                "prior_review_pack_sha256",
+                "review_subject_sha256",
+            }
+            if (
+                not isinstance(transition, dict)
+                or set(transition) != transition_fields
+                or transition.get("sequence") != 1
+                or transition.get("from_status") != "pending_human_review"
+                or transition.get("to_status") != "draft_ready_for_human_review"
+                or transition.get("approved_request_sha256") != request_sha256
+                or transition.get("review_subject_sha256")
+                != expected_medical.get("review_subject_sha256")
+                or not all(
+                    _is_sha256(transition.get(field))
+                    for field in (
+                        "prior_request_sha256",
+                        "approved_request_sha256",
+                        "prior_review_pack_sha256",
+                        "review_subject_sha256",
+                    )
+                )
+            ):
+                raise PipelineError("已有审阅包校验失败")
     if pack["status"] == "pending_human_review" and any(
         path.suffix.casefold() == ".mp4" for path in destination.rglob("*")
     ):
@@ -550,8 +776,6 @@ def _verify_existing(
     ):
         raise PipelineError("已有审阅包校验失败")
     try:
-        from datetime import datetime
-
         observed_at = datetime.fromisoformat(
             str(topic_value["observed_at"]).replace("Z", "+00:00")
         )
@@ -568,6 +792,98 @@ def _verify_existing(
     except (KeyError, TypeError, ValueError) as error:
         raise PipelineError("已有审阅包校验失败") from error
     return pack, topic
+
+
+def _verify_pending_for_transition(
+    destination: Path,
+    *,
+    incoming_selection: Mapping[str, object],
+    incoming_originality: Mapping[str, object],
+    incoming_medical: Mapping[str, object],
+    approved_request_sha256: str,
+) -> dict[str, object]:
+    pack_preview = _load_json(destination / _PACK_PATH, "已有审阅包")
+    if pack_preview.get("status") != "pending_human_review":
+        raise PipelineError("只有完整的pending审阅包可以升级")
+    stored_selection = _load_json(
+        destination / "selection-receipt-v1.json", "已有审阅包"
+    )
+    stored_brief_document = _load_json(
+        destination / "rewrite-brief-v1.json", "已有审阅包"
+    )
+    stored_originality = _load_json(
+        destination / "originality-receipt-v1.json", "已有审阅包"
+    )
+    stored_medical = _load_json(
+        destination / "medical-evidence-receipt-v1.json", "已有审阅包"
+    )
+    stored_failures = pack_preview.get("failures")
+    if not isinstance(stored_failures, list) or any(
+        not isinstance(item, dict) for item in stored_failures
+    ):
+        raise PipelineError("已有审阅包校验失败")
+    verified_pack, _ = _verify_existing(
+        destination,
+        pack_preview.get("request_sha256"),
+        expected_selection=stored_selection,
+        expected_brief=stored_brief_document,
+        expected_originality=stored_originality,
+        expected_medical=stored_medical,
+        expected_failures=stored_failures,
+    )
+    stored_brief = _brief_from_document(stored_brief_document)
+    stored_subject = compute_review_subject_sha256(stored_brief)
+    if (
+        stored_medical.get("review_subject_sha256") != stored_subject
+        or incoming_medical.get("medical_review_status") != "approved"
+        or incoming_medical.get("review_subject_sha256") != stored_subject
+        or incoming_selection != stored_selection
+    ):
+        raise PipelineError("医学审批回执未绑定原pending审阅主体")
+    originality_keys = {
+        "normalized_comparison_text_sha256s",
+        "algorithm",
+        "algorithm_version",
+        "thresholds",
+        "benchmark_text_count",
+    }
+    if any(
+        incoming_originality.get(key) != stored_originality.get(key)
+        for key in originality_keys
+    ):
+        raise PipelineError("批准稿与原pending原创比较主体不一致")
+    detached = _load_json(destination / _PACK_MANIFEST_PATH, "已有审阅包")
+    return {
+        "schema": "benchmark-review-transition-history-v1",
+        "transitions": [
+            {
+                "sequence": 1,
+                "from_status": "pending_human_review",
+                "to_status": "draft_ready_for_human_review",
+                "prior_request_sha256": verified_pack["request_sha256"],
+                "approved_request_sha256": approved_request_sha256,
+                "prior_review_pack_sha256": detached["review_pack_sha256"],
+                "review_subject_sha256": stored_subject,
+            }
+        ],
+    }
+
+
+def _atomic_upgrade(staging: Path, destination: Path) -> None:
+    parent = destination.parent.resolve()
+    if staging.resolve().parent != parent or destination.resolve().parent != parent:
+        raise PipelineError("拒绝升级未验证的输出目录")
+    backup = parent / f".{destination.name}.pending-backup-{uuid.uuid4().hex}"
+    os.replace(destination, backup)
+    try:
+        os.replace(staging, destination)
+    except BaseException:
+        os.replace(backup, destination)
+        raise
+    try:
+        shutil.rmtree(backup)
+    except OSError:
+        pass
 
 
 def run_benchmark_replica_pipeline(
@@ -630,45 +946,71 @@ def run_benchmark_replica_pipeline(
         "approved": originality.approved,
         "reasons": list(originality.reasons),
         "benchmark_text_count": len(benchmark_texts),
+        "canonical_rewrite_brief_sha256": originality.canonical_rewrite_brief_sha256,
+        "normalized_comparison_text_sha256s": list(
+            originality.normalized_comparison_text_sha256s
+        ),
+        "algorithm": originality.algorithm,
+        "algorithm_version": originality.algorithm_version,
+        "thresholds": {
+            "normalized_title_overlap": originality.normalized_title_overlap_threshold,
+            "long_common_substring": originality.long_common_substring_threshold,
+        },
     }
     medical_receipt = _medical_evidence_receipt(brief)
+    transition_document: dict[str, object] | None = None
     if destination.exists():
-        pack, topic = _verify_existing(
-            destination,
-            request_sha256,
-            expected_selection=selection_document,
-            expected_brief=brief_document,
-            expected_originality=originality_document,
-            expected_medical=medical_receipt,
-            expected_failures=failures,
-        )
-        if medical_receipt["medical_review_status"] == "approved":
-            _render_with_task4(
-                brief_path=destination / "rewrite-brief-v1.json",
-                render_dir=destination / "render",
-                style_path=style_path,
-                voice_path=voice_path,
-                voice_receipt=voice_receipt,
-                bgm_path=bgm_path,
-                bgm_receipt=bgm_receipt,
-                fps=fps,
+        pack_preview = _load_json(destination / _PACK_PATH, "已有审阅包")
+        if pack_preview.get("request_sha256") != request_sha256:
+            if (
+                pack_preview.get("status") == "pending_human_review"
+                and medical_receipt["medical_review_status"] == "approved"
+            ):
+                transition_document = _verify_pending_for_transition(
+                    destination,
+                    incoming_selection=selection_document,
+                    incoming_originality=originality_document,
+                    incoming_medical=medical_receipt,
+                    approved_request_sha256=request_sha256,
+                )
+            else:
+                raise PipelineError("已有审阅包校验失败")
+        else:
+            pack, topic = _verify_existing(
+                destination,
+                request_sha256,
+                expected_selection=selection_document,
+                expected_brief=brief_document,
+                expected_originality=originality_document,
+                expected_medical=medical_receipt,
+                expected_failures=failures,
             )
-        status = f"already_{pack['status']}"
-        draft = pack.get("draft")
-        draft_path = (
-            None
-            if not isinstance(draft, dict)
-            else _safe_artifact_path(destination, draft.get("path"))
-        )
-        failures = tuple(pack.get("failures", ()))
-        return PipelineResult(
-            status=status,
-            output_dir=destination,
-            review_pack_path=destination / "review-pack-v1.json",
-            selected_topic=topic,
-            failures=failures,
-            draft_path=draft_path,
-        )
+            if medical_receipt["medical_review_status"] == "approved":
+                _render_with_task4(
+                    brief_path=destination / "rewrite-brief-v1.json",
+                    render_dir=destination / "render",
+                    style_path=style_path,
+                    voice_path=voice_path,
+                    voice_receipt=voice_receipt,
+                    bgm_path=bgm_path,
+                    bgm_receipt=bgm_receipt,
+                    fps=fps,
+                )
+            status = f"already_{pack['status']}"
+            draft_path = (
+                None
+                if pack["status"] == "pending_human_review"
+                else _safe_artifact_path(destination, "render/draft.mp4")
+            )
+            failures = tuple(pack.get("failures", ()))
+            return PipelineResult(
+                status=status,
+                output_dir=destination,
+                review_pack_path=destination / _PACK_PATH,
+                selected_topic=topic,
+                failures=failures,
+                draft_path=draft_path,
+            )
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     staging = destination.parent / (
@@ -686,6 +1028,8 @@ def run_benchmark_replica_pipeline(
             originality_document,
         )
         _write_json(staging / "medical-evidence-receipt-v1.json", medical_receipt)
+        if transition_document is not None:
+            _write_json(staging / "transition-history-v1.json", transition_document)
 
         status = "pending_human_review"
         render_receipt: dict[str, object] | None = None
@@ -729,8 +1073,16 @@ def run_benchmark_replica_pipeline(
         artifact_by_path = {item["path"]: item for item in artifacts}
         originality_ref = artifact_by_path["originality-receipt-v1.json"]
         evidence_ref = artifact_by_path["medical-evidence-receipt-v1.json"]
+        transition_ref = (
+            None
+            if transition_document is None
+            else {
+                **artifact_by_path["transition-history-v1.json"],
+                "transition_count": len(transition_document["transitions"]),
+            }
+        )
         _write_json(
-            staging / "review-pack-v1.json",
+            staging / _PACK_PATH,
             {
                 "schema": _PACK_SCHEMA,
                 "status": status,
@@ -759,7 +1111,17 @@ def run_benchmark_replica_pipeline(
                     "rights_and_originality_review",
                     "manual_publish_decision_outside_this_pipeline",
                 ],
-                "review_pack_self_hash": "excluded_to_avoid_recursive_hash",
+                "transition_history": transition_ref,
+            },
+        )
+        review_pack_path = staging / _PACK_PATH
+        _write_json(
+            staging / _PACK_MANIFEST_PATH,
+            {
+                "schema": _PACK_MANIFEST_SCHEMA,
+                "review_pack_path": _PACK_PATH,
+                "review_pack_sha256": _sha256_file(review_pack_path),
+                "review_pack_bytes": review_pack_path.stat().st_size,
             },
         )
         _verify_existing(
@@ -771,7 +1133,10 @@ def run_benchmark_replica_pipeline(
             expected_medical=medical_receipt,
             expected_failures=failures,
         )
-        os.replace(staging, destination)
+        if transition_document is None:
+            os.replace(staging, destination)
+        else:
+            _atomic_upgrade(staging, destination)
     except BaseException:
         _safe_remove_staging(staging, destination)
         raise

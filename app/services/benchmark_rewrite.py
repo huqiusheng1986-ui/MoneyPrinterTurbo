@@ -9,12 +9,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 import hashlib
+import json
 import re
 from typing import Any, Mapping, Sequence
 from urllib.parse import urlparse
 import unicodedata
 
-from app.services.benchmark_topic_catalog import BenchmarkTopic, MEDICATION_VOCABULARY, classify_benchmark_risk
+from app.services.benchmark_topic_catalog import (
+    BenchmarkTopic,
+    MEDICATION_VOCABULARY,
+    classify_benchmark_risk,
+)
 from app.services.health_content import GENERAL_WELLNESS_PUBLIC_FORBIDDEN
 
 
@@ -51,7 +56,9 @@ _PUBLIC_FORBIDDEN = frozenset(
     for term in GENERAL_WELLNESS_PUBLIC_FORBIDDEN + tuple(MEDICATION_VOCABULARY)
     if term not in {"保证", "承诺", "检查", "检测", "最难"}
 )
-_PLACEHOLDER_HOSTS = frozenset({"example.test", "example.com", "example.org", "invalid", "localhost"})
+_PLACEHOLDER_HOSTS = frozenset(
+    {"example.test", "example.com", "example.org", "invalid", "localhost"}
+)
 _CONTEXTUAL_PUBLIC_RISK = re.compile(
     r"(?:保证|承诺).{0,24}(?:有效|见效|疗效|治愈|治疗|恢复|改善|减重|减肥|瘦)"
     r"|(?:有效|见效|疗效|治愈|治疗|恢复|改善|减重|减肥|瘦).{0,24}(?:保证|承诺)"
@@ -86,6 +93,7 @@ class MedicalReviewReceipt:
     receipt_id: str
     reviewer: str
     reviewed_at: datetime
+    review_subject_sha256: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +116,12 @@ class RewriteBrief:
 class OriginalityReceipt:
     approved: bool
     reasons: tuple[str, ...]
+    canonical_rewrite_brief_sha256: str
+    normalized_comparison_text_sha256s: tuple[str, ...]
+    algorithm: str
+    algorithm_version: str
+    normalized_title_overlap_threshold: str
+    long_common_substring_threshold: int
 
 
 def _require_text(value: Any, label: str) -> str:
@@ -118,7 +132,9 @@ def _require_text(value: Any, label: str) -> str:
 
 def _normalize(value: str) -> str:
     normalized = unicodedata.normalize("NFKC", value).casefold()
-    return "".join(character for character in normalized if not _is_ignored_for_safety(character))
+    return "".join(
+        character for character in normalized if not _is_ignored_for_safety(character)
+    )
 
 
 def _is_ignored_for_safety(character: str) -> bool:
@@ -129,7 +145,8 @@ def _is_ignored_for_safety(character: str) -> bool:
         or category[0] in {"P", "Z"}
         or category == "Cc"
         or category == "Cf"
-        or codepoint in {0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0}
+        or codepoint
+        in {0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0}
         or 0x180B <= codepoint <= 0x180F
         or 0xFE00 <= codepoint <= 0xFE0F
         or 0xFFF0 <= codepoint <= 0xFFF8
@@ -178,17 +195,43 @@ def _parse_supporting_passages(value: Any, source_snapshot: str) -> tuple[str, .
     return passages
 
 
-def _parse_medical_review(value: Mapping[str, Any]) -> tuple[bool, str, MedicalReviewReceipt | None]:
+def _parse_medical_review(
+    value: Mapping[str, Any],
+) -> tuple[bool, str, MedicalReviewReceipt | None]:
     if value["human_medical_review_required"] is not True:
         raise RewriteValidationError("必须要求人工医学复核")
     status = value["medical_review_status"]
     receipt = value["medical_review_receipt"]
     if status == "pending" and receipt is None:
         return True, status, None
-    if status != "approved" or not isinstance(receipt, Mapping) or set(receipt) != {"receipt_id", "reviewer", "reviewed_at"}:
+    if (
+        status != "approved"
+        or not isinstance(receipt, Mapping)
+        or set(receipt)
+        != {
+            "receipt_id",
+            "reviewer",
+            "reviewed_at",
+            "review_subject_sha256",
+        }
+    ):
         raise RewriteValidationError("医学复核状态或回执无效")
     reviewed_at = _parse_checked_at(receipt["reviewed_at"])
-    return True, status, MedicalReviewReceipt(_require_text(receipt["receipt_id"], "医学复核回执"), _require_text(receipt["reviewer"], "医学复核人"), reviewed_at)
+    review_subject_sha256 = _require_text(
+        receipt["review_subject_sha256"], "医学复核审阅主体"
+    ).casefold()
+    if re.fullmatch(r"[0-9a-f]{64}", review_subject_sha256) is None:
+        raise RewriteValidationError("医学复核审阅主体哈希无效")
+    return (
+        True,
+        status,
+        MedicalReviewReceipt(
+            _require_text(receipt["receipt_id"], "医学复核回执"),
+            _require_text(receipt["reviewer"], "医学复核人"),
+            reviewed_at,
+            review_subject_sha256,
+        ),
+    )
 
 
 def _parse_evidence(values: Any, topic: BenchmarkTopic) -> tuple[Evidence, ...]:
@@ -210,7 +253,10 @@ def _parse_evidence(values: Any, topic: BenchmarkTopic) -> tuple[Evidence, ...]:
             raise RewriteValidationError("来源快照超出长度上限")
         if any(
             _normalize(source_snapshot) == _normalize(benchmark)
-            or _longest_common_substring(_normalize(source_snapshot), _normalize(benchmark)) >= _LONG_COMMON_SUBSTRING
+            or _longest_common_substring(
+                _normalize(source_snapshot), _normalize(benchmark)
+            )
+            >= _LONG_COMMON_SUBSTRING
             for benchmark in (topic.title, topic.abstract_topic)
         ):
             raise RewriteValidationError("来源快照不得存储基准文本")
@@ -218,15 +264,25 @@ def _parse_evidence(values: Any, topic: BenchmarkTopic) -> tuple[Evidence, ...]:
             raise RewriteValidationError("证据来源必须为独立权威来源")
         title = _require_text(value["title"], "证据标题")
         publisher = _require_text(value["publisher"], "证据发布方")
-        passages = _parse_supporting_passages(value["supporting_passages"], source_snapshot)
-        if any(_normalize(_BENCHMARK_ACCOUNT_NAME) in _normalize(text) for text in (title, publisher, source_snapshot, *passages)):
+        passages = _parse_supporting_passages(
+            value["supporting_passages"], source_snapshot
+        )
+        if any(
+            _normalize(_BENCHMARK_ACCOUNT_NAME) in _normalize(text)
+            for text in (title, publisher, source_snapshot, *passages)
+        ):
             raise RewriteValidationError("证据不得引用基准账号")
         if any(
-            _longest_common_substring(_normalize(source_snapshot), _normalize(benchmark)) >= _LONG_COMMON_SUBSTRING
+            _longest_common_substring(
+                _normalize(source_snapshot), _normalize(benchmark)
+            )
+            >= _LONG_COMMON_SUBSTRING
             for benchmark in (topic.title, topic.abstract_topic)
         ):
             raise RewriteValidationError("来源快照不得存储基准文本")
-        source_snapshot_hash = _require_text(value["source_snapshot_hash"], "证据快照哈希")
+        source_snapshot_hash = _require_text(
+            value["source_snapshot_hash"], "证据快照哈希"
+        )
         expected_hash = hashlib.sha256(source_snapshot.encode("utf-8")).hexdigest()
         if source_snapshot_hash.casefold() != expected_hash:
             raise RewriteValidationError("证据快照哈希无效")
@@ -236,7 +292,10 @@ def _parse_evidence(values: Any, topic: BenchmarkTopic) -> tuple[Evidence, ...]:
         if checked_at.date() < published_date:
             raise RewriteValidationError("证据核验时间不得早于来源日期")
         medical_required, medical_status, medical_receipt = _parse_medical_review(value)
-        if medical_receipt is not None and (medical_receipt.reviewed_at < checked_at or medical_receipt.reviewed_at.date() < published_date):
+        if medical_receipt is not None and (
+            medical_receipt.reviewed_at < checked_at
+            or medical_receipt.reviewed_at.date() < published_date
+        ):
             raise RewriteValidationError("医学复核时间不得早于核验时间")
         records.append(
             Evidence(
@@ -287,7 +346,10 @@ def _parse_cards(
     if not _MIN_DURATION_SECONDS <= duration <= _MAX_DURATION_SECONDS:
         raise RewriteValidationError("目标时长必须在35到70秒之间")
     items = values["items"]
-    if not isinstance(items, (list, tuple)) or not _MIN_CARDS <= len(items) <= _MAX_CARDS:
+    if (
+        not isinstance(items, (list, tuple))
+        or not _MIN_CARDS <= len(items) <= _MAX_CARDS
+    ):
         raise RewriteValidationError("卡片数量必须在6到10之间")
 
     cards: list[RewriteCard] = []
@@ -330,12 +392,146 @@ def build_rewrite_brief(
         raise RewriteValidationError("带风险标记的基准主题不能改写")
     parsed_evidence = _parse_evidence(evidence, topic)
     title, duration, parsed_cards = _parse_cards(cards, parsed_evidence)
-    return RewriteBrief(
+    brief = RewriteBrief(
         topic=topic,
         public_title=title,
         target_duration_seconds=duration,
         evidence=parsed_evidence,
         cards=parsed_cards,
+    )
+    review_subject_sha256 = compute_review_subject_sha256(brief)
+    if any(
+        evidence.medical_review_receipt is not None
+        and evidence.medical_review_receipt.review_subject_sha256
+        != review_subject_sha256
+        for evidence in brief.evidence
+    ):
+        raise RewriteValidationError("医学复核回执未绑定当前审阅主体")
+    return brief
+
+
+def compute_review_subject_sha256(brief: RewriteBrief) -> str:
+    """Hash the exact medical-review subject without receipt/status cycles."""
+    if not isinstance(brief, RewriteBrief):
+        raise RewriteValidationError("必须提供已验证的RewriteBrief")
+    payload = {
+        "schema": "benchmark-medical-review-subject-v1",
+        "selected_topic": {
+            "title": brief.topic.title,
+            "duration": brief.topic.duration,
+            "duration_seconds": brief.topic.duration_seconds,
+            "public_metric": brief.topic.public_metric,
+            "abstract_topic": brief.topic.abstract_topic,
+            "source_label": brief.topic.source_label,
+            "observed_at": brief.topic.observed_at.isoformat(),
+        },
+        "public_title": brief.public_title,
+        "target_duration_seconds": brief.target_duration_seconds,
+        "sources": [
+            {
+                "title": evidence.title,
+                "publisher": evidence.publisher,
+                "url": evidence.url,
+                "published_at": evidence.published_at,
+                "source_snapshot_sha256": evidence.source_snapshot_hash,
+                "supporting_passages": list(evidence.supporting_passages),
+            }
+            for evidence in brief.evidence
+        ],
+        "cards": [
+            {
+                "sequence": sequence,
+                "claim": card.claim,
+                "evidence_index": card.evidence_index,
+                "supporting_passage": card.supporting_passage,
+            }
+            for sequence, card in enumerate(brief.cards, start=1)
+        ],
+    }
+    canonical = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def compute_canonical_rewrite_brief_sha256(brief: RewriteBrief) -> str:
+    """Hash the complete canonical brief used by the originality decision."""
+    if not isinstance(brief, RewriteBrief):
+        raise RewriteValidationError("必须提供已验证的RewriteBrief")
+    payload = {
+        "schema": "benchmark-canonical-rewrite-brief-v1",
+        "topic": {
+            "title": brief.topic.title,
+            "duration": brief.topic.duration,
+            "duration_seconds": brief.topic.duration_seconds,
+            "public_metric": brief.topic.public_metric,
+            "abstract_topic": brief.topic.abstract_topic,
+            "source_label": brief.topic.source_label,
+            "observed_at": brief.topic.observed_at.isoformat(),
+            "risk_flags": list(brief.topic.risk_flags),
+        },
+        "public_title": brief.public_title,
+        "target_duration_seconds": brief.target_duration_seconds,
+        "evidence": [
+            {
+                "title": evidence.title,
+                "publisher": evidence.publisher,
+                "url": evidence.url,
+                "published_at": evidence.published_at,
+                "source_snapshot": evidence.source_snapshot,
+                "source_snapshot_hash": evidence.source_snapshot_hash,
+                "checked_by": evidence.checked_by,
+                "checked_at": evidence.checked_at.isoformat(),
+                "supporting_passages": list(evidence.supporting_passages),
+                "human_medical_review_required": evidence.human_medical_review_required,
+                "medical_review_status": evidence.medical_review_status,
+                "medical_review_receipt": None
+                if evidence.medical_review_receipt is None
+                else {
+                    "receipt_id": evidence.medical_review_receipt.receipt_id,
+                    "reviewer": evidence.medical_review_receipt.reviewer,
+                    "reviewed_at": evidence.medical_review_receipt.reviewed_at.isoformat(),
+                    "review_subject_sha256": evidence.medical_review_receipt.review_subject_sha256,
+                },
+                "source_kind": evidence.source_kind,
+            }
+            for evidence in brief.evidence
+        ],
+        "cards": [
+            {
+                "claim": card.claim,
+                "evidence_index": card.evidence_index,
+                "supporting_passage": card.supporting_passage,
+            }
+            for card in brief.cards
+        ],
+    }
+    return hashlib.sha256(
+        json.dumps(
+            payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+    ).hexdigest()
+
+
+def _originality_receipt(
+    brief: RewriteBrief | None,
+    reasons: tuple[str, ...],
+    normalized_benchmarks: tuple[str, ...],
+) -> OriginalityReceipt:
+    return OriginalityReceipt(
+        approved=not reasons,
+        reasons=reasons,
+        canonical_rewrite_brief_sha256=""
+        if brief is None
+        else compute_canonical_rewrite_brief_sha256(brief),
+        normalized_comparison_text_sha256s=tuple(
+            hashlib.sha256(value.encode("utf-8")).hexdigest()
+            for value in normalized_benchmarks
+        ),
+        algorithm="unicode-nfkc-casefold-longest-common-substring",
+        algorithm_version="1",
+        normalized_title_overlap_threshold="exact",
+        long_common_substring_threshold=_LONG_COMMON_SUBSTRING,
     )
 
 
@@ -358,15 +554,18 @@ def validate_originality(
 ) -> OriginalityReceipt:
     """Check public rewrite copy against supplied benchmark texts without approving gaps."""
     if not isinstance(brief, RewriteBrief):
-        return OriginalityReceipt(False, ("invalid_brief",))
+        return _originality_receipt(None, ("invalid_brief",), ())
     if not isinstance(benchmark_texts, (list, tuple)) or not benchmark_texts:
-        return OriginalityReceipt(False, ("invalid_benchmark_texts",))
+        return _originality_receipt(brief, ("invalid_benchmark_texts",), ())
     if any(not isinstance(text, str) or not text.strip() for text in benchmark_texts):
-        return OriginalityReceipt(False, ("invalid_benchmark_texts",))
+        return _originality_receipt(brief, ("invalid_benchmark_texts",), ())
 
     normalized_benchmarks = tuple(_normalize(text) for text in benchmark_texts)
     title = _normalize(brief.public_title)
-    public_copy = tuple(_normalize(value) for value in (brief.public_title, *(card.claim for card in brief.cards)))
+    public_copy = tuple(
+        _normalize(value)
+        for value in (brief.public_title, *(card.claim for card in brief.cards))
+    )
     reasons: list[str] = []
     if title in normalized_benchmarks:
         reasons.append("normalized_title_overlap")
@@ -376,4 +575,4 @@ def validate_originality(
         for benchmark in normalized_benchmarks
     ):
         reasons.append("long_common_substring")
-    return OriginalityReceipt(not reasons, tuple(reasons))
+    return _originality_receipt(brief, tuple(reasons), normalized_benchmarks)

@@ -159,3 +159,95 @@ human medically approved the real sample.
   MP4 inspection is impossible until a valid human approval receipt is supplied;
   only the clearly synthetic test fixture was rendered and inspected.
 - No publish/upload behavior was added.
+
+## Fix round 1 — approval transition and integrity hardening
+
+This section supersedes the earlier review-pack integrity and seven-card sample
+descriptions where they differ.
+
+### Findings resolved
+
+- Added an explicit same-output `pending_human_review` to
+  `draft_ready_for_human_review` transition. The pipeline verifies the complete
+  pending pack first, accepts only an approval bound to that exact pending
+  subject, renders in a sibling staging directory, records the transition, and
+  atomically upgrades the destination. A Task 4 failure leaves every pending
+  byte intact; unchanged pending reruns remain idempotent.
+- Added canonical `review_subject_sha256` binding over the selected topic
+  identity and abstract, public title and duration, ordered cards and claims,
+  source URLs/titles/publish dates, source snapshot hashes, supporting passages,
+  and claim mappings. Every approved evidence receipt must carry the exact hash;
+  stale receipts are rejected in both existing and fresh output directories.
+- Added `review-pack-manifest-v1.json`, a detached non-recursive SHA-256/byte
+  seal for `review-pack-v1.json`. Resume now enforces the exact pack schema,
+  review tasks, medical state, and publication flags, then verifies the exact
+  artifact set and all hashes.
+- Approved pack summaries are cross-bound to fixed internal paths, the artifact
+  manifest, the Task 4 render receipt, and the actual MP4 bytes/metadata. The
+  pack's draft path is never trusted as an input path. Artifact path resolution
+  rejects traversal plus symlink or Windows reparse ancestors.
+- Transition history is itself an artifact-bound document with exact transition
+  fields and subject/request bindings; valid-looking resealed history tampering
+  is rejected.
+- Expanded originality receipts with the canonical rewrite-brief hash,
+  normalized comparison-text hashes, algorithm name/version, and explicit
+  thresholds so the decision can be independently audited.
+- Added a human-review receipt template containing the mandatory
+  `review_subject_sha256` field. Its all-zero value is a fail-closed placeholder,
+  not an approval.
+- Added a successful sanitized `wx_channel` import integration test while
+  retaining the no-publish/no-MP4 pending boundary.
+
+### Corrected real sample
+
+- Regenerated `sample-001` as six atomic cards under the wholly original public
+  title `秤上的突然变化先别急着下结论`.
+- Rebound the food-digestion/gastrointestinal-content claim to Cleveland Clinic.
+- Removed the glycogen claim rather than generalize the controlled refeeding
+  evidence to ordinary daily fluctuations. The PMC5506524 evidence now supports
+  only the narrower total-body-water observation.
+- The regenerated pack is `pending_human_review`, uses
+  `checked_by: codex-evidence-precheck`, contains the detached seal and subject
+  hash, has `automatic_publishing: false`, and contains zero MP4 files.
+- A second default CLI run returned `already_pending_human_review` without
+  rewriting the output.
+
+### TDD and verification
+
+Representative RED failures captured before implementation included outer
+approved summary mutations that did not raise (three cases), resealed transition
+history tampering that did not raise, and the old default digestion/glycogen
+bindings failing the corrected-evidence assertions. Each was made GREEN before
+the full run.
+
+Static verification after formatting:
+
+```text
+ruff check <eight affected source/test files>
+All checks passed!
+
+ruff format --check <eight affected source/test files>
+8 files already formatted
+```
+
+Focused benchmark/rewrite/import/render/CLI suite:
+
+```text
+180 passed, 1 skipped, 10 warnings in 98.03s
+```
+
+Health/video/BGM regression suite:
+
+```text
+441 passed, 10 warnings, 70 subtests passed in 167.58s
+```
+
+Combined: 621 passed, 1 skipped, with 70 subtests. The warnings remain the
+pre-existing Pydantic V2 class-config deprecations in `app/models/schema.py`.
+
+### Remaining boundary
+
+The software verifies receipt structure and exact subject/byte binding, but it
+cannot independently establish a reviewer's identity or clinical credentials.
+The production sample therefore remains pending until an explicit valid human
+medical approval is supplied. No publishing or upload capability exists.
