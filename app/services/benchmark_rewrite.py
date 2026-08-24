@@ -31,6 +31,9 @@ _EVIDENCE_FIELDS = frozenset(
         "checked_by",
         "checked_at",
         "supporting_passages",
+        "human_medical_review_required",
+        "medical_review_status",
+        "medical_review_receipt",
     }
 )
 _CARD_FIELDS = frozenset({"claim", "evidence_index", "supporting_passage"})
@@ -40,16 +43,20 @@ _MAX_CARDS = 10
 _MIN_DURATION_SECONDS = 35
 _MAX_DURATION_SECONDS = 70
 _LONG_COMMON_SUBSTRING = 12
+_MAX_SOURCE_SNAPSHOT_CHARS = 12_000
+_MAX_SUPPORTING_PASSAGE_CHARS = 2_000
 _PUBLIC_FORBIDDEN = frozenset(
     term
     for term in GENERAL_WELLNESS_PUBLIC_FORBIDDEN + ("药物", "用药", "吃药", "服药", "停药")
-    if term not in {"保证", "承诺", "检查"}
+    if term not in {"保证", "承诺", "检查", "检测", "最难"}
 )
 _PLACEHOLDER_HOSTS = frozenset({"example.test", "example.com", "example.org", "invalid", "localhost"})
 _CONTEXTUAL_PUBLIC_RISK = re.compile(
     r"(?:保证|承诺).{0,24}(?:有效|见效|疗效|治愈|治疗|恢复|改善|减重|减肥|瘦)"
+    r"|(?:有效|见效|疗效|治愈|治疗|恢复|改善|减重|减肥|瘦).{0,24}(?:保证|承诺)"
 )
-_MULTI_CLAIM_BOUNDARY = re.compile(r"(?:[。.!！？?;；]\s*\S|\n)")
+_MULTI_CLAIM_BOUNDARY = re.compile(r"(?:[。！!？?;；]\s*\S|(?<!\d)\.(?!\d)\s*\S|\n)")
+_COMPOUND_CLAUSE = re.compile(r"[，,、:：]\s*(?:再|然后|随后|并且|同时|另外|也|还|并)")
 
 
 class RewriteValidationError(ValueError):
@@ -67,6 +74,9 @@ class Evidence:
     checked_by: str
     checked_at: datetime
     supporting_passages: tuple[str, ...]
+    human_medical_review_required: bool
+    medical_review_status: str
+    medical_review_receipt: Mapping[str, str] | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,7 +116,9 @@ def _is_ignored_for_safety(character: str) -> bool:
     category = unicodedata.category(character)
     codepoint = ord(character)
     return (
-        category[0] in {"P", "Z"}
+        character.isspace()
+        or category[0] in {"P", "Z"}
+        or category == "Cc"
         or category == "Cf"
         or codepoint in {0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0}
         or 0x180B <= codepoint <= 0x180F
@@ -150,12 +162,27 @@ def _parse_supporting_passages(value: Any, source_snapshot: str) -> tuple[str, .
     if not isinstance(value, (list, tuple)) or not value:
         raise RewriteValidationError("证据支持段落必须为非空列表")
     passages = tuple(_require_text(passage, "证据支持段落") for passage in value)
+    if any(len(passage) > _MAX_SUPPORTING_PASSAGE_CHARS for passage in passages):
+        raise RewriteValidationError("证据支持段落超出长度上限")
     if any(passage not in source_snapshot for passage in passages):
         raise RewriteValidationError("证据支持段落必须存在于来源快照")
     return passages
 
 
-def _parse_evidence(values: Any) -> tuple[Evidence, ...]:
+def _parse_medical_review(value: Mapping[str, Any]) -> tuple[bool, str, Mapping[str, str] | None]:
+    if value["human_medical_review_required"] is not True:
+        raise RewriteValidationError("必须要求人工医学复核")
+    status = value["medical_review_status"]
+    receipt = value["medical_review_receipt"]
+    if status == "pending" and receipt is None:
+        return True, status, None
+    if status != "approved" or not isinstance(receipt, Mapping) or set(receipt) != {"receipt_id", "reviewer", "reviewed_at"}:
+        raise RewriteValidationError("医学复核状态或回执无效")
+    reviewed_at = _parse_checked_at(receipt["reviewed_at"])
+    return True, status, {"receipt_id": _require_text(receipt["receipt_id"], "医学复核回执"), "reviewer": _require_text(receipt["reviewer"], "医学复核人"), "reviewed_at": reviewed_at.isoformat()}
+
+
+def _parse_evidence(values: Any, topic: BenchmarkTopic) -> tuple[Evidence, ...]:
     if not isinstance(values, (list, tuple)) or not values:
         raise RewriteValidationError("至少需要一条证据")
     records: list[Evidence] = []
@@ -164,16 +191,26 @@ def _parse_evidence(values: Any) -> tuple[Evidence, ...]:
             raise RewriteValidationError("证据字段不完整")
         published_at = _require_text(value["published_at"], "证据日期")
         try:
-            date.fromisoformat(published_at)
+            published_date = date.fromisoformat(published_at)
         except ValueError as error:
             raise RewriteValidationError("证据日期必须为YYYY-MM-DD") from error
+        if published_date > date.today():
+            raise RewriteValidationError("证据日期不得晚于当前时间")
         source_snapshot = _require_text(value["source_snapshot"], "来源快照")
+        if len(source_snapshot) > _MAX_SOURCE_SNAPSHOT_CHARS:
+            raise RewriteValidationError("来源快照超出长度上限")
+        if any(
+            _longest_common_substring(_normalize(source_snapshot), _normalize(benchmark)) >= _LONG_COMMON_SUBSTRING
+            for benchmark in (topic.title, topic.abstract_topic)
+        ):
+            raise RewriteValidationError("来源快照不得存储基准文本")
         source_snapshot_hash = _require_text(value["source_snapshot_hash"], "证据快照哈希")
         expected_hash = hashlib.sha256(source_snapshot.encode("utf-8")).hexdigest()
         if source_snapshot_hash.casefold() != expected_hash:
             raise RewriteValidationError("证据快照哈希无效")
         if value["verification_status"] != "verified":
             raise RewriteValidationError("证据核验状态必须为verified")
+        medical_required, medical_status, medical_receipt = _parse_medical_review(value)
         records.append(
             Evidence(
                 title=_require_text(value["title"], "证据标题"),
@@ -187,6 +224,9 @@ def _parse_evidence(values: Any) -> tuple[Evidence, ...]:
                 supporting_passages=_parse_supporting_passages(
                     value["supporting_passages"], source_snapshot
                 ),
+                human_medical_review_required=medical_required,
+                medical_review_status=medical_status,
+                medical_review_receipt=medical_receipt,
             )
         )
     return tuple(records)
@@ -233,7 +273,7 @@ def _parse_cards(
         if set(item) != _CARD_FIELDS:
             raise RewriteValidationError("每张卡片只能包含单一主张和证据索引")
         claim = _require_text(item["claim"], "卡片主张")
-        if _MULTI_CLAIM_BOUNDARY.search(claim):
+        if _MULTI_CLAIM_BOUNDARY.search(claim) or _COMPOUND_CLAUSE.search(claim):
             raise RewriteValidationError("每张卡片只能包含单一主张")
         evidence_index = item["evidence_index"]
         if isinstance(evidence_index, bool) or not isinstance(evidence_index, int):
@@ -262,7 +302,7 @@ def build_rewrite_brief(
         raise RewriteValidationError("必须提供已验证的BenchmarkTopic")
     if classify_benchmark_risk(topic.title, topic.abstract_topic):
         raise RewriteValidationError("带风险标记的基准主题不能改写")
-    parsed_evidence = _parse_evidence(evidence)
+    parsed_evidence = _parse_evidence(evidence, topic)
     title, duration, parsed_cards = _parse_cards(cards, parsed_evidence)
     return RewriteBrief(
         topic=topic,

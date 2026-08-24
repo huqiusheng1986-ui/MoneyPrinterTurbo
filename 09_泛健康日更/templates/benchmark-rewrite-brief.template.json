@@ -15,7 +15,10 @@
       "checked_at": "YYYY-MM-DDTHH:MM:SS+00:00",
       "supporting_passages": [
         ""
-      ]
+      ],
+      "human_medical_review_required": true,
+      "medical_review_status": "pending",
+      "medical_review_receipt": null
     }
   ],
   "items": [

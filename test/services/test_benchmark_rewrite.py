@@ -41,6 +41,9 @@ def _evidence() -> list[dict[str, str]]:
             "checked_by": "reviewer-001",
             "checked_at": "2026-08-24T08:00:00+00:00",
             "supporting_passages": ["在相近条件下连续记录有助于观察个人趋势。"],
+            "human_medical_review_required": True,
+            "medical_review_status": "pending",
+            "medical_review_receipt": None,
         }
     ]
 
@@ -116,6 +119,7 @@ def test_build_returns_an_immutable_public_brief_for_safe_inputs() -> None:
     assert brief.public_title == "体重变化，先看一周趋势"
     assert brief.target_duration_seconds == 50
     assert len(brief.evidence) == 1
+    assert brief.evidence[0].medical_review_status == "pending"
     assert len(brief.cards) == 6
     with pytest.raises(AttributeError):
         brief.public_title = "另一标题"  # type: ignore[misc]
@@ -213,6 +217,21 @@ def test_build_canonicalizes_safety_terms_before_rejecting_public_copy(
         build_rewrite_brief(_topic(), _evidence(), _cards(public_title=public_title))
 
 
+@pytest.mark.parametrize(
+    ("public_title", "message"),
+    (
+        ("不要停\t药。", "禁止公开"),
+        ("心上\t解忧铺减脂观的观察法", "基准账号名"),
+    ),
+)
+def test_build_canonicalizes_tabs_in_public_safety_checks(
+    public_title: str, message: str
+) -> None:
+    """Catches tab-separated medical terms and account identities bypassing the gate."""
+    with pytest.raises(RewriteValidationError, match=message):
+        build_rewrite_brief(_topic(), _evidence(), _cards(public_title=public_title))
+
+
 def test_build_recomputes_benchmark_medical_risk_instead_of_trusting_caller_flags() -> None:
     """Catches a caller clearing risk_flags on an otherwise red-risk benchmark topic."""
     forged_safe_topic = _topic(title="保证治愈并停药", abstract_topic="日常观察", risk_flags=())
@@ -220,6 +239,12 @@ def test_build_recomputes_benchmark_medical_risk_instead_of_trusting_caller_flag
     assert classify_benchmark_risk(forged_safe_topic.title, forged_safe_topic.abstract_topic)
     with pytest.raises(RewriteValidationError, match="带风险标记"):
         build_rewrite_brief(forged_safe_topic, _evidence(), _cards())
+
+
+def test_shared_risk_classifier_canonicalizes_medication_actions_without_flagging_lifestyle_copy() -> None:
+    """Catches zero-width medication bypasses or classifying ordinary records as medical risk."""
+    assert classify_benchmark_risk("不要停\u200b药", "日常观察") == ("medical_red_risk",)
+    assert classify_benchmark_risk("每天检查一次记录是否完整", "生活习惯观察") == ()
 
 
 @pytest.mark.parametrize(
@@ -242,6 +267,42 @@ def test_build_rejects_evidence_that_cannot_be_verified_offline(
 
     with pytest.raises(RewriteValidationError, match=message):
         build_rewrite_brief(_topic(), evidence, _cards())
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    (
+        ("published_at", "2999-01-01", "晚于"),
+        ("human_medical_review_required", False, "医学复核"),
+        ("medical_review_status", "approved", "医学复核"),
+    ),
+)
+def test_build_requires_pending_human_medical_review_and_nonfuture_sources(
+    field: str, value: object, message: str
+) -> None:
+    """Catches future source dates or claiming approval without a human review receipt."""
+    evidence = _evidence()
+    evidence[0][field] = value  # type: ignore[assignment]
+
+    with pytest.raises(RewriteValidationError, match=message):
+        build_rewrite_brief(_topic(), evidence, _cards())
+
+
+def test_build_caps_and_keeps_evidence_distinct_from_benchmark_copy() -> None:
+    """Catches oversized snapshots or retaining a benchmark title/script as source evidence."""
+    oversized = _evidence()
+    oversized[0]["source_snapshot"] = "x" * 12001
+    oversized[0]["source_snapshot_hash"] = hashlib.sha256(oversized[0]["source_snapshot"].encode()).hexdigest()
+    copied = _evidence()
+    copied_topic = _topic(title="这是不应存入证据的独特基准脚本片段")
+    copied[0]["source_snapshot"] = copied_topic.title
+    copied[0]["source_snapshot_hash"] = hashlib.sha256(copied_topic.title.encode()).hexdigest()
+    copied[0]["supporting_passages"] = [copied_topic.title]
+
+    with pytest.raises(RewriteValidationError, match="快照"):
+        build_rewrite_brief(_topic(), oversized, _cards())
+    with pytest.raises(RewriteValidationError, match="基准"):
+        build_rewrite_brief(copied_topic, copied, _cards(items=[_bound_card("相近条件下记录一次体重。 ")] * 6))
 
 
 def test_build_requires_each_card_to_bind_an_stored_supporting_passage() -> None:
@@ -274,6 +335,22 @@ def test_build_rejects_multiple_sentence_or_clause_boundaries(compound_claim: st
         build_rewrite_brief(_topic(), _evidence(), _cards(items=[_bound_card(compound_claim)] * 6))
 
 
+@pytest.mark.parametrize("compound_claim", ("先记录一次，再比较一次。", "先记录一次：再比较一次。"))
+def test_build_rejects_compound_comma_and_colon_claims(compound_claim: str) -> None:
+    """Catches two actions joined by an internal comma or colon connective."""
+    with pytest.raises(RewriteValidationError, match="单一主张"):
+        build_rewrite_brief(_topic(), _evidence(), _cards(items=[_bound_card(compound_claim)] * 6))
+
+
+def test_build_allows_a_decimal_point_inside_an_atomic_claim() -> None:
+    """Catches treating a numeric decimal point as a second sentence boundary."""
+    brief = build_rewrite_brief(
+        _topic(), _evidence(), _cards(items=[_bound_card("相近条件下记录0.5公斤的变化。 ")] * 6)
+    )
+
+    assert len(brief.cards) == 6
+
+
 def test_build_allows_ordinary_single_clause_punctuation() -> None:
     """Catches overblocking one claim merely because it uses ordinary Chinese punctuation."""
     brief = build_rewrite_brief(
@@ -300,6 +377,20 @@ def test_build_allows_generic_words_outside_medical_or_guarantee_context(
     assert len(brief.cards) == 6
 
 
+@pytest.mark.parametrize(
+    "safe_claim", ("每天检测一次记录是否完整。", "把最难的任务留在状态较好时完成。")
+)
+def test_build_allows_nonmedical_detection_and_ordinary_difficulty_words(
+    safe_claim: str,
+) -> None:
+    """Catches importing generic health-policy substrings as unconditional public bans."""
+    brief = build_rewrite_brief(
+        _topic(), _evidence(), _cards(items=[_bound_card(safe_claim)] * 6)
+    )
+
+    assert len(brief.cards) == 6
+
+
 @pytest.mark.parametrize("unsafe_claim", ("这种方法能治疗疾病。", "保证马上有效。"))
 def test_build_still_rejects_treatment_and_guaranteed_result_contexts(
     unsafe_claim: str,
@@ -307,3 +398,9 @@ def test_build_still_rejects_treatment_and_guaranteed_result_contexts(
     """Catches loosening safety rules so far that treatment or result promises pass."""
     with pytest.raises(RewriteValidationError, match="禁止公开"):
         build_rewrite_brief(_topic(), _evidence(), _cards(items=[_bound_card(unsafe_claim)] * 6))
+
+
+def test_build_rejects_guaranteed_result_when_outcome_precedes_promise() -> None:
+    """Catches efficacy claims phrased as an outcome followed by a guarantee."""
+    with pytest.raises(RewriteValidationError, match="禁止公开"):
+        build_rewrite_brief(_topic(), _evidence(), _cards(items=[_bound_card("疗效有保证。 ")] * 6))

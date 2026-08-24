@@ -34,7 +34,7 @@ _MEDIA_LOCATION = re.compile(
     re.IGNORECASE,
 )
 _RED_RISK = re.compile(
-    r"(?:药物|用药|处方|诊断|治疗|疗效|治愈|保证|承诺|一招见效|快速减重|快速减肥|黄金(?:减脂|减重|减肥)期|(?:减脂|减重|减肥).{0,6}黄金期|\d+天\s*(?:瘦|减))",
+    r"(?:停药|用药|服药|药物|处方|诊断|治疗|疗效|治愈|一招见效|快速减重|快速减肥|黄金(?:减脂|减重|减肥)期|(?:减脂|减重|减肥).{0,6}黄金期|\d+天(?:瘦|减)|(?:保证|承诺).{0,24}(?:有效|见效|疗效|治愈|治疗|恢复|改善|减重|减肥|瘦)|(?:有效|见效|疗效|治愈|治疗|恢复|改善|减重|减肥|瘦).{0,24}(?:保证|承诺))",
     re.IGNORECASE,
 )
 
@@ -103,9 +103,35 @@ def _normalize_title(value: str) -> str:
     return "".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
+def _canonicalize_risk_text(value: str) -> str:
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    return "".join(
+        character
+        for character in normalized
+        if not _is_ignored_for_risk(character)
+    )
+
+
+def _is_ignored_for_risk(character: str) -> bool:
+    category = unicodedata.category(character)
+    codepoint = ord(character)
+    return (
+        character.isspace()
+        or category[0] in {"P", "Z"}
+        or category in {"Cc", "Cf"}
+        or codepoint in {0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0}
+        or 0x180B <= codepoint <= 0x180F
+        or 0xFE00 <= codepoint <= 0xFE0F
+        or 0xFFF0 <= codepoint <= 0xFFF8
+        or 0x1BCA0 <= codepoint <= 0x1BCA3
+        or 0x1D173 <= codepoint <= 0x1D17A
+        or 0xE0000 <= codepoint <= 0xE0FFF
+    )
+
+
 def classify_benchmark_risk(title: str, abstract_topic: str) -> tuple[str, ...]:
     """Classify red-risk topic wording from the source fields, never caller flags."""
-    if _RED_RISK.search(f"{title}\n{abstract_topic}"):
+    if _RED_RISK.search(_canonicalize_risk_text(f"{title}\n{abstract_topic}")):
         return ("medical_red_risk",)
     return ()
 
