@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Never download or reuse benchmark media, scripts, illustrations, audio, music, account name or identifying visual combination.
+- The pipeline never downloads benchmark media and never reuses benchmark media, scripts, illustrations, audio, music, account name or identifying visual combination; user-provided local reference files may be hashed for structural analysis only and remain outside publishable assets.
 - Output is 1080×1920, 6–10 cards and normally 35–70 seconds.
 - Medical red-risk topics cannot enter production.
 - Every external asset needs a hash and rights note.
