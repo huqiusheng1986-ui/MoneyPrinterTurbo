@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
+from tempfile import TemporaryDirectory
 import uuid
 
 from PIL import Image
@@ -244,7 +245,9 @@ def _load_receipt(path: Path) -> dict[str, object]:
     return payload
 
 
-def _verify_complete_output(root: Path, request_sha256: str) -> dict[str, object]:
+def _verify_complete_output(
+    root: Path, request_sha256: str, expected_audio: AudioPlan
+) -> dict[str, object]:
     receipt = _load_receipt(root / "render-receipt-v1.json")
     if (
         receipt.get("schema") != "benchmark-card-render-receipt-v1"
@@ -336,9 +339,13 @@ def _verify_complete_output(root: Path, request_sha256: str) -> dict[str, object
     if not isinstance(audio, dict):
         raise CardRenderError("输出目录音频回执无效")
     allowed_audio_modes = {"silent", "voice_only", "bgm_only", "voice_and_bgm"}
-    if audio.get("planned_mode") not in allowed_audio_modes or not (
-        isinstance(audio.get("warnings"), list)
-        and all(isinstance(item, str) for item in audio["warnings"])
+    if (
+        audio.get("planned_mode") != expected_audio.mode
+        or audio.get("planned_mode") not in allowed_audio_modes
+        or not (
+            isinstance(audio.get("warnings"), list)
+            and all(isinstance(item, str) for item in audio["warnings"])
+        )
     ):
         raise CardRenderError("输出目录音频计划无效")
     effective_mode = audio.get("effective_mode")
@@ -351,6 +358,19 @@ def _verify_complete_output(root: Path, request_sha256: str) -> dict[str, object
         "voice_and_bgm",
     }:
         raise CardRenderError("成片缺少实际音频模式")
+    expected_audio_payload = audio_plan_to_dict(expected_audio)
+    audit_fields = (
+        "asset_kind",
+        "filename",
+        "sha256",
+        "duration_seconds",
+        "receipt_sha256",
+        "rights_basis",
+        "provenance_id",
+        "benchmark_source",
+        "allowed_purpose",
+        "approved_by",
+    )
     for kind, modes in {
         "voice": {"voice_only", "voice_and_bgm"},
         "bgm": {"bgm_only", "voice_and_bgm"},
@@ -363,6 +383,14 @@ def _verify_complete_output(root: Path, request_sha256: str) -> dict[str, object
         status = asset.get("status")
         if status not in {"not_requested", "unavailable", "ready", "runtime_failed"}:
             raise CardRenderError("输出目录音频状态无效")
+        expected_asset = expected_audio_payload[kind]
+        expected_status = expected_asset["status"]
+        if any(asset.get(field) != expected_asset.get(field) for field in audit_fields):
+            raise CardRenderError("输出目录音频审计字段与当前批准清单不匹配")
+        if (
+            expected_status == "ready" and status not in {"ready", "runtime_failed"}
+        ) or (expected_status != "ready" and status != expected_status):
+            raise CardRenderError("输出目录音频状态与当前请求不匹配")
         if status == "not_requested":
             provenance_fields = (
                 "filename",
@@ -373,6 +401,7 @@ def _verify_complete_output(root: Path, request_sha256: str) -> dict[str, object
                 "provenance_id",
                 "benchmark_source",
                 "allowed_purpose",
+                "approved_by",
             )
             if any(asset.get(field) is not None for field in provenance_fields):
                 raise CardRenderError("未请求音频不得声明来源证明")
@@ -386,6 +415,8 @@ def _verify_complete_output(root: Path, request_sha256: str) -> dict[str, object
             or not asset["provenance_id"].strip()
             or asset.get("benchmark_source") is not False
             or asset.get("allowed_purpose") != "health-card-episode-render"
+            or not isinstance(asset.get("approved_by"), str)
+            or not asset["approved_by"].strip()
         ):
             raise CardRenderError("输出目录音频来源证明无效")
         duration = asset.get("duration_seconds")
@@ -414,10 +445,58 @@ def _verify_complete_output(root: Path, request_sha256: str) -> dict[str, object
             or draft_payload.get("file") != "draft.mp4"
         ):
             raise CardRenderError("输出目录缺少成片回执")
+        required_draft_fields = {
+            "file",
+            "sha256",
+            "bytes",
+            "width",
+            "height",
+            "duration_seconds",
+            "fps",
+            "video_codec",
+            "has_audio",
+        }
+        try:
+            draft_duration = draft_payload["duration_seconds"]
+            draft_fps = draft_payload["fps"]
+            valid_draft_metadata = (
+                set(draft_payload) == required_draft_fields
+                and _is_sha256(draft_payload["sha256"])
+                and isinstance(draft_payload["bytes"], int)
+                and not isinstance(draft_payload["bytes"], bool)
+                and draft_payload["bytes"] > 0
+                and isinstance(draft_payload["width"], int)
+                and not isinstance(draft_payload["width"], bool)
+                and draft_payload["width"] == CANVAS_SIZE[0]
+                and isinstance(draft_payload["height"], int)
+                and not isinstance(draft_payload["height"], bool)
+                and draft_payload["height"] == CANVAS_SIZE[1]
+                and isinstance(draft_duration, (int, float))
+                and not isinstance(draft_duration, bool)
+                and math.isfinite(float(draft_duration))
+                and 35 <= draft_duration <= 70
+                and isinstance(draft_fps, (int, float))
+                and not isinstance(draft_fps, bool)
+                and math.isfinite(float(draft_fps))
+                and float(draft_fps).is_integer()
+                and 1 <= draft_fps <= 60
+                and (
+                    draft_payload["video_codec"] is None
+                    or (
+                        isinstance(draft_payload["video_codec"], str)
+                        and bool(draft_payload["video_codec"].strip())
+                    )
+                )
+                and isinstance(draft_payload["has_audio"], bool)
+            )
+        except (KeyError, TypeError, ValueError, OverflowError):
+            valid_draft_metadata = False
+        if not valid_draft_metadata:
+            raise CardRenderError("输出目录成片回执元数据无效")
         measured = verify_draft(
             root / "draft.mp4",
             expected_duration=float(receipt["total_duration_seconds"]),
-            expected_fps=int(draft_payload["fps"]),
+            expected_fps=int(draft_fps),
         )
         measured_payload = draft_receipt_to_dict(measured)
         if measured_payload != draft_payload:
@@ -438,6 +517,16 @@ def _remove_staging(staging: Path, destination: Path) -> None:
     ):
         raise CardRenderError("拒绝清理未验证的暂存目录")
     shutil.rmtree(resolved_staging)
+
+
+def _plan_requested_audio(args: argparse.Namespace, staging_dir: Path) -> AudioPlan:
+    return plan_audio(
+        voice_path=args.voice,
+        voice_receipt=args.voice_receipt,
+        bgm_path=args.bgm,
+        bgm_receipt=args.bgm_receipt,
+        staging_dir=staging_dir,
+    )
 
 
 def _response(
@@ -471,7 +560,13 @@ def build(args: argparse.Namespace) -> int:
 
     if destination.exists():
         try:
-            existing = _verify_complete_output(destination, request_sha256)
+            with TemporaryDirectory(
+                prefix=f".{destination.name}.audio-audit-", dir=destination.parent
+            ) as audio_staging:
+                expected_audio = _plan_requested_audio(args, Path(audio_staging))
+                existing = _verify_complete_output(
+                    destination, request_sha256, expected_audio
+                )
         except CardRenderError as exc:
             raise CardRenderError(
                 f"输出目录不完整或校验失败，未覆盖，请人工处理: {exc}"
@@ -496,13 +591,7 @@ def build(args: argparse.Namespace) -> int:
         timing = build_timing_plan(brief, rendered_cards)
         timing_path = staging / "timing-v1.json"
         _write_json(timing_path, timing)
-        planned_audio = plan_audio(
-            voice_path=args.voice,
-            voice_receipt=args.voice_receipt,
-            bgm_path=args.bgm,
-            bgm_receipt=args.bgm_receipt,
-            staging_dir=staging / "_private_audio",
-        )
+        planned_audio = _plan_requested_audio(args, staging / "_private_audio")
         effective_audio = None
         draft_receipt = None
         status = "dry_run_complete"
@@ -531,7 +620,7 @@ def build(args: argparse.Namespace) -> int:
             draft=draft_receipt,
         )
         _write_json(staging / "render-receipt-v1.json", receipt)
-        _verify_complete_output(staging, request_sha256)
+        _verify_complete_output(staging, request_sha256, planned_audio)
         os.replace(staging, destination)
     except BaseException:
         _remove_staging(staging, destination)

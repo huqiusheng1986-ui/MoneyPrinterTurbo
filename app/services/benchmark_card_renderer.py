@@ -130,6 +130,7 @@ class AudioAssetPlan:
     provenance_id: str | None
     benchmark_source: bool | None
     allowed_purpose: str | None
+    approved_by: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +168,7 @@ class _ApprovedAudioReceipt:
     provenance_id: str
     benchmark_source: bool
     allowed_purpose: str
+    approved_by: str
     receipt_sha256: str
 
 
@@ -514,6 +516,7 @@ def _empty_audio_asset(kind: str, status: str = "not_requested") -> AudioAssetPl
         provenance_id=None,
         benchmark_source=None,
         allowed_purpose=None,
+        approved_by=None,
     )
 
 
@@ -555,6 +558,7 @@ def _load_audio_receipt(path: str | Path, kind: str) -> _ApprovedAudioReceipt:
         provenance_id=payload["provenance_id"].strip(),
         benchmark_source=False,
         allowed_purpose=_AUDIO_PURPOSE,
+        approved_by=payload["approved_by"].strip(),
         receipt_sha256=hashlib.sha256(raw).hexdigest(),
     )
 
@@ -574,6 +578,7 @@ def _unavailable_audio_asset(
         provenance_id=receipt.provenance_id,
         benchmark_source=receipt.benchmark_source,
         allowed_purpose=receipt.allowed_purpose,
+        approved_by=receipt.approved_by,
     )
 
 
@@ -635,6 +640,7 @@ def _probe_audio(
         provenance_id=receipt.provenance_id,
         benchmark_source=receipt.benchmark_source,
         allowed_purpose=receipt.allowed_purpose,
+        approved_by=receipt.approved_by,
     )
 
 
@@ -1025,6 +1031,7 @@ def assemble_episode(
 def audio_plan_to_dict(audio: AudioPlan) -> dict[str, object]:
     def asset(value: AudioAssetPlan) -> dict[str, object]:
         return {
+            "asset_kind": value.kind,
             "status": value.status,
             "filename": value.filename,
             "sha256": value.sha256,
@@ -1034,6 +1041,7 @@ def audio_plan_to_dict(audio: AudioPlan) -> dict[str, object]:
             "provenance_id": value.provenance_id,
             "benchmark_source": value.benchmark_source,
             "allowed_purpose": value.allowed_purpose,
+            "approved_by": value.approved_by,
         }
 
     return {

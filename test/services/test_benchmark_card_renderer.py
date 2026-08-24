@@ -426,3 +426,30 @@ def test_draft_probe_rejects_actual_duration_outside_35_to_70_contract(
 
     with pytest.raises(CardRenderError, match="35到70"):
         verify_draft(draft, expected_duration=35, expected_fps=1)
+
+
+def test_draft_probe_accepts_actual_70_second_upper_boundary(tmp_path: Path):
+    """The inclusive upper contract boundary must survive a real MP4 probe."""
+    from moviepy import ColorClip
+
+    from app.services import video as video_service
+
+    draft = tmp_path / "upper-bound.mp4"
+    clip = ColorClip((1080, 1920), color=(18, 63, 67)).with_duration(70)
+    try:
+        video_service._write_videofile_with_codec_fallback(
+            clip,
+            str(draft),
+            codec=video_service._get_configured_video_codec(),
+            fps=1,
+            audio=False,
+            logger=None,
+        )
+    finally:
+        clip.close()
+
+    receipt = verify_draft(draft, expected_duration=70, expected_fps=1)
+
+    assert receipt.duration_seconds == pytest.approx(70.0, abs=0.1)
+    assert receipt.width == 1080
+    assert receipt.height == 1920

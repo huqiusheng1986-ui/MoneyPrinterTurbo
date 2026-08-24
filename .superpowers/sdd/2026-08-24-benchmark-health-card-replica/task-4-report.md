@@ -96,3 +96,44 @@ The 10 warnings remain the pre-existing Pydantic v2 class-config deprecations in
 ### Remaining trust boundary
 
 The approved asset manifest is a local organizational approval record, not a cryptographic signature from a rights authority. Byte hashes, quarantine rejection, private staging, purpose restriction, and recorded approver/provenance make the decision auditable and immutable during this render, but the truthfulness of the approval record remains an upstream governance responsibility.
+
+## Fix round 2 — current-manifest cross-binding and corrupt receipt handling
+
+### Verified findings
+
+- The round-1 idempotency audit rejected malformed hashes and invalid enum-like values, but a nested audio field could be replaced with a different well-formed SHA-256, allowed rights basis, or non-empty provenance value. The top-level request hash still matched because the current external manifest was unchanged.
+- `approved_by` was validated while loading the external manifest but discarded before the immutable audio plan and final audit receipt.
+- Existing real output accessed `draft["fps"]` before validating the draft receipt structure. A missing or type-invalid value escaped as `KeyError`/`ValueError` instead of a `CardRenderError`.
+
+### Changes
+
+- `AudioAssetPlan` and its serialized audit payload now retain `asset_kind` and `approved_by` alongside receipt SHA-256, staged/effective asset SHA-256, rights basis, provenance ID, purpose, and the explicit non-benchmark flag.
+- Before returning `already_complete`, the CLI re-plans the current requested audio inside an automatically removed private sibling audit directory. It revalidates the current manifests and source bytes, then cross-compares every immutable nested audio audit field with the published receipt. Runtime fallback may change only the effective status/mode; it cannot change the approved identity or byte binding.
+- The same cross-binding runs against the just-built staging result before atomic publication.
+- Draft receipt validation now uses an exact field set and strict types/ranges before calling the real MP4 probe. Missing/invalid fps, duration, resolution, size, codec, hash, or audio-presence metadata produces an actionable `CardRenderError`; the existing destination and MP4 bytes remain untouched.
+- Real probe coverage now includes the inclusive 70.0-second upper boundary while retaining real 34-second rejection and 35-second acceptance.
+
+### TDD evidence
+
+- RED I: the serialized voice audit lacked `asset_kind`/`approved_by`, and all six well-formed substitutions (receipt SHA, asset SHA, allowed alternate rights basis, provenance ID, approver, and asset kind) incorrectly returned `already_complete`. GREEN persists the missing audit fields and binds all immutable values to a newly validated current audio plan. Purpose and benchmark-source adversarial cases are also retained explicitly.
+- RED J: removing `draft.fps` produced process exit 1 with a raw `KeyError` traceback. GREEN converts missing and type-invalid fps/duration/resolution metadata to exit 3 with a structured error and preserves the destination.
+- RED K: a floating-point width of `1080.0` compared equal to integer `1080`; GREEN requires strict non-boolean integers for encoded width and height.
+- Boundary characterization: a real 70-second, 1080×1920, 1-fps MP4 passed the existing inclusive contract. The real 34-second rejection and real 35-second assembly acceptance remain covered.
+
+### Fix-round-2 verification
+
+```text
+python -m ruff format --check app/services/benchmark_card_renderer.py \
+  09_泛健康日更/scripts/build_benchmark_episode.py \
+  test/services/test_benchmark_card_renderer.py \
+  test/services/test_build_benchmark_episode_cli.py
+python -m ruff check <same four files>
+python -m py_compile <same four Python files>
+python -m pytest test/services/test_benchmark_card_renderer.py \
+  test/services/test_build_benchmark_episode_cli.py \
+  test/services/test_video.py -q
+
+68 passed, 10 subtests passed in 57.20s
+```
+
+The only warnings are the existing Pydantic v2 class-config deprecations in `app/models/schema.py`; the unrelated schema remains untouched.

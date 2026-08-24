@@ -8,6 +8,7 @@ import sys
 import wave
 
 from PIL import Image
+import pytest
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -180,6 +181,8 @@ def test_cli_dry_run_writes_ordered_cards_timing_and_voice_only_receipt(tmp_path
     assert receipt["audio"]["planned_mode"] == "voice_only"
     assert receipt["audio"]["effective_mode"] is None
     assert receipt["audio"]["voice"]["used"] is False
+    assert receipt["audio"]["voice"]["asset_kind"] == "voice"
+    assert receipt["audio"]["voice"]["approved_by"] == "asset-reviewer-001"
     assert receipt["audio"]["bgm"]["status"] == "unavailable"
     assert receipt["benchmark_assets_used"] is False
     assert receipt["benchmark_asset_provenance_verified"] is True
@@ -206,7 +209,7 @@ def test_cli_dry_run_writes_ordered_cards_timing_and_voice_only_receipt(tmp_path
     )
     corrupted_provenance = _run_cli(*arguments)
     assert corrupted_provenance.returncode == 3
-    assert "来源证明" in json.loads(corrupted_provenance.stdout)["error"]
+    assert "音频" in json.loads(corrupted_provenance.stdout)["error"]
 
     receipt["audio"]["voice"]["benchmark_source"] = False
     receipt["audio"]["voice"]["sha256"] = "0" * 63
@@ -215,7 +218,61 @@ def test_cli_dry_run_writes_ordered_cards_timing_and_voice_only_receipt(tmp_path
     )
     corrupted_audio_hash = _run_cli(*arguments)
     assert corrupted_audio_hash.returncode == 3
-    assert "字节绑定" in json.loads(corrupted_audio_hash.stdout)["error"]
+    assert "音频" in json.loads(corrupted_audio_hash.stdout)["error"]
+
+
+@pytest.mark.parametrize(
+    ("field", "tampered_value"),
+    (
+        ("receipt_sha256", "f" * 64),
+        ("sha256", "e" * 64),
+        ("rights_basis", "licensed_library"),
+        ("provenance_id", "different-valid-provenance"),
+        ("approved_by", "different-valid-approver"),
+        ("asset_kind", "bgm"),
+        ("allowed_purpose", "health-card-preview-render"),
+        ("benchmark_source", True),
+    ),
+)
+def test_cli_idempotency_cross_binds_valid_looking_audio_audit_fields(
+    tmp_path: Path, field: str, tampered_value: str | bool
+):
+    """Changing a valid-looking audit value must invalidate existing output."""
+    brief_path = tmp_path / "approved-brief.json"
+    brief_path.write_text(
+        json.dumps(_brief_payload(), ensure_ascii=False), encoding="utf-8"
+    )
+    voice = tmp_path / "voice.wav"
+    _write_silent_wav(voice)
+    voice_receipt = _write_audio_receipt(
+        tmp_path / "voice-receipt.json", voice, kind="voice"
+    )
+    output = tmp_path / "episode"
+    arguments = (
+        "--brief",
+        brief_path,
+        "--output",
+        output,
+        "--voice",
+        voice,
+        "--voice-receipt",
+        voice_receipt,
+        "--dry-run",
+    )
+    initial = _run_cli(*arguments)
+    assert initial.returncode == 0, initial.stderr
+    render_receipt_path = output / "render-receipt-v1.json"
+    render_receipt = json.loads(render_receipt_path.read_text(encoding="utf-8"))
+    render_receipt["audio"]["voice"][field] = tampered_value
+    render_receipt_path.write_text(
+        json.dumps(render_receipt, ensure_ascii=False), encoding="utf-8"
+    )
+
+    repeated = _run_cli(*arguments)
+
+    assert repeated.returncode == 3
+    assert "音频" in json.loads(repeated.stdout)["error"]
+    assert output.is_dir()
 
 
 def test_cli_hash_failure_cleans_staging_without_publishing_destination(
@@ -302,3 +359,31 @@ def test_cli_real_render_publishes_verified_draft_receipt(tmp_path: Path):
     repeated = _run_cli(*arguments)
     assert repeated.returncode == 0
     assert json.loads(repeated.stdout)["status"] == "already_complete"
+
+    original_draft_sha256 = hashlib.sha256(draft.read_bytes()).hexdigest()
+    corruptions = (
+        ("missing fps", lambda value: value["draft"].pop("fps")),
+        ("invalid fps", lambda value: value["draft"].__setitem__("fps", "one")),
+        (
+            "invalid duration",
+            lambda value: value["draft"].__setitem__("duration_seconds", "35"),
+        ),
+        ("missing width", lambda value: value["draft"].pop("width")),
+        (
+            "float width",
+            lambda value: value["draft"].__setitem__("width", 1080.0),
+        ),
+    )
+    for label, corrupt in corruptions:
+        malformed = json.loads(json.dumps(receipt))
+        corrupt(malformed)
+        (output / "render-receipt-v1.json").write_text(
+            json.dumps(malformed, ensure_ascii=False), encoding="utf-8"
+        )
+
+        rejected = _run_cli(*arguments)
+
+        assert rejected.returncode == 3, label
+        assert "成片" in json.loads(rejected.stdout)["error"], label
+        assert "Traceback" not in rejected.stderr
+        assert hashlib.sha256(draft.read_bytes()).hexdigest() == original_draft_sha256
