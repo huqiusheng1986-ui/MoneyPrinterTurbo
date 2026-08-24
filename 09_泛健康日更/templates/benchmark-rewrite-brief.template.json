@@ -1,0 +1,39 @@
+{
+  "schema": "benchmark-rewrite-brief-v1",
+  "public_title": "",
+  "target_duration_seconds": 50,
+  "evidence": [
+    {
+      "title": "",
+      "publisher": "",
+      "url": "https://",
+      "published_at": "YYYY-MM-DD"
+    }
+  ],
+  "items": [
+    {
+      "claim": "",
+      "evidence_index": 0
+    },
+    {
+      "claim": "",
+      "evidence_index": 0
+    },
+    {
+      "claim": "",
+      "evidence_index": 0
+    },
+    {
+      "claim": "",
+      "evidence_index": 0
+    },
+    {
+      "claim": "",
+      "evidence_index": 0
+    },
+    {
+      "claim": "",
+      "evidence_index": 0
+    }
+  ]
+}
