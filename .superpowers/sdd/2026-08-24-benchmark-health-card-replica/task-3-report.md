@@ -126,3 +126,56 @@ python -m pytest test/services/test_wx_channel_benchmark_import.py \
 
 262 passed, 1 skipped in 0.75s
 ```
+
+## Fix round 2: path and deterministic aggregation hardening
+
+### Root-cause evidence
+
+The new RED cases showed that UNC paths reached `_has_symlink_component`
+before rejection; only symbolic links were checked; the duplicate fingerprint
+omitted `abstract_topic` and selected the first row; and top-level comment-row
+aggregation used only a commenter identifier.
+
+### Changes
+
+- UNC forms (`\\server\\share` and `//server/share`) are rejected before any
+  symlink, stat, resolve, or read operation. The test replaces those path
+  methods for the candidate and proves none was invoked.
+- Path components are now rejected when they are symlinks or Windows reparse
+  points. Python 3.11 uses `stat(follow_symlinks=False).st_file_attributes`
+  when available and treats stat failure as unsafe. A platform-neutral test
+  supplies a reparse attribute; it does not depend on junction-creation
+  privileges.
+- Duplicate identity/content fingerprints now include abstract topic. Safe
+  repeated snapshots choose the latest offset-aware `observed_at` independent
+  of source row order, while retaining the maximum public metric and aggregate
+  comment count.
+- Comment aggregation prefers a comment ID. Without one it hashes only a
+  transient commenter/content/timestamp/comment-specific projection, allowing
+  multiple comments by one commenter while making exact duplicate rows
+  idempotent. Those fields and hashes remain outside serialization and logs.
+
+### TDD evidence
+
+```text
+RED: pytest test/services/test_wx_channel_benchmark_import.py -q \
+  --basetemp .tmp\\pytest-wx-fix2-red-b
+
+6 failed, 20 passed, 1 skipped
+
+GREEN: pytest test/services/test_wx_channel_benchmark_import.py -q \
+  --basetemp .tmp\\pytest-wx-fix2-green-2
+
+26 passed, 1 skipped
+```
+
+### Fix-round final verification
+
+```text
+python -m py_compile app/services/wx_channel_benchmark_import.py
+python -m pytest test/services/test_wx_channel_benchmark_import.py \
+  test/services/test_benchmark_topic_catalog.py \
+  test/services/test_health_content.py -q --basetemp .tmp\\pytest-wx-fix2-final
+
+269 passed, 1 skipped in 0.82s
+```

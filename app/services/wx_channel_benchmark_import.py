@@ -9,14 +9,15 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
+from datetime import datetime
 import hashlib
 import json
 import math
 from pathlib import Path
 import tempfile
 from typing import Any, Iterable, Mapping
-from urllib.parse import urlparse
 import unicodedata
+from urllib.parse import urlparse
 
 from app.services.benchmark_topic_catalog import (
     BenchmarkCatalog,
@@ -35,6 +36,9 @@ _WINDOWS_RESERVED_NAMES = frozenset(
     | {f"com{index}" for index in range(1, 10)}
     | {f"lpt{index}" for index in range(1, 10)}
 )
+_FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
+_COMMENT_ID_FIELDS = ("comment_id", "commentId")
+_COMMENTER_ID_FIELDS = ("commenter_id", "commenterId")
 
 
 class WxChannelImportError(ValueError):
@@ -104,12 +108,14 @@ def import_wx_channel_export(path: Path) -> SanitizedBenchmarkImport:
 def _validate_export_path(path: Path) -> Path:
     if not isinstance(path, Path) or any(part == ".." for part in path.parts):
         raise WxChannelImportError("path must be an explicit local export")
+    if _is_unc_network_path(path):
+        raise WxChannelImportError("network path is not allowed")
     if _has_windows_special_path_syntax(path):
         raise WxChannelImportError("Windows path syntax is not allowed")
     if path.suffix.lower() not in _SUPPORTED_SUFFIXES:
         raise WxChannelImportError("path must be a JSON or CSV export")
-    if _has_symlink_component(path):
-        raise WxChannelImportError("symlink path is not allowed")
+    if _has_unsafe_link_component(path):
+        raise WxChannelImportError("symlink or reparse path is not allowed")
     try:
         resolved = path.resolve(strict=True)
     except OSError as error:
@@ -132,15 +138,30 @@ def _has_windows_special_path_syntax(path: Path) -> bool:
     return False
 
 
-def _has_symlink_component(path: Path) -> bool:
+def _is_unc_network_path(path: Path) -> bool:
+    raw_path = str(path).replace("\\", "/")
+    return raw_path.startswith("//") and not raw_path.startswith(("//./", "//?/"))
+
+
+def _has_unsafe_link_component(path: Path) -> bool:
     candidate = path if path.is_absolute() else Path.cwd() / path
     while True:
-        if candidate.is_symlink():
+        if candidate.is_symlink() or _is_reparse_point(candidate):
             return True
         parent = candidate.parent
         if parent == candidate:
             return False
         candidate = parent
+
+
+def _is_reparse_point(path: Path) -> bool:
+    try:
+        attributes = getattr(
+            path.stat(follow_symlinks=False), "st_file_attributes", None
+        )
+    except OSError:
+        return True
+    return attributes is not None and bool(attributes & _FILE_ATTRIBUTE_REPARSE_POINT)
 
 
 def _read_records(path: Path) -> list[Mapping[str, Any]]:
@@ -213,8 +234,10 @@ def _load_single_reference_hash(export_parent: Path, records: list[Mapping[str, 
         raise WxChannelImportError("reference path")
     try:
         unresolved_reference = export_parent / candidate
-        if _has_symlink_component(unresolved_reference):
-            raise WxChannelImportError("reference symlink is not allowed")
+        if _has_unsafe_link_component(unresolved_reference):
+            raise WxChannelImportError(
+                "reference symlink or reparse path is not allowed"
+            )
         reference = unresolved_reference.resolve(strict=True)
         reference.relative_to(export_parent.resolve(strict=True))
         if not reference.is_file():
@@ -236,7 +259,7 @@ def _sha256_file(path: Path) -> str:
 
 def _sanitize_records(raw_records: list[Mapping[str, Any]]) -> tuple[SanitizedBenchmarkRecord, ...]:
     grouped: dict[str, SanitizedBenchmarkRecord] = {}
-    fingerprints: dict[str, tuple[str, str, str]] = {}
+    fingerprints: dict[str, tuple[str, str, str, str]] = {}
     snapshot_comment_counts: dict[str, int] = {}
     comment_row_keys: dict[str, set[str]] = {}
     for raw_record in raw_records:
@@ -246,7 +269,7 @@ def _sanitize_records(raw_records: list[Mapping[str, Any]]) -> tuple[SanitizedBe
         if public_id in fingerprints and fingerprints[public_id] != fingerprint:
             raise WxChannelImportError("conflicting duplicate source snapshot")
         fingerprints[public_id] = fingerprint
-        grouped.setdefault(public_id, record)
+        grouped[public_id] = _merge_snapshot(grouped.get(public_id), record)
         aggregate_count = _snapshot_comment_count(raw_record)
         if aggregate_count is not None:
             snapshot_comment_counts[public_id] = max(
@@ -331,12 +354,47 @@ def _number(value: Any, label: str) -> int | float:
     return value
 
 
-def _source_fingerprint(raw: Mapping[str, Any], record: SanitizedBenchmarkRecord) -> tuple[str, str, str]:
+def _source_fingerprint(
+    raw: Mapping[str, Any], record: SanitizedBenchmarkRecord
+) -> tuple[str, str, str, str]:
     author = (
         _first_text(raw, "author", "author_name", "authorName", "author_id", "authorId")
         or ""
     )
-    return (_safety_shadow(record.title), _safety_shadow(author), record.duration)
+    return (
+        _safety_shadow(record.title),
+        _safety_shadow(author),
+        record.duration,
+        _safety_shadow(record.abstract_topic),
+    )
+
+
+def _merge_snapshot(
+    existing: SanitizedBenchmarkRecord | None, incoming: SanitizedBenchmarkRecord
+) -> SanitizedBenchmarkRecord:
+    if existing is None:
+        return incoming
+    latest = max((existing, incoming), key=_snapshot_order_key)
+    return SanitizedBenchmarkRecord(
+        public_id_sha256=latest.public_id_sha256,
+        title=latest.title,
+        duration=latest.duration,
+        public_metric=max(existing.public_metric, incoming.public_metric),
+        abstract_topic=latest.abstract_topic,
+        source_label=latest.source_label,
+        observed_at=latest.observed_at,
+        comment_count=0,
+    )
+
+
+def _snapshot_order_key(record: SanitizedBenchmarkRecord) -> tuple[datetime, str]:
+    try:
+        observed = datetime.fromisoformat(record.observed_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise WxChannelImportError("observed_at") from None
+    if observed.tzinfo is None or observed.utcoffset() is None:
+        raise WxChannelImportError("observed_at")
+    return observed, record.observed_at
 
 
 def _snapshot_comment_count(raw: Mapping[str, Any]) -> int | None:
@@ -352,11 +410,36 @@ def _snapshot_comment_count(raw: Mapping[str, Any]) -> int | None:
 def _comment_row_keys(raw: Mapping[str, Any]) -> set[str]:
     comments = raw.get("comments")
     if isinstance(comments, list):
-        return {_transient_comment_key(comment) for comment in comments}
-    commenter_id = _first_text(raw, "commenter_id", "commenterId")
-    if commenter_id is None:
+        return {_comment_identity_key(comment) for comment in comments}
+    comment_id = _first_text(raw, *_COMMENT_ID_FIELDS)
+    commenter_id = _first_text(raw, *_COMMENTER_ID_FIELDS)
+    if comment_id is None and commenter_id is None:
         return set()
-    return {_transient_comment_key(commenter_id)}
+    return {_comment_identity_key(_top_level_comment_material(raw, commenter_id or ""))}
+
+
+def _comment_identity_key(comment: Any) -> str:
+    if isinstance(comment, Mapping):
+        comment_id = _first_text(comment, *_COMMENT_ID_FIELDS)
+        if comment_id is not None:
+            return _transient_comment_key({"comment_id": comment_id})
+    return _transient_comment_key(comment)
+
+
+def _top_level_comment_material(raw: Mapping[str, Any], commenter_id: str) -> dict[str, Any]:
+    material: dict[str, Any] = {"commenter_id": commenter_id}
+    comment_id = _first_text(raw, *_COMMENT_ID_FIELDS)
+    if comment_id is not None:
+        material["comment_id"] = comment_id
+        return material
+    for key, value in raw.items():
+        normalized_key = key.casefold()
+        if (
+            normalized_key in {"text", "content", "created_at", "createdat", "timestamp"}
+            or "comment" in normalized_key
+        ) and normalized_key not in {"comments", "comment_count", "commentcount", "commenter_id", "commenterid"}:
+            material[key] = value
+    return material
 
 
 def _transient_comment_key(value: Any) -> str:

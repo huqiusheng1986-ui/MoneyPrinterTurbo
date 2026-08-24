@@ -320,3 +320,149 @@ def test_import_rejects_windows_device_and_ads_path_syntax(path: Path) -> None:
     """Catches Windows device names and alternate data streams before filesystem access."""
     with pytest.raises(WxChannelImportError, match="Windows path"):
         import_wx_channel_export(path)
+
+
+@pytest.mark.parametrize("path", (Path(r"\\server\share\export.json"), Path("//server/share/export.json")))
+def test_import_rejects_unc_paths_before_any_filesystem_access(
+    monkeypatch: pytest.MonkeyPatch, path: Path
+) -> None:
+    """Catches UNC paths reaching symlink, stat, resolve, or read operations."""
+    calls: list[str] = []
+
+    path_type = type(path)
+    for method in ("is_symlink", "is_file", "resolve", "stat"):
+        original = getattr(path_type, method)
+
+        def guard(
+            self: Path,
+            *args: object,
+            _original: object = original,
+            **kwargs: object,
+        ) -> object:
+            if self == path:
+                calls.append(method)
+                raise AssertionError("UNC rejection must precede filesystem access")
+            return _original(self, *args, **kwargs)  # type: ignore[operator]
+
+        monkeypatch.setattr(path_type, method, guard)
+
+    with pytest.raises(WxChannelImportError, match="network path"):
+        import_wx_channel_export(path)
+    assert calls == []
+
+
+def test_import_rejects_windows_reparse_point_component_when_attributes_are_available(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches a junction/reparse point even when it is not reported as a symlink."""
+    export = _write_json(tmp_path / "reparse.json", [_record()])
+
+    class ReparseStat:
+        st_file_attributes = 0x0400
+        st_mode = 0o100644
+
+    original_stat = type(export).stat
+
+    def controlled_stat(self: Path, *args: object, **kwargs: object) -> object:
+        if self == export:
+            return ReparseStat()
+        return original_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(type(export), "is_symlink", lambda self: False)
+    monkeypatch.setattr(type(export), "stat", controlled_stat)
+
+    with pytest.raises(WxChannelImportError, match="reparse"):
+        import_wx_channel_export(export)
+
+
+def test_import_rejects_duplicate_source_with_conflicting_abstract_topic(tmp_path: Path) -> None:
+    """Catches duplicate IDs whose retained abstract topic differs despite matching titles."""
+    export = _write_json(
+        tmp_path / "abstract-conflict.json",
+        [_record(), _record(description="不同的日常观察摘要")],
+    )
+
+    with pytest.raises(WxChannelImportError, match="conflicting duplicate"):
+        import_wx_channel_export(export)
+
+
+def test_import_repeated_snapshots_choose_latest_metadata_independent_of_row_order(
+    tmp_path: Path,
+) -> None:
+    """Catches row order deciding the retained observation or public metric."""
+    earlier = _record(
+        observed_at="2026-08-24T08:00:00+08:00",
+        like_count=11,
+        comments=None,
+        comment_count=7,
+    )
+    later = _record(
+        observed_at="2026-08-24T18:00:00+08:00",
+        like_count=4,
+        comments=None,
+        comment_count=3,
+    )
+    first = import_wx_channel_export(_write_json(tmp_path / "first.json", [earlier, later]))
+    second = import_wx_channel_export(_write_json(tmp_path / "second.json", [later, earlier]))
+
+    assert first.to_dict() == second.to_dict()
+    assert first.records[0].observed_at == "2026-08-24T18:00:00+08:00"
+    assert first.records[0].public_metric == 11
+    assert first.records[0].comment_count == 7
+
+
+def test_import_distinguishes_comment_content_for_one_commenter_without_retaining_it(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Catches collapsing distinct same-commenter comments or serializing their raw fields."""
+    first_comment = _record(
+        comments=None,
+        commenter_id="raw-commenter",
+        comment_text="first raw comment",
+        comment_at="2026-08-24T08:00:00+08:00",
+    )
+    second_comment = _record(
+        comments=None,
+        commenter_id="raw-commenter",
+        comment_text="second raw comment",
+        comment_at="2026-08-24T08:01:00+08:00",
+    )
+    export = _write_json(
+        tmp_path / "comments.json", [first_comment, first_comment, second_comment]
+    )
+
+    with caplog.at_level(logging.DEBUG):
+        imported = import_wx_channel_export(export)
+
+    observable_output = imported.to_json() + "\n" + caplog.text
+    assert imported.records[0].comment_count == 2
+    for raw_value in ("raw-commenter", "first raw comment", "second raw comment"):
+        assert raw_value not in observable_output
+
+
+def test_import_uses_comment_id_to_deduplicate_changed_comment_snapshots(tmp_path: Path) -> None:
+    """Catches treating revised copies of one comment ID as separate comments."""
+    initial = _record(
+        comments=None,
+        commenter_id="commenter",
+        comment_id="comment-7",
+        comment_text="same",
+    )
+    revised = _record(
+        comments=None,
+        commenter_id="commenter",
+        comment_id="comment-7",
+        comment_text="new",
+    )
+    distinct = _record(
+        comments=None,
+        commenter_id="commenter",
+        comment_id="comment-8",
+        comment_text="same",
+    )
+
+    imported = import_wx_channel_export(
+        _write_json(tmp_path / "comment-id.json", [initial, revised, distinct])
+    )
+
+    assert imported.records[0].comment_count == 2
