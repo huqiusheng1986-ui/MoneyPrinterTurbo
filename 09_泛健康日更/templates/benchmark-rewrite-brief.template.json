@@ -6,34 +6,48 @@
     {
       "title": "",
       "publisher": "",
-      "url": "https://",
-      "published_at": "YYYY-MM-DD"
+      "url": "",
+      "published_at": "YYYY-MM-DD",
+      "source_snapshot": "",
+      "source_snapshot_hash": "",
+      "verification_status": "verified",
+      "checked_by": "",
+      "checked_at": "YYYY-MM-DDTHH:MM:SS+00:00",
+      "supporting_passages": [
+        ""
+      ]
     }
   ],
   "items": [
     {
       "claim": "",
-      "evidence_index": 0
+      "evidence_index": 0,
+      "supporting_passage": ""
     },
     {
       "claim": "",
-      "evidence_index": 0
+      "evidence_index": 0,
+      "supporting_passage": ""
     },
     {
       "claim": "",
-      "evidence_index": 0
+      "evidence_index": 0,
+      "supporting_passage": ""
     },
     {
       "claim": "",
-      "evidence_index": 0
+      "evidence_index": 0,
+      "supporting_passage": ""
     },
     {
       "claim": "",
-      "evidence_index": 0
+      "evidence_index": 0,
+      "supporting_passage": ""
     },
     {
       "claim": "",
-      "evidence_index": 0
+      "evidence_index": 0,
+      "supporting_passage": ""
     }
   ]
 }

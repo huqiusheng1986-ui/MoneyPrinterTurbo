@@ -7,18 +7,33 @@ sources.  It never stores a benchmark script, account asset, or media.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
+import hashlib
+import re
 from typing import Any, Mapping, Sequence
 from urllib.parse import urlparse
 import unicodedata
 
-from app.services.benchmark_topic_catalog import BenchmarkTopic
+from app.services.benchmark_topic_catalog import BenchmarkTopic, classify_benchmark_risk
 from app.services.health_content import GENERAL_WELLNESS_PUBLIC_FORBIDDEN
 
 
 _BENCHMARK_ACCOUNT_NAME = "心上解忧铺减脂观"
-_EVIDENCE_FIELDS = frozenset({"title", "publisher", "url", "published_at"})
-_CARD_FIELDS = frozenset({"claim", "evidence_index"})
+_EVIDENCE_FIELDS = frozenset(
+    {
+        "title",
+        "publisher",
+        "url",
+        "published_at",
+        "source_snapshot",
+        "source_snapshot_hash",
+        "verification_status",
+        "checked_by",
+        "checked_at",
+        "supporting_passages",
+    }
+)
+_CARD_FIELDS = frozenset({"claim", "evidence_index", "supporting_passage"})
 _CARDS_FIELDS = frozenset({"public_title", "items", "target_duration_seconds"})
 _MIN_CARDS = 6
 _MAX_CARDS = 10
@@ -26,9 +41,15 @@ _MIN_DURATION_SECONDS = 35
 _MAX_DURATION_SECONDS = 70
 _LONG_COMMON_SUBSTRING = 12
 _PUBLIC_FORBIDDEN = frozenset(
-    GENERAL_WELLNESS_PUBLIC_FORBIDDEN
-    + ("药物", "用药", "吃药", "服药", "停药", "保证", "承诺")
+    term
+    for term in GENERAL_WELLNESS_PUBLIC_FORBIDDEN + ("药物", "用药", "吃药", "服药", "停药")
+    if term not in {"保证", "承诺", "检查"}
 )
+_PLACEHOLDER_HOSTS = frozenset({"example.test", "example.com", "example.org", "invalid", "localhost"})
+_CONTEXTUAL_PUBLIC_RISK = re.compile(
+    r"(?:保证|承诺).{0,24}(?:有效|见效|疗效|治愈|治疗|恢复|改善|减重|减肥|瘦)"
+)
+_MULTI_CLAIM_BOUNDARY = re.compile(r"(?:[。.!！？?;；]\s*\S|\n)")
 
 
 class RewriteValidationError(ValueError):
@@ -41,12 +62,18 @@ class Evidence:
     publisher: str
     url: str
     published_at: str
+    source_snapshot: str
+    source_snapshot_hash: str
+    checked_by: str
+    checked_at: datetime
+    supporting_passages: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class RewriteCard:
     claim: str
     evidence_index: int
+    supporting_passage: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +98,25 @@ def _require_text(value: Any, label: str) -> str:
 
 
 def _normalize(value: str) -> str:
-    return "".join(unicodedata.normalize("NFKC", value).casefold().split())
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    return "".join(character for character in normalized if not _is_ignored_for_safety(character))
+
+
+def _is_ignored_for_safety(character: str) -> bool:
+    category = unicodedata.category(character)
+    codepoint = ord(character)
+    return (
+        category[0] in {"P", "Z"}
+        or category == "Cf"
+        or codepoint in {0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0}
+        or 0x180B <= codepoint <= 0x180F
+        or 0xFE00 <= codepoint <= 0xFE0F
+        or 0xFFF0 <= codepoint <= 0xFFF8
+        or 0x1BCA0 <= codepoint <= 0x1BCA3
+        or 0x1D173 <= codepoint <= 0x1D17A
+        or 0xE0000 <= codepoint <= 0xE0FFF
+        or 0xE0100 <= codepoint <= 0xE01EF
+    )
 
 
 def _require_source_url(value: Any) -> str:
@@ -79,7 +124,35 @@ def _require_source_url(value: Any) -> str:
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise RewriteValidationError("证据链接必须是完整的HTTP(S)地址")
+    hostname = "" if parsed.hostname is None else parsed.hostname.casefold()
+    if not hostname or any(
+        hostname == placeholder or hostname.endswith(f".{placeholder}")
+        for placeholder in _PLACEHOLDER_HOSTS
+    ):
+        raise RewriteValidationError("证据链接不得使用占位地址")
     return url
+
+
+def _parse_checked_at(value: Any) -> datetime:
+    checked_at = _require_text(value, "核验时间")
+    try:
+        parsed = datetime.fromisoformat(checked_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise RewriteValidationError("核验时间必须是带时区的ISO时间") from error
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise RewriteValidationError("核验时间必须是带时区的ISO时间")
+    if parsed > datetime.now(timezone.utc):
+        raise RewriteValidationError("核验时间不得晚于当前时间")
+    return parsed
+
+
+def _parse_supporting_passages(value: Any, source_snapshot: str) -> tuple[str, ...]:
+    if not isinstance(value, (list, tuple)) or not value:
+        raise RewriteValidationError("证据支持段落必须为非空列表")
+    passages = tuple(_require_text(passage, "证据支持段落") for passage in value)
+    if any(passage not in source_snapshot for passage in passages):
+        raise RewriteValidationError("证据支持段落必须存在于来源快照")
+    return passages
 
 
 def _parse_evidence(values: Any) -> tuple[Evidence, ...]:
@@ -94,28 +167,51 @@ def _parse_evidence(values: Any) -> tuple[Evidence, ...]:
             date.fromisoformat(published_at)
         except ValueError as error:
             raise RewriteValidationError("证据日期必须为YYYY-MM-DD") from error
+        source_snapshot = _require_text(value["source_snapshot"], "来源快照")
+        source_snapshot_hash = _require_text(value["source_snapshot_hash"], "证据快照哈希")
+        expected_hash = hashlib.sha256(source_snapshot.encode("utf-8")).hexdigest()
+        if source_snapshot_hash.casefold() != expected_hash:
+            raise RewriteValidationError("证据快照哈希无效")
+        if value["verification_status"] != "verified":
+            raise RewriteValidationError("证据核验状态必须为verified")
         records.append(
             Evidence(
                 title=_require_text(value["title"], "证据标题"),
                 publisher=_require_text(value["publisher"], "证据发布方"),
                 url=_require_source_url(value["url"]),
                 published_at=published_at,
+                source_snapshot=source_snapshot,
+                source_snapshot_hash=source_snapshot_hash.casefold(),
+                checked_by=_require_text(value["checked_by"], "核验人"),
+                checked_at=_parse_checked_at(value["checked_at"]),
+                supporting_passages=_parse_supporting_passages(
+                    value["supporting_passages"], source_snapshot
+                ),
             )
         )
     return tuple(records)
 
 
 def _reject_public_terms(values: Sequence[str]) -> None:
+    canonical_values = tuple(_normalize(value) for value in values)
     matched = sorted(
-        {term for term in _PUBLIC_FORBIDDEN if any(term in value for value in values)}
+        {
+            term
+            for term in _PUBLIC_FORBIDDEN
+            if any(_normalize(term) in value for value in canonical_values)
+        }
     )
     if matched:
         raise RewriteValidationError(f"禁止公开使用: {', '.join(matched)}")
-    if any(_BENCHMARK_ACCOUNT_NAME in value for value in values):
+    if any(_CONTEXTUAL_PUBLIC_RISK.search(value) for value in canonical_values):
+        raise RewriteValidationError("禁止公开使用: 保证性结果表述")
+    if any(_normalize(_BENCHMARK_ACCOUNT_NAME) in value for value in canonical_values):
         raise RewriteValidationError("禁止公开使用基准账号名")
 
 
-def _parse_cards(values: Any, evidence_count: int) -> tuple[str, int, tuple[RewriteCard, ...]]:
+def _parse_cards(
+    values: Any, evidence: tuple[Evidence, ...]
+) -> tuple[str, int, tuple[RewriteCard, ...]]:
     if not isinstance(values, Mapping) or set(values) != _CARDS_FIELDS:
         raise RewriteValidationError("卡片结构不完整")
     title = _require_text(values["public_title"], "公开标题")
@@ -130,17 +226,30 @@ def _parse_cards(values: Any, evidence_count: int) -> tuple[str, int, tuple[Rewr
 
     cards: list[RewriteCard] = []
     for item in items:
-        if not isinstance(item, Mapping) or set(item) != _CARD_FIELDS:
+        if not isinstance(item, Mapping):
+            raise RewriteValidationError("每张卡片只能包含单一主张和证据索引")
+        if "supporting_passage" not in item:
+            raise RewriteValidationError("每张卡片都必须绑定支持段落")
+        if set(item) != _CARD_FIELDS:
             raise RewriteValidationError("每张卡片只能包含单一主张和证据索引")
         claim = _require_text(item["claim"], "卡片主张")
-        if "\n" in claim or claim.count("。") > 1:
+        if _MULTI_CLAIM_BOUNDARY.search(claim):
             raise RewriteValidationError("每张卡片只能包含单一主张")
         evidence_index = item["evidence_index"]
         if isinstance(evidence_index, bool) or not isinstance(evidence_index, int):
             raise RewriteValidationError("证据索引必须为整数")
-        if not 0 <= evidence_index < evidence_count:
+        if not 0 <= evidence_index < len(evidence):
             raise RewriteValidationError("证据索引超出范围")
-        cards.append(RewriteCard(claim=claim, evidence_index=evidence_index))
+        supporting_passage = _require_text(item["supporting_passage"], "支持段落")
+        if supporting_passage not in evidence[evidence_index].supporting_passages:
+            raise RewriteValidationError("支持段落未绑定到所选证据")
+        cards.append(
+            RewriteCard(
+                claim=claim,
+                evidence_index=evidence_index,
+                supporting_passage=supporting_passage,
+            )
+        )
     _reject_public_terms([title, *(card.claim for card in cards)])
     return title, duration, tuple(cards)
 
@@ -151,10 +260,10 @@ def build_rewrite_brief(
     """Build one source-backed rewrite brief, rejecting unsafe inputs by default."""
     if not isinstance(topic, BenchmarkTopic):
         raise RewriteValidationError("必须提供已验证的BenchmarkTopic")
-    if topic.risk_flags:
+    if classify_benchmark_risk(topic.title, topic.abstract_topic):
         raise RewriteValidationError("带风险标记的基准主题不能改写")
     parsed_evidence = _parse_evidence(evidence)
-    title, duration, parsed_cards = _parse_cards(cards, len(parsed_evidence))
+    title, duration, parsed_cards = _parse_cards(cards, parsed_evidence)
     return RewriteBrief(
         topic=topic,
         public_title=title,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 
 import pytest
 
@@ -9,7 +10,7 @@ from app.services.benchmark_rewrite import (
     build_rewrite_brief,
     validate_originality,
 )
-from app.services.benchmark_topic_catalog import BenchmarkTopic
+from app.services.benchmark_topic_catalog import BenchmarkTopic, classify_benchmark_risk
 
 
 def _topic(**changes: object) -> BenchmarkTopic:
@@ -27,12 +28,19 @@ def _topic(**changes: object) -> BenchmarkTopic:
 
 
 def _evidence() -> list[dict[str, str]]:
+    snapshot = "成年人日常体重可能出现短期波动；在相近条件下连续记录有助于观察个人趋势。"
     return [
         {
             "title": "成年人日常体重波动的观察建议",
             "publisher": "公开卫生机构",
-            "url": "https://example.test/weight-observation",
+            "url": "https://www.who.int/publications/weight-observation",
             "published_at": "2026-08-01",
+            "source_snapshot": snapshot,
+            "source_snapshot_hash": hashlib.sha256(snapshot.encode("utf-8")).hexdigest(),
+            "verification_status": "verified",
+            "checked_by": "reviewer-001",
+            "checked_at": "2026-08-24T08:00:00+00:00",
+            "supporting_passages": ["在相近条件下连续记录有助于观察个人趋势。"],
         }
     ]
 
@@ -41,12 +49,12 @@ def _cards(**changes: object) -> dict[str, object]:
     cards: dict[str, object] = {
         "public_title": "体重变化，先看一周趋势",
         "items": [
-            {"claim": "起床后在相近条件下记录一次体重。", "evidence_index": 0},
-            {"claim": "把当天的睡眠时长一并记下。", "evidence_index": 0},
-            {"claim": "留意前一天的饮食时间是否不同。", "evidence_index": 0},
-            {"claim": "观察当天活动量有没有明显变化。", "evidence_index": 0},
-            {"claim": "用同一种方式连续记录七天。", "evidence_index": 0},
-            {"claim": "再比较这一周记录里的变化范围。", "evidence_index": 0},
+            {"claim": "起床后在相近条件下记录一次体重。", "evidence_index": 0, "supporting_passage": "在相近条件下连续记录有助于观察个人趋势。"},
+            {"claim": "把当天的睡眠时长一并记下。", "evidence_index": 0, "supporting_passage": "在相近条件下连续记录有助于观察个人趋势。"},
+            {"claim": "留意前一天的饮食时间是否不同。", "evidence_index": 0, "supporting_passage": "在相近条件下连续记录有助于观察个人趋势。"},
+            {"claim": "观察当天活动量有没有明显变化。", "evidence_index": 0, "supporting_passage": "在相近条件下连续记录有助于观察个人趋势。"},
+            {"claim": "用同一种方式连续记录七天。", "evidence_index": 0, "supporting_passage": "在相近条件下连续记录有助于观察个人趋势。"},
+            {"claim": "再比较这一周记录里的变化范围。", "evidence_index": 0, "supporting_passage": "在相近条件下连续记录有助于观察个人趋势。"},
         ],
         "target_duration_seconds": 50,
     }
@@ -54,12 +62,25 @@ def _cards(**changes: object) -> dict[str, object]:
     return cards
 
 
+def _bound_card(claim: str, evidence_index: int = 0) -> dict[str, object]:
+    return {
+        "claim": claim,
+        "evidence_index": evidence_index,
+        "supporting_passage": "在相近条件下连续记录有助于观察个人趋势。",
+    }
+
+
 def test_build_requires_a_supported_card_count_and_one_claim_per_card() -> None:
     """Catches emitting a brief with too few cards or compound card payloads."""
     too_few = _cards(items=_cards()["items"][:5])
     compound = _cards(
         items=[
-            {"claim": "先记录一次。", "evidence_index": 0, "second_claim": "再比较一次。"}
+            {
+                "claim": "先记录一次。",
+                "evidence_index": 0,
+                "supporting_passage": "在相近条件下连续记录有助于观察个人趋势。",
+                "second_claim": "再比较一次。",
+            }
         ]
         * 6
     )
@@ -80,9 +101,7 @@ def test_build_rejects_duration_outside_the_35_to_70_second_window(duration: int
 def test_build_requires_complete_traceable_evidence_for_every_card() -> None:
     """Catches public claims without complete source metadata or a valid source link."""
     missing_publisher = [{key: value for key, value in _evidence()[0].items() if key != "publisher"}]
-    dangling_card = _cards(
-        items=[{"claim": "相近条件下记录一次体重。", "evidence_index": 1}] * 6
-    )
+    dangling_card = _cards(items=[_bound_card("相近条件下记录一次体重。", 1)] * 6)
 
     with pytest.raises(RewriteValidationError, match="证据"):
         build_rewrite_brief(_topic(), missing_publisher, _cards())
@@ -114,13 +133,49 @@ def test_originality_rejects_normalized_benchmark_title_overlap() -> None:
     assert "normalized_title_overlap" in receipt.reasons
 
 
+def test_originality_canonicalizes_punctuation_zero_width_and_compatibility_forms() -> None:
+    """Catches a copied title hidden by Chinese/ASCII punctuation, U+200B, or full-width text."""
+    brief = build_rewrite_brief(
+        _topic(), _evidence(), _cards(public_title="体重，变化!先\u200b看？Ｆｏｏ")
+    )
+
+    receipt = validate_originality(brief, ["体重变化先看foo"])
+
+    assert not receipt.approved
+    assert "normalized_title_overlap" in receipt.reasons
+
+
+def test_originality_canonicalizes_default_ignorable_combining_characters() -> None:
+    """Catches title-copy bypasses that use a non-format default-ignorable character."""
+    brief = build_rewrite_brief(
+        _topic(), _evidence(), _cards(public_title="体重变\u034f化先看一周趋势")
+    )
+
+    receipt = validate_originality(brief, ["体重变化先看一周趋势"])
+
+    assert not receipt.approved
+    assert "normalized_title_overlap" in receipt.reasons
+
+
+def test_originality_canonicalizes_default_ignorable_hangul_filler() -> None:
+    """Catches copied titles that hide text with a non-format default-ignorable filler."""
+    brief = build_rewrite_brief(
+        _topic(), _evidence(), _cards(public_title="体重变\u115f化先看一周趋势")
+    )
+
+    receipt = validate_originality(brief, ["体重变化先看一周趋势"])
+
+    assert not receipt.approved
+    assert "normalized_title_overlap" in receipt.reasons
+
+
 def test_originality_rejects_long_common_substrings_in_public_copy() -> None:
     """Catches near-copying a distinctive long passage even when the title differs."""
     copied = "看这4个指标就够了，这4个指标的变化"
     brief = build_rewrite_brief(
         _topic(),
         _evidence(),
-        _cards(items=[{"claim": copied, "evidence_index": 0}] * 6),
+        _cards(items=[_bound_card(copied)] * 6),
     )
 
     receipt = validate_originality(brief, [f"今天就聊聊{copied}，再说其他观察"])
@@ -136,7 +191,7 @@ def test_build_rejects_medication_diagnosis_and_guaranteed_result_copy(
     """Catches prohibited medical, diagnosis, and guaranteed-result public claims."""
     with pytest.raises(RewriteValidationError, match="禁止公开"):
         build_rewrite_brief(
-            _topic(), _evidence(), _cards(items=[{"claim": unsafe_copy, "evidence_index": 0}] * 6)
+            _topic(), _evidence(), _cards(items=[_bound_card(unsafe_copy)] * 6)
         )
 
 
@@ -144,3 +199,111 @@ def test_build_rejects_the_benchmark_account_name_from_all_public_output() -> No
     """Catches leaking the observed benchmark account name into public rewrite copy."""
     with pytest.raises(RewriteValidationError, match="基准账号名"):
         build_rewrite_brief(_topic(), _evidence(), _cards(public_title="心上解忧铺减脂观的观察法"))
+
+
+@pytest.mark.parametrize(
+    ("public_title", "message"),
+    (("不要停 药。", "禁止公开"), ("心上 解忧铺减脂观的观察法", "基准账号名")),
+)
+def test_build_canonicalizes_safety_terms_before_rejecting_public_copy(
+    public_title: str, message: str
+) -> None:
+    """Catches bypassing public safety terms by inserting separators or invisible text."""
+    with pytest.raises(RewriteValidationError, match=message):
+        build_rewrite_brief(_topic(), _evidence(), _cards(public_title=public_title))
+
+
+def test_build_recomputes_benchmark_medical_risk_instead_of_trusting_caller_flags() -> None:
+    """Catches a caller clearing risk_flags on an otherwise red-risk benchmark topic."""
+    forged_safe_topic = _topic(title="保证治愈并停药", abstract_topic="日常观察", risk_flags=())
+
+    assert classify_benchmark_risk(forged_safe_topic.title, forged_safe_topic.abstract_topic)
+    with pytest.raises(RewriteValidationError, match="带风险标记"):
+        build_rewrite_brief(forged_safe_topic, _evidence(), _cards())
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    (
+        ("url", "https://example.test/weight-observation", "占位"),
+        ("url", "https://sub.example.test/weight-observation", "占位"),
+        ("source_snapshot_hash", "0" * 64, "哈希"),
+        ("verification_status", "pending", "核验状态"),
+        ("checked_by", "", "核验人"),
+        ("checked_at", "2999-01-01T00:00:00+00:00", "晚于"),
+    ),
+)
+def test_build_rejects_evidence_that_cannot_be_verified_offline(
+    field: str, value: str, message: str
+) -> None:
+    """Catches placeholder, unhashed, unverified, anonymous, or future-dated evidence."""
+    evidence = _evidence()
+    evidence[0][field] = value
+
+    with pytest.raises(RewriteValidationError, match=message):
+        build_rewrite_brief(_topic(), evidence, _cards())
+
+
+def test_build_requires_each_card_to_bind_an_stored_supporting_passage() -> None:
+    """Catches cards that name a source without an explicit, retained support mapping."""
+    cards = _cards(
+        items=[{"claim": "相近条件下记录一次体重。", "evidence_index": 0}] * 6
+    )
+
+    with pytest.raises(RewriteValidationError, match="支持段落"):
+        build_rewrite_brief(_topic(), _evidence(), cards)
+
+
+@pytest.mark.parametrize(
+    "compound_claim",
+    (
+        "先记录一次；再比较一次。",
+        "先记录一次;再比较一次。",
+        "先记录一次。再比较一次",
+        "先记录一次.再比较一次",
+        "先记录一次！再比较一次",
+        "先记录一次!再比较一次",
+        "先记录一次？再比较一次",
+        "先记录一次?再比较一次",
+        "先记录一次\n再比较一次",
+    ),
+)
+def test_build_rejects_multiple_sentence_or_clause_boundaries(compound_claim: str) -> None:
+    """Catches two claims hidden behind Chinese/ASCII sentence or clause separators."""
+    with pytest.raises(RewriteValidationError, match="单一主张"):
+        build_rewrite_brief(_topic(), _evidence(), _cards(items=[_bound_card(compound_claim)] * 6))
+
+
+def test_build_allows_ordinary_single_clause_punctuation() -> None:
+    """Catches overblocking one claim merely because it uses ordinary Chinese punctuation."""
+    brief = build_rewrite_brief(
+        _topic(),
+        _evidence(),
+        _cards(items=[_bound_card("每天，检查一次：记录是否完整（相近条件下）。")] * 6),
+    )
+
+    assert len(brief.cards) == 6
+
+
+@pytest.mark.parametrize(
+    "safe_claim",
+    ("每天检查一次记录是否完整。", "这是给自己的承诺：每天记录一次。"),
+)
+def test_build_allows_generic_words_outside_medical_or_guarantee_context(
+    safe_claim: str,
+) -> None:
+    """Catches treating ordinary record checks or personal promises as medical claims."""
+    brief = build_rewrite_brief(
+        _topic(), _evidence(), _cards(items=[_bound_card(safe_claim)] * 6)
+    )
+
+    assert len(brief.cards) == 6
+
+
+@pytest.mark.parametrize("unsafe_claim", ("这种方法能治疗疾病。", "保证马上有效。"))
+def test_build_still_rejects_treatment_and_guaranteed_result_contexts(
+    unsafe_claim: str,
+) -> None:
+    """Catches loosening safety rules so far that treatment or result promises pass."""
+    with pytest.raises(RewriteValidationError, match="禁止公开"):
+        build_rewrite_brief(_topic(), _evidence(), _cards(items=[_bound_card(unsafe_claim)] * 6))

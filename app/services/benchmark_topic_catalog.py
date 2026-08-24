@@ -103,7 +103,8 @@ def _normalize_title(value: str) -> str:
     return "".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
-def _risk_flags(title: str, abstract_topic: str) -> tuple[str, ...]:
+def classify_benchmark_risk(title: str, abstract_topic: str) -> tuple[str, ...]:
+    """Classify red-risk topic wording from the source fields, never caller flags."""
     if _RED_RISK.search(f"{title}\n{abstract_topic}"):
         return ("medical_red_risk",)
     return ()
@@ -123,7 +124,7 @@ def _parse_topic(value: Any) -> BenchmarkTopic:
         abstract_topic=abstract_topic,
         source_label=_require_text(value["source_label"], "source_label"),
         observed_at=_parse_timestamp(value["observed_at"]),
-        risk_flags=_risk_flags(title, abstract_topic),
+        risk_flags=classify_benchmark_risk(title, abstract_topic),
     )
 
 
@@ -149,7 +150,11 @@ def load_benchmark_catalog(path: Path) -> BenchmarkCatalog:
 
 def rank_topics(catalog: BenchmarkCatalog) -> tuple[BenchmarkTopic, ...]:
     """Return safe topics in stable public-metric order; no metric meaning is inferred."""
-    safe_topics = (topic for topic in catalog.topics if not topic.risk_flags)
+    safe_topics = (
+        topic
+        for topic in catalog.topics
+        if not classify_benchmark_risk(topic.title, topic.abstract_topic)
+    )
     return tuple(
         sorted(
             safe_topics,
