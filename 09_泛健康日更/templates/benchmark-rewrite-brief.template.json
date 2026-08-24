@@ -18,7 +18,8 @@
       ],
       "human_medical_review_required": true,
       "medical_review_status": "pending",
-      "medical_review_receipt": null
+      "medical_review_receipt": null,
+      "source_kind": "independent_authority"
     }
   ],
   "items": [

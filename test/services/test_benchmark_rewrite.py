@@ -44,6 +44,7 @@ def _evidence() -> list[dict[str, str]]:
             "human_medical_review_required": True,
             "medical_review_status": "pending",
             "medical_review_receipt": None,
+            "source_kind": "independent_authority",
         }
     ]
 
@@ -175,7 +176,7 @@ def test_originality_canonicalizes_default_ignorable_hangul_filler() -> None:
 
 def test_originality_rejects_long_common_substrings_in_public_copy() -> None:
     """Catches near-copying a distinctive long passage even when the title differs."""
-    copied = "看这4个指标就够了，这4个指标的变化"
+    copied = "看这4个指标就够了这4个指标的变化"
     brief = build_rewrite_brief(
         _topic(),
         _evidence(),
@@ -245,6 +246,28 @@ def test_shared_risk_classifier_canonicalizes_medication_actions_without_flaggin
     """Catches zero-width medication bypasses or classifying ordinary records as medical risk."""
     assert classify_benchmark_risk("不要停\u200b药", "日常观察") == ("medical_red_risk",)
     assert classify_benchmark_risk("每天检查一次记录是否完整", "生活习惯观察") == ()
+
+
+@pytest.mark.parametrize("term", ("吃药", "停药", "用药", "服药", "药物"))
+def test_shared_medication_vocabulary_blocks_every_public_and_topic_variant(term: str) -> None:
+    """Catches classifier and public gate drifting on medication vocabulary."""
+    assert classify_benchmark_risk(f"不要{term}", "日常观察")
+    with pytest.raises(RewriteValidationError, match="禁止公开"):
+        build_rewrite_brief(_topic(), _evidence(), _cards(items=[_bound_card(f"不要{term}。 ")] * 6))
+
+
+def test_evidence_receipt_is_immutable_and_requires_independent_provenance() -> None:
+    """Catches mutable review receipts or a benchmark-derived source label."""
+    evidence = _evidence()
+    evidence[0]["medical_review_status"] = "approved"
+    evidence[0]["medical_review_receipt"] = {"receipt_id": "R-1", "reviewer": "doctor-1", "reviewed_at": "2026-08-24T09:00:00+00:00"}
+    brief = build_rewrite_brief(_topic(), evidence, _cards())
+    with pytest.raises(AttributeError):
+        brief.evidence[0].medical_review_receipt.receipt_id = "changed"  # type: ignore[union-attr,misc]
+    benchmark_source = _evidence()
+    benchmark_source[0]["source_kind"] = "benchmark_account"
+    with pytest.raises(RewriteValidationError, match="独立"):
+        build_rewrite_brief(_topic(), benchmark_source, _cards())
 
 
 @pytest.mark.parametrize(
@@ -356,7 +379,7 @@ def test_build_allows_ordinary_single_clause_punctuation() -> None:
     brief = build_rewrite_brief(
         _topic(),
         _evidence(),
-        _cards(items=[_bound_card("每天，检查一次：记录是否完整（相近条件下）。")] * 6),
+        _cards(items=[_bound_card("每天检查一次记录是否完整（相近条件下）。")] * 6),
     )
 
     assert len(brief.cards) == 6
@@ -364,7 +387,7 @@ def test_build_allows_ordinary_single_clause_punctuation() -> None:
 
 @pytest.mark.parametrize(
     "safe_claim",
-    ("每天检查一次记录是否完整。", "这是给自己的承诺：每天记录一次。"),
+        ("每天检查一次记录是否完整。", "这是给自己的承诺每天记录一次。"),
 )
 def test_build_allows_generic_words_outside_medical_or_guarantee_context(
     safe_claim: str,

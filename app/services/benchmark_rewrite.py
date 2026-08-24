@@ -14,7 +14,7 @@ from typing import Any, Mapping, Sequence
 from urllib.parse import urlparse
 import unicodedata
 
-from app.services.benchmark_topic_catalog import BenchmarkTopic, classify_benchmark_risk
+from app.services.benchmark_topic_catalog import BenchmarkTopic, MEDICATION_VOCABULARY, classify_benchmark_risk
 from app.services.health_content import GENERAL_WELLNESS_PUBLIC_FORBIDDEN
 
 
@@ -34,6 +34,7 @@ _EVIDENCE_FIELDS = frozenset(
         "human_medical_review_required",
         "medical_review_status",
         "medical_review_receipt",
+        "source_kind",
     }
 )
 _CARD_FIELDS = frozenset({"claim", "evidence_index", "supporting_passage"})
@@ -47,7 +48,7 @@ _MAX_SOURCE_SNAPSHOT_CHARS = 12_000
 _MAX_SUPPORTING_PASSAGE_CHARS = 2_000
 _PUBLIC_FORBIDDEN = frozenset(
     term
-    for term in GENERAL_WELLNESS_PUBLIC_FORBIDDEN + ("药物", "用药", "吃药", "服药", "停药")
+    for term in GENERAL_WELLNESS_PUBLIC_FORBIDDEN + tuple(MEDICATION_VOCABULARY)
     if term not in {"保证", "承诺", "检查", "检测", "最难"}
 )
 _PLACEHOLDER_HOSTS = frozenset({"example.test", "example.com", "example.org", "invalid", "localhost"})
@@ -56,7 +57,7 @@ _CONTEXTUAL_PUBLIC_RISK = re.compile(
     r"|(?:有效|见效|疗效|治愈|治疗|恢复|改善|减重|减肥|瘦).{0,24}(?:保证|承诺)"
 )
 _MULTI_CLAIM_BOUNDARY = re.compile(r"(?:[。！!？?;；]\s*\S|(?<!\d)\.(?!\d)\s*\S|\n)")
-_COMPOUND_CLAUSE = re.compile(r"[，,、:：]\s*(?:再|然后|随后|并且|同时|另外|也|还|并)")
+_COMPOUND_CLAUSE = re.compile(r"[，,、:：]\s*\S")
 
 
 class RewriteValidationError(ValueError):
@@ -76,7 +77,15 @@ class Evidence:
     supporting_passages: tuple[str, ...]
     human_medical_review_required: bool
     medical_review_status: str
-    medical_review_receipt: Mapping[str, str] | None
+    medical_review_receipt: "MedicalReviewReceipt | None"
+    source_kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class MedicalReviewReceipt:
+    receipt_id: str
+    reviewer: str
+    reviewed_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,7 +178,7 @@ def _parse_supporting_passages(value: Any, source_snapshot: str) -> tuple[str, .
     return passages
 
 
-def _parse_medical_review(value: Mapping[str, Any]) -> tuple[bool, str, Mapping[str, str] | None]:
+def _parse_medical_review(value: Mapping[str, Any]) -> tuple[bool, str, MedicalReviewReceipt | None]:
     if value["human_medical_review_required"] is not True:
         raise RewriteValidationError("必须要求人工医学复核")
     status = value["medical_review_status"]
@@ -179,7 +188,7 @@ def _parse_medical_review(value: Mapping[str, Any]) -> tuple[bool, str, Mapping[
     if status != "approved" or not isinstance(receipt, Mapping) or set(receipt) != {"receipt_id", "reviewer", "reviewed_at"}:
         raise RewriteValidationError("医学复核状态或回执无效")
     reviewed_at = _parse_checked_at(receipt["reviewed_at"])
-    return True, status, {"receipt_id": _require_text(receipt["receipt_id"], "医学复核回执"), "reviewer": _require_text(receipt["reviewer"], "医学复核人"), "reviewed_at": reviewed_at.isoformat()}
+    return True, status, MedicalReviewReceipt(_require_text(receipt["receipt_id"], "医学复核回执"), _require_text(receipt["reviewer"], "医学复核人"), reviewed_at)
 
 
 def _parse_evidence(values: Any, topic: BenchmarkTopic) -> tuple[Evidence, ...]:
@@ -200,6 +209,19 @@ def _parse_evidence(values: Any, topic: BenchmarkTopic) -> tuple[Evidence, ...]:
         if len(source_snapshot) > _MAX_SOURCE_SNAPSHOT_CHARS:
             raise RewriteValidationError("来源快照超出长度上限")
         if any(
+            _normalize(source_snapshot) == _normalize(benchmark)
+            or _longest_common_substring(_normalize(source_snapshot), _normalize(benchmark)) >= _LONG_COMMON_SUBSTRING
+            for benchmark in (topic.title, topic.abstract_topic)
+        ):
+            raise RewriteValidationError("来源快照不得存储基准文本")
+        if value["source_kind"] != "independent_authority":
+            raise RewriteValidationError("证据来源必须为独立权威来源")
+        title = _require_text(value["title"], "证据标题")
+        publisher = _require_text(value["publisher"], "证据发布方")
+        passages = _parse_supporting_passages(value["supporting_passages"], source_snapshot)
+        if any(_normalize(_BENCHMARK_ACCOUNT_NAME) in _normalize(text) for text in (title, publisher, source_snapshot, *passages)):
+            raise RewriteValidationError("证据不得引用基准账号")
+        if any(
             _longest_common_substring(_normalize(source_snapshot), _normalize(benchmark)) >= _LONG_COMMON_SUBSTRING
             for benchmark in (topic.title, topic.abstract_topic)
         ):
@@ -210,23 +232,27 @@ def _parse_evidence(values: Any, topic: BenchmarkTopic) -> tuple[Evidence, ...]:
             raise RewriteValidationError("证据快照哈希无效")
         if value["verification_status"] != "verified":
             raise RewriteValidationError("证据核验状态必须为verified")
+        checked_at = _parse_checked_at(value["checked_at"])
+        if checked_at.date() < published_date:
+            raise RewriteValidationError("证据核验时间不得早于来源日期")
         medical_required, medical_status, medical_receipt = _parse_medical_review(value)
+        if medical_receipt is not None and (medical_receipt.reviewed_at < checked_at or medical_receipt.reviewed_at.date() < published_date):
+            raise RewriteValidationError("医学复核时间不得早于核验时间")
         records.append(
             Evidence(
-                title=_require_text(value["title"], "证据标题"),
-                publisher=_require_text(value["publisher"], "证据发布方"),
+                title=title,
+                publisher=publisher,
                 url=_require_source_url(value["url"]),
                 published_at=published_at,
                 source_snapshot=source_snapshot,
                 source_snapshot_hash=source_snapshot_hash.casefold(),
                 checked_by=_require_text(value["checked_by"], "核验人"),
-                checked_at=_parse_checked_at(value["checked_at"]),
-                supporting_passages=_parse_supporting_passages(
-                    value["supporting_passages"], source_snapshot
-                ),
+                checked_at=checked_at,
+                supporting_passages=passages,
                 human_medical_review_required=medical_required,
                 medical_review_status=medical_status,
                 medical_review_receipt=medical_receipt,
+                source_kind=value["source_kind"],
             )
         )
     return tuple(records)
