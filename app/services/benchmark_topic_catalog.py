@@ -24,7 +24,15 @@ _TOPIC_FIELDS = frozenset(
         "observed_at",
     }
 )
-_URL = re.compile(r"(?:https?|ftp)://|(?:www\.)", re.IGNORECASE)
+_MEDIA_LOCATION = re.compile(
+    r"(?:"
+    r"(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]{0,31}://"
+    r"|(?<![A-Za-z0-9:])//[^\s]+"
+    r"|(?<![A-Za-z0-9.-])www\."
+    r"|(?<![A-Za-z0-9+.-])data:[^,\s]{0,128},"
+    r")",
+    re.IGNORECASE,
+)
 _RED_RISK = re.compile(
     r"(?:药物|用药|处方|诊断|治疗|疗效|治愈|保证|承诺|一招见效|快速减重|快速减肥|黄金(?:减脂|减重|减肥)期|(?:减脂|减重|减肥).{0,6}黄金期|\d+天\s*(?:瘦|减))",
     re.IGNORECASE,
@@ -56,7 +64,7 @@ class BenchmarkCatalog:
 def _require_text(value: Any, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise CatalogValidationError(field)
-    if _URL.search(value):
+    if _MEDIA_LOCATION.search(value):
         raise CatalogValidationError("media URL")
     return value.strip()
 

@@ -114,6 +114,44 @@ def test_load_rejects_media_urls_and_rank_excludes_medical_red_risk_topics(
     assert ranked[0].risk_flags == ()
 
 
+@pytest.mark.parametrize(
+    "field",
+    ("title", "duration", "abstract_topic", "source_label", "observed_at"),
+)
+@pytest.mark.parametrize(
+    "media_location",
+    (
+        "//cdn.example.test/benchmark.mp4",
+        "www.example.test/benchmark.mp4",
+        "s3://bucket/benchmark.mp4",
+        "ipfs://cid/benchmark.mp4",
+        "data:video/mp4;base64,AA==",
+    ),
+)
+def test_load_rejects_non_http_media_locations_in_every_text_field(
+    tmp_path: Path, field: str, media_location: str
+) -> None:
+    """Catches URI-based benchmark-media locations that bypass HTTP URL checks."""
+    catalog_path = _write(
+        tmp_path / "non-http-media.json", _catalog([_topic(**{field: media_location})])
+    )
+
+    with pytest.raises(CatalogValidationError, match="media URL"):
+        load_benchmark_catalog(catalog_path)
+
+
+@pytest.mark.parametrize("source_label", ("公开记录：日常观察", "公开记录:日常观察"))
+def test_load_allows_ordinary_chinese_text_with_a_colon(
+    tmp_path: Path, source_label: str
+) -> None:
+    """Catches treating ordinary punctuation as a URI scheme."""
+    catalog_path = _write(
+        tmp_path / "ordinary-text.json", _catalog([_topic(source_label=source_label)])
+    )
+
+    assert load_benchmark_catalog(catalog_path).topics[0].source_label == source_label
+
+
 def test_observed_seed_keeps_only_safe_topics_and_ranks_by_public_metric() -> None:
     """Catches admitting the seasonal efficacy claim despite its higher public metric."""
     seed = (
