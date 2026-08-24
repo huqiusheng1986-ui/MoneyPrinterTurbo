@@ -755,6 +755,68 @@ class OriginalityReviewGateHardeningTests(unittest.TestCase):
         )
         self.assertIn(b"local_voice_input_valid", consumed.stdout)
 
+    def test_consumer_revalidation_rejects_self_consistent_invalid_signature_chain(self) -> None:
+        receipt, snapshot = self.approved_release()
+        forged_signature = b"not-an-openssh-signature\n"
+        manifest = json.loads((snapshot / MANIFEST_NAME).read_bytes())
+        manifest["files"][SIGNATURE_NAME] = {
+            "bytes": len(forged_signature),
+            "role": "signature",
+            "sha256": hashlib.sha256(forged_signature).hexdigest(),
+        }
+        manifest_payload = canonical(manifest)
+        manifest_sha256 = hashlib.sha256(manifest_payload).hexdigest()
+        release_binding = canonical(
+            {
+                "manifest_sha256": manifest_sha256,
+                "response_sha256": receipt["response_sha256"],
+                "review_id_sha256": hashlib.sha256(
+                    str(receipt["review_id"]).encode("utf-8")
+                ).hexdigest(),
+                "schema": "internal-originality-self-review-release-binding-v1",
+            }
+        )
+        release_sha256 = hashlib.sha256(release_binding).hexdigest()
+        snapshot_root = self.fixture.v04 / "internal-self-review-verified-snapshots"
+        forged_snapshot = snapshot_root / f"release-{release_sha256}"
+        snapshot_root.chmod(0o700)
+        forged_snapshot.mkdir()
+        for source in snapshot.iterdir():
+            if source.name == MANIFEST_NAME:
+                payload = manifest_payload
+            elif source.name == SIGNATURE_NAME:
+                payload = forged_signature
+            else:
+                payload = source.read_bytes()
+            target = forged_snapshot / source.name
+            target.write_bytes(payload)
+            target.chmod(0o444)
+        forged_snapshot.chmod(0o555)
+        snapshot_root.chmod(0o555)
+
+        forged_receipt = dict(receipt)
+        forged_receipt.update(
+            {
+                "local_voice_input_root": (
+                    f"internal-self-review-verified-snapshots/release-{release_sha256}"
+                ),
+                "signature_sha256": hashlib.sha256(forged_signature).hexdigest(),
+                "snapshot_manifest_sha256": manifest_sha256,
+                "snapshot_path": (
+                    f"internal-self-review-verified-snapshots/release-{release_sha256}"
+                ),
+                "snapshot_release_sha256": release_sha256,
+            }
+        )
+        self.receipt_path.chmod(0o600)
+        self.receipt_path.write_bytes(canonical(forged_receipt))
+        self.receipt_path.chmod(0o444)
+
+        self.assert_failed_with(
+            self.fixture.run("validate-local-voice-input"),
+            "signature_verification_failed",
+        )
+
     def test_consumer_revalidation_rejects_changed_bytes(self) -> None:
         _receipt, snapshot = self.approved_release()
         target = snapshot / "narration-v04-self-review.txt"

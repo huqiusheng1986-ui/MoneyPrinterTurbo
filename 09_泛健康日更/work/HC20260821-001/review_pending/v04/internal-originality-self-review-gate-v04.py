@@ -366,9 +366,12 @@ def _minimal_registry_payload(
     return line.encode("ascii")
 
 
-def load_signers() -> tuple[list[Signer], bytes]:
-    path = WORK_DIR / REGISTRY_NAME
-    registry_payload = read_limited(path, kind="allowed_signers", limit=MAX_REGISTRY_BYTES)
+def load_signers(registry_payload: bytes | None = None) -> tuple[list[Signer], bytes]:
+    if registry_payload is None:
+        path = WORK_DIR / REGISTRY_NAME
+        registry_payload = read_limited(path, kind="allowed_signers", limit=MAX_REGISTRY_BYTES)
+    elif len(registry_payload) > MAX_REGISTRY_BYTES:
+        fail("allowed_signers_file_too_large", f"limit={MAX_REGISTRY_BYTES}")
     try:
         text = registry_payload.decode("utf-8")
     except UnicodeError as error:
@@ -474,6 +477,50 @@ def select_response_signer(response: dict[str, Any], signers: list[Signer]) -> S
     if len(matches) != 1:
         fail("ambiguous_signer_registration", response["reviewer_identity"])
     return matches[0]
+
+
+def verify_detached_signature(
+    response: dict[str, Any],
+    response_payload: bytes,
+    signature_payload: bytes,
+    signer: Signer,
+) -> None:
+    ssh_keygen = shutil.which("ssh-keygen")
+    if ssh_keygen is None:
+        fail("ssh_keygen_not_found")
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="mpt-originality-self-review-verify-"
+        ) as temporary_directory:
+            verification_dir = Path(temporary_directory)
+            verified_registry = verification_dir / "allowed_signers"
+            verified_signature = verification_dir / "response.sig"
+            verified_registry.write_bytes(signer.minimal_registry_payload)
+            verified_signature.write_bytes(signature_payload)
+            verification = subprocess.run(
+                [
+                    ssh_keygen,
+                    "-Y",
+                    "verify",
+                    "-f",
+                    str(verified_registry),
+                    "-I",
+                    response["reviewer_identity"],
+                    "-n",
+                    NAMESPACE,
+                    "-s",
+                    str(verified_signature),
+                ],
+                input=response_payload,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=30,
+                check=False,
+            )
+    except (OSError, subprocess.SubprocessError) as error:
+        fail("signature_verification_failed", str(error))
+    if verification.returncode != 0:
+        fail("signature_verification_failed", f"ssh-keygen exit={verification.returncode}")
 
 
 def validate_bindings() -> Bindings:
@@ -990,29 +1037,7 @@ def command_verify(args: argparse.Namespace) -> None:
     validate_response(response, request=bindings.request, signers=bindings.signers, now=validation_time)
     selected_signer = select_response_signer(response, bindings.signers)
     signature_payload = read_limited(signature_path, kind="signature")
-    ssh_keygen = shutil.which("ssh-keygen")
-    if ssh_keygen is None:
-        fail("ssh_keygen_not_found")
-    try:
-        with tempfile.TemporaryDirectory(prefix="mpt-originality-self-review-verify-") as temporary_directory:
-            verification_dir = Path(temporary_directory)
-            verified_registry = verification_dir / "allowed_signers"
-            verified_signature = verification_dir / "response.sig"
-            verified_registry.write_bytes(selected_signer.minimal_registry_payload)
-            verified_signature.write_bytes(signature_payload)
-            verification = subprocess.run(
-                [ssh_keygen, "-Y", "verify", "-f", str(verified_registry), "-I",
-                 response["reviewer_identity"], "-n", NAMESPACE, "-s", str(verified_signature)],
-                input=response_payload,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                timeout=30,
-                check=False,
-            )
-    except (OSError, subprocess.SubprocessError) as error:
-        fail("signature_verification_failed", str(error))
-    if verification.returncode != 0:
-        fail("signature_verification_failed", f"ssh-keygen exit={verification.returncode}")
+    verify_detached_signature(response, response_payload, signature_payload, selected_signer)
     recheck_active_inputs(bindings, response_payload=response_payload, signature_payload=signature_payload)
     plan = build_snapshot_plan(bindings, response, response_payload, signature_payload)
     verified_now = datetime.now(timezone.utc)
@@ -1164,12 +1189,69 @@ def _consumer_snapshot_plan(receipt: dict[str, Any]) -> SnapshotPlan:
     )
 
 
+def validate_consumer_authorization_chain(
+    receipt: dict[str, Any], plan: SnapshotPlan
+) -> None:
+    request_payload = plan.files[REQUEST_NAME]
+    if len(request_payload) != REQUEST_BYTES or sha256_bytes(request_payload) != REQUEST_SHA256:
+        fail("request_binding_mismatch", REQUEST_NAME)
+    request = strict_json(request_payload, kind="snapshot request")
+    if not isinstance(request, dict) or canonical_bytes(request, kind="snapshot request") != request_payload:
+        fail("request_not_canonical_json")
+
+    artifact_payloads: dict[str, bytes] = {}
+    for name, (expected_bytes, expected_sha256) in ARTIFACTS.items():
+        payload = plan.files[name]
+        if len(payload) != expected_bytes or sha256_bytes(payload) != expected_sha256:
+            fail("frozen_artifact_binding_mismatch", name)
+        artifact_payloads[name] = payload
+
+    signers, registry_payload = load_signers(plan.files[REGISTRY_NAME])
+    bindings = Bindings(
+        request=request,
+        request_payload=request_payload,
+        artifact_payloads=artifact_payloads,
+        signers=signers,
+        registry_payload=registry_payload,
+    )
+    response_payload = plan.files[RESPONSE_NAME]
+    response = strict_json(response_payload, kind="snapshot response")
+    if canonical_bytes(response, kind="snapshot response") != response_payload:
+        fail("response_not_canonical_json")
+    validation_time = datetime.now(timezone.utc)
+    validate_response(
+        response,
+        request=request,
+        signers=signers,
+        now=validation_time,
+    )
+    signer = select_response_signer(response, signers)
+    signature_payload = plan.files[SIGNATURE_NAME]
+    verify_detached_signature(response, response_payload, signature_payload, signer)
+
+    reviewed_at = parse_rfc3339(response["reviewed_at"], code="invalid_reviewed_at")
+    verified_at = parse_rfc3339(receipt["verified_at"], code="invalid_receipt_time")
+    if verified_at < reviewed_at or verified_at > validation_time + timedelta(minutes=5):
+        fail("invalid_receipt_time")
+    derived_receipt = _receipt_for_verification(
+        bindings,
+        response,
+        response_payload,
+        signature_payload,
+        plan,
+        verified_at,
+    )
+    if receipt != derived_receipt:
+        fail("receipt_authorization_binding_mismatch")
+
+
 def command_validate_local_voice_input(_args: argparse.Namespace) -> None:
     validate_controlled_root()
     receipt = _load_canonical_receipt(WORK_DIR / RECEIPT_NAME)
     root_stat = _inspect_snapshot_root(WORK_DIR / SNAPSHOT_ROOT_NAME)
     plan = _consumer_snapshot_plan(receipt)
     validate_snapshot_exact(plan, expected_root_stat=root_stat)
+    validate_consumer_authorization_chain(receipt, plan)
     print("local_voice_input_valid")
 
 
