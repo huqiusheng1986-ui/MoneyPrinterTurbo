@@ -94,6 +94,32 @@ class MedicalReviewReceipt:
     reviewer: str
     reviewed_at: datetime
     review_subject_sha256: str
+    prior_pending_request_sha256: str | None = None
+    prior_pending_review_pack_sha256: str | None = None
+
+
+def medical_review_receipt_payload(
+    receipt: MedicalReviewReceipt,
+) -> dict[str, str]:
+    """Serialize the exact fresh or pending-upgrade approval schema."""
+    payload = {
+        "receipt_id": receipt.receipt_id,
+        "reviewer": receipt.reviewer,
+        "reviewed_at": receipt.reviewed_at.isoformat(),
+        "review_subject_sha256": receipt.review_subject_sha256,
+    }
+    if receipt.prior_pending_request_sha256 is not None:
+        if receipt.prior_pending_review_pack_sha256 is None:  # pragma: no cover
+            raise RewriteValidationError("医学复核待审锚点必须成对提供")
+        payload.update(
+            {
+                "prior_pending_request_sha256": (receipt.prior_pending_request_sha256),
+                "prior_pending_review_pack_sha256": (
+                    receipt.prior_pending_review_pack_sha256
+                ),
+            }
+        )
+    return payload
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,16 +230,20 @@ def _parse_medical_review(
     receipt = value["medical_review_receipt"]
     if status == "pending" and receipt is None:
         return True, status, None
+    base_fields = {
+        "receipt_id",
+        "reviewer",
+        "reviewed_at",
+        "review_subject_sha256",
+    }
+    upgrade_fields = base_fields | {
+        "prior_pending_request_sha256",
+        "prior_pending_review_pack_sha256",
+    }
     if (
         status != "approved"
         or not isinstance(receipt, Mapping)
-        or set(receipt)
-        != {
-            "receipt_id",
-            "reviewer",
-            "reviewed_at",
-            "review_subject_sha256",
-        }
+        or frozenset(receipt) not in {frozenset(base_fields), frozenset(upgrade_fields)}
     ):
         raise RewriteValidationError("医学复核状态或回执无效")
     reviewed_at = _parse_checked_at(receipt["reviewed_at"])
@@ -222,6 +252,23 @@ def _parse_medical_review(
     ).casefold()
     if re.fullmatch(r"[0-9a-f]{64}", review_subject_sha256) is None:
         raise RewriteValidationError("医学复核审阅主体哈希无效")
+    prior_pending_request_sha256 = None
+    prior_pending_review_pack_sha256 = None
+    if set(receipt) == upgrade_fields:
+        prior_pending_request_sha256 = _require_text(
+            receipt["prior_pending_request_sha256"], "待审请求锚点"
+        ).casefold()
+        prior_pending_review_pack_sha256 = _require_text(
+            receipt["prior_pending_review_pack_sha256"], "待审包锚点"
+        ).casefold()
+        if any(
+            re.fullmatch(r"[0-9a-f]{64}", value) is None
+            for value in (
+                prior_pending_request_sha256,
+                prior_pending_review_pack_sha256,
+            )
+        ):
+            raise RewriteValidationError("医学复核待审锚点哈希无效")
     return (
         True,
         status,
@@ -230,6 +277,8 @@ def _parse_medical_review(
             _require_text(receipt["reviewer"], "医学复核人"),
             reviewed_at,
             review_subject_sha256,
+            prior_pending_request_sha256,
+            prior_pending_review_pack_sha256,
         ),
     )
 
@@ -487,12 +536,7 @@ def compute_canonical_rewrite_brief_sha256(brief: RewriteBrief) -> str:
                 "medical_review_status": evidence.medical_review_status,
                 "medical_review_receipt": None
                 if evidence.medical_review_receipt is None
-                else {
-                    "receipt_id": evidence.medical_review_receipt.receipt_id,
-                    "reviewer": evidence.medical_review_receipt.reviewer,
-                    "reviewed_at": evidence.medical_review_receipt.reviewed_at.isoformat(),
-                    "review_subject_sha256": evidence.medical_review_receipt.review_subject_sha256,
-                },
+                else medical_review_receipt_payload(evidence.medical_review_receipt),
                 "source_kind": evidence.source_kind,
             }
             for evidence in brief.evidence

@@ -328,3 +328,85 @@ secret signature. A fully coordinated attacker able to rewrite every artifact,
 every manifest, the lifecycle marker, and all detached roots is outside this
 local-hash threat model. Reviewer identity/credentials still require external
 human process and the production sample remains pending.
+
+## Fix round 3 — externally anchored complete pending provenance
+
+### Findings resolved
+
+- Pending-to-approved receipts now use a separate exact six-field schema. In
+  addition to the review subject, a human approval must name the exact pending
+  request SHA-256 and detached pending review-pack SHA-256. The existing exact
+  four-field schema remains valid only for a genuinely fresh approved output;
+  the two upgrade anchors are an indivisible pair.
+- The canonical rewrite brief, render brief, and medical evidence receipt all
+  retain these anchors. Because the incoming authoring object is part of the
+  canonical orchestration request, the current request SHA-256 also binds the
+  approval receipt supplied to that run.
+- An upgrade now preserves the exact pending bytes of all four canonical
+  artifacts under fixed `prior-state/` paths: selection receipt, rewrite brief,
+  originality receipt, and medical evidence receipt. These join the preserved
+  pending pack and detached manifest as required current artifact rows.
+- Transition history includes an exact, ordered `prior_canonical_artifacts`
+  list. Verification cross-binds every row to the current artifact manifest,
+  the actual preserved bytes, and the corresponding original artifact row in
+  the sealed pending pack. The pending pack's nested originality and medical
+  summaries remain cross-bound to those same rows.
+- The verified prior request and prior review-pack hashes must match the
+  external values carried by every approval receipt. Therefore a coordinated
+  local rewrite/reseal of historical files fails unless the incoming approval
+  receipt itself is also changed; changing that receipt changes the current
+  request hash.
+- Added a distinct upgrade approval template while retaining the original
+  template for fresh approvals. No automated path creates or impersonates a
+  human approval.
+
+Recomputing the old request hash solely from the four canonical pending
+artifacts is not possible under the current request schema: the request also
+contains raw benchmark comparison inputs, source/import metadata, optional
+voice/BGM/style bindings, and FPS. The required external approval anchor plus
+the preserved detached pack seal is therefore the implemented fail-closed
+boundary.
+
+### Adversarial TDD and verification
+
+RED first demonstrated that an unanchored four-field receipt could upgrade an
+existing pending pack and that upgrade anchors could be reused in a fresh
+directory. Further RED probes covered absence of the four historical canonical
+files and a coordinated rewrite of the prior request/pack with locally resealed
+history. All were made GREEN.
+
+The final probes reject removal or byte mutation of each of the four preserved
+canonical artifacts, altered prior request and review-pack values, modified
+preserved pack/manifest bytes, partial anchor pairs, mixed/stale anchors, and
+fresh/upgrade schema confusion. A failed upgrade still leaves the complete
+pending directory byte-for-byte intact.
+
+Static checks:
+
+```text
+ruff check <four affected Python files>
+All checks passed!
+
+ruff format <four affected Python files>
+4 files left unchanged
+```
+
+Focused verification:
+
+```text
+test_benchmark_replica_pipeline.py + test_run_benchmark_replica_cli.py
+51 passed in 177.70s
+
+test_benchmark_rewrite.py
+64 passed in 0.16s
+```
+
+Full benchmark catalog/import/rewrite/render/Task 4/Task 5 regression:
+
+```text
+210 passed, 1 skipped, 10 warnings in 230.44s
+```
+
+The ten warnings are the pre-existing Pydantic V2 class-config deprecations in
+`app/models/schema.py`. The real production sample remains an unchanged
+`pending_created` review pack with no MP4, publication, or upload action.

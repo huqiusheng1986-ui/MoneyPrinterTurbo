@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import json
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +14,9 @@ from app.services.benchmark_rewrite import (
     validate_originality,
 )
 from app.services.benchmark_topic_catalog import BenchmarkTopic, classify_benchmark_risk
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _topic(**changes: object) -> BenchmarkTopic:
@@ -381,6 +386,99 @@ def test_approved_medical_receipt_must_bind_the_exact_review_subject() -> None:
     }
     with pytest.raises(RewriteValidationError, match="审阅主体"):
         build_rewrite_brief(_topic(), stale_evidence, _cards())
+
+
+def test_medical_review_receipt_accepts_exact_pending_upgrade_anchors() -> None:
+    """Upgrade approval carries the two external hashes of the reviewed pending state."""
+    pending = build_rewrite_brief(_topic(), _evidence(), _cards())
+    evidence = _evidence()
+    evidence[0]["medical_review_status"] = "approved"
+    evidence[0]["medical_review_receipt"] = {
+        "receipt_id": "SYNTHETIC-UPGRADE-TEST-ONLY",
+        "reviewer": "synthetic-human-review-fixture",
+        "reviewed_at": "2026-08-24T09:00:00+00:00",
+        "review_subject_sha256": compute_review_subject_sha256(pending),
+        "prior_pending_request_sha256": "1" * 64,
+        "prior_pending_review_pack_sha256": "2" * 64,
+    }
+
+    approved = build_rewrite_brief(_topic(), evidence, _cards())
+    receipt = approved.evidence[0].medical_review_receipt
+
+    assert receipt is not None
+    assert receipt.prior_pending_request_sha256 == "1" * 64
+    assert receipt.prior_pending_review_pack_sha256 == "2" * 64
+
+
+def test_fresh_medical_approval_explicitly_has_no_pending_upgrade_anchors() -> None:
+    """The existing four-field receipt remains the exact fresh-approval schema."""
+    pending = build_rewrite_brief(_topic(), _evidence(), _cards())
+    evidence = _evidence()
+    evidence[0]["medical_review_status"] = "approved"
+    evidence[0]["medical_review_receipt"] = {
+        "receipt_id": "SYNTHETIC-FRESH-TEST-ONLY",
+        "reviewer": "synthetic-human-review-fixture",
+        "reviewed_at": "2026-08-24T09:00:00+00:00",
+        "review_subject_sha256": compute_review_subject_sha256(pending),
+    }
+
+    approved = build_rewrite_brief(_topic(), evidence, _cards())
+    receipt = approved.evidence[0].medical_review_receipt
+
+    assert receipt is not None
+    assert receipt.prior_pending_request_sha256 is None
+    assert receipt.prior_pending_review_pack_sha256 is None
+
+
+@pytest.mark.parametrize(
+    "missing_field",
+    ("prior_pending_request_sha256", "prior_pending_review_pack_sha256"),
+)
+def test_pending_upgrade_anchor_fields_are_an_exact_pair(missing_field: str) -> None:
+    """A partial upgrade anchor cannot be interpreted as fresh or upgrade approval."""
+    pending = build_rewrite_brief(_topic(), _evidence(), _cards())
+    evidence = _evidence()
+    receipt = {
+        "receipt_id": "SYNTHETIC-UPGRADE-TEST-ONLY",
+        "reviewer": "synthetic-human-review-fixture",
+        "reviewed_at": "2026-08-24T09:00:00+00:00",
+        "review_subject_sha256": compute_review_subject_sha256(pending),
+        "prior_pending_request_sha256": "1" * 64,
+        "prior_pending_review_pack_sha256": "2" * 64,
+    }
+    receipt.pop(missing_field)
+    evidence[0]["medical_review_status"] = "approved"
+    evidence[0]["medical_review_receipt"] = receipt
+
+    with pytest.raises(RewriteValidationError, match="回执"):
+        build_rewrite_brief(_topic(), evidence, _cards())
+
+
+def test_fresh_and_pending_upgrade_review_templates_are_schema_separated() -> None:
+    """Reviewers receive distinct four- and six-field receipt templates."""
+    template_dir = PROJECT_ROOT / "09_泛健康日更" / "templates"
+    fresh = json.loads(
+        (template_dir / "benchmark-medical-review-receipt.template.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    upgrade = json.loads(
+        (
+            template_dir / "benchmark-medical-review-upgrade-receipt.template.json"
+        ).read_text(encoding="utf-8")
+    )
+    base_fields = {
+        "receipt_id",
+        "reviewer",
+        "reviewed_at",
+        "review_subject_sha256",
+    }
+
+    assert set(fresh) == base_fields
+    assert set(upgrade) == base_fields | {
+        "prior_pending_request_sha256",
+        "prior_pending_review_pack_sha256",
+    }
 
 
 @pytest.mark.parametrize(

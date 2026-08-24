@@ -19,6 +19,14 @@ from app.services.wx_channel_benchmark_import import import_wx_channel_export
 
 
 SUPPORT = "连续数日形成的变化走向通常比单次读数更有解释力。"
+PRIOR_CANONICAL_PATHS = {
+    "selection-receipt-v1.json": "prior-state/selection-receipt-v1.json",
+    "rewrite-brief-v1.json": "prior-state/rewrite-brief-v1.json",
+    "originality-receipt-v1.json": "prior-state/originality-receipt-v1.json",
+    "medical-evidence-receipt-v1.json": (
+        "prior-state/medical-evidence-receipt-v1.json"
+    ),
+}
 
 
 def _topic(
@@ -106,8 +114,15 @@ def _reseal_pack(output: Path) -> None:
 
 
 def _approve_authoring(
-    pending: dict[str, object], review_subject_sha256: str
+    pending: dict[str, object],
+    review_subject_sha256: str,
+    *,
+    prior_pending_request_sha256: str | None = None,
+    prior_pending_review_pack_sha256: str | None = None,
 ) -> dict[str, object]:
+    assert (prior_pending_request_sha256 is None) is (
+        prior_pending_review_pack_sha256 is None
+    )
     approved = deepcopy(pending)
     for evidence in approved["evidence"]:
         evidence["medical_review_status"] = "approved"
@@ -117,7 +132,32 @@ def _approve_authoring(
             "reviewed_at": "2026-08-24T01:00:00+00:00",
             "review_subject_sha256": review_subject_sha256,
         }
+        if prior_pending_request_sha256 is not None:
+            evidence["medical_review_receipt"].update(
+                {
+                    "prior_pending_request_sha256": prior_pending_request_sha256,
+                    "prior_pending_review_pack_sha256": (
+                        prior_pending_review_pack_sha256
+                    ),
+                }
+            )
     return approved
+
+
+def _upgrade_approval(pending: dict[str, object], output: Path) -> dict[str, object]:
+    evidence = json.loads(
+        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
+    )
+    pack = json.loads((output / "review-pack-v1.json").read_text(encoding="utf-8"))
+    detached = json.loads(
+        (output / "review-pack-manifest-v1.json").read_text(encoding="utf-8")
+    )
+    return _approve_authoring(
+        pending,
+        evidence["review_subject_sha256"],
+        prior_pending_request_sha256=pack["request_sha256"],
+        prior_pending_review_pack_sha256=detached["review_pack_sha256"],
+    )
 
 
 def _approved_output(tmp_path: Path) -> tuple[object, dict[str, object], Path]:
@@ -154,10 +194,7 @@ def _upgraded_output(tmp_path: Path) -> tuple[object, dict[str, object], Path]:
         authoring_by_topic={"安全抽象主题": pending},
         output_dir=output,
     )
-    evidence = json.loads(
-        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
-    )
-    approved = _approve_authoring(pending, evidence["review_subject_sha256"])
+    approved = _upgrade_approval(pending, output)
     run_benchmark_replica_pipeline(
         source=source,
         authoring_by_topic={"安全抽象主题": approved},
@@ -174,6 +211,16 @@ def _update_artifact_binding(
     artifact = next(item for item in pack["artifacts"] if item["path"] == relative)
     artifact["sha256"] = _file_sha256(path)
     artifact["bytes"] = path.stat().st_size
+
+
+def _rebind_transition_history(pack: dict[str, object], output: Path) -> None:
+    _update_artifact_binding(pack, output, "transition-history-v1.json")
+    history_artifact = next(
+        item
+        for item in pack["artifacts"]
+        if item["path"] == "transition-history-v1.json"
+    )
+    pack["transition_history"] = {**history_artifact, "transition_count": 1}
 
 
 def test_pipeline_selects_highest_ranked_safe_topic_and_excludes_red(tmp_path: Path):
@@ -487,7 +534,7 @@ def test_pipeline_atomically_upgrades_the_same_pending_output_after_approval(
     evidence_receipt = json.loads(
         (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
     )
-    approved = _approve_authoring(pending, evidence_receipt["review_subject_sha256"])
+    approved = _upgrade_approval(pending, output)
 
     result = run_benchmark_replica_pipeline(
         source=source,
@@ -512,6 +559,116 @@ def test_pipeline_atomically_upgrades_the_same_pending_output_after_approval(
     assert pack["transition_history"]["path"] == "transition-history-v1.json"
 
 
+def test_pending_upgrade_requires_both_external_approval_anchors(tmp_path: Path):
+    """A fresh four-field receipt cannot authorize replacement of a pending pack."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    output = tmp_path / "pending"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=output,
+    )
+    evidence = json.loads(
+        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
+    )
+    unanchored = _approve_authoring(pending, evidence["review_subject_sha256"])
+
+    with pytest.raises(PipelineError, match="锚点"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": unanchored},
+            output_dir=output,
+            fps=1,
+        )
+
+    assert (
+        json.loads((output / "review-pack-v1.json").read_text(encoding="utf-8"))[
+            "status"
+        ]
+        == "pending_human_review"
+    )
+
+
+def test_fresh_approved_output_rejects_pending_upgrade_anchors(tmp_path: Path):
+    """An anchored receipt is valid only against the pending pack it names."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    pending_output = tmp_path / "pending"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=pending_output,
+    )
+    anchored = _upgrade_approval(pending, pending_output)
+
+    with pytest.raises(PipelineError, match="锚点"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": anchored},
+            output_dir=tmp_path / "fresh",
+            fps=1,
+        )
+
+
+def test_upgrade_preserves_all_pending_canonical_bytes_and_receipt_anchors(
+    tmp_path: Path,
+):
+    """The approved pack carries the exact canonical state reviewed by the human."""
+    source = _catalog(tmp_path, [_topic("安全主题", "安全抽象主题", 10)])
+    pending = _authoring()
+    output = tmp_path / "upgraded"
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": pending},
+        output_dir=output,
+    )
+    prior_bytes = {
+        source_path: (output / source_path).read_bytes()
+        for source_path in PRIOR_CANONICAL_PATHS
+    }
+    prior_pack = json.loads(
+        (output / "review-pack-v1.json").read_text(encoding="utf-8")
+    )
+    prior_manifest = json.loads(
+        (output / "review-pack-manifest-v1.json").read_text(encoding="utf-8")
+    )
+    approved = _upgrade_approval(pending, output)
+
+    run_benchmark_replica_pipeline(
+        source=source,
+        authoring_by_topic={"安全抽象主题": approved},
+        output_dir=output,
+        fps=1,
+    )
+
+    pack = json.loads((output / "review-pack-v1.json").read_text(encoding="utf-8"))
+    history = json.loads(
+        (output / "transition-history-v1.json").read_text(encoding="utf-8")
+    )
+    transition = history["transitions"][0]
+    artifact_paths = {item["path"] for item in pack["artifacts"]}
+    for source_path, prior_path in PRIOR_CANONICAL_PATHS.items():
+        assert (output / Path(prior_path)).read_bytes() == prior_bytes[source_path]
+        assert prior_path in artifact_paths
+    assert [item["path"] for item in transition["prior_canonical_artifacts"]] == list(
+        PRIOR_CANONICAL_PATHS.values()
+    )
+    assert transition["prior_request_sha256"] == prior_pack["request_sha256"]
+    assert (
+        transition["prior_review_pack_sha256"] == prior_manifest["review_pack_sha256"]
+    )
+    approved_brief = json.loads(
+        (output / "rewrite-brief-v1.json").read_text(encoding="utf-8")
+    )
+    receipt = approved_brief["evidence"][0]["medical_review_receipt"]
+    assert receipt["prior_pending_request_sha256"] == prior_pack["request_sha256"]
+    assert (
+        receipt["prior_pending_review_pack_sha256"]
+        == (prior_manifest["review_pack_sha256"])
+    )
+
+
 def test_failed_approval_render_leaves_the_verified_pending_pack_byte_intact(
     tmp_path: Path,
 ):
@@ -524,10 +681,7 @@ def test_failed_approval_render_leaves_the_verified_pending_pack_byte_intact(
         authoring_by_topic={"安全抽象主题": pending},
         output_dir=output,
     )
-    receipt = json.loads(
-        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
-    )
-    approved = _approve_authoring(pending, receipt["review_subject_sha256"])
+    approved = _upgrade_approval(pending, output)
     before = {
         path.relative_to(output).as_posix(): path.read_bytes()
         for path in output.rglob("*")
@@ -600,10 +754,7 @@ def test_stale_approval_cannot_upgrade_the_existing_pending_output(tmp_path: Pat
         for path in output.rglob("*")
         if path.is_file()
     }
-    receipt = json.loads(
-        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
-    )
-    changed = _approve_authoring(pending, receipt["review_subject_sha256"])
+    changed = _upgrade_approval(pending, output)
     changed["cards"] = {
         **changed["cards"],
         "public_title": "变更后却复用旧审批的标题",
@@ -762,10 +913,7 @@ def test_valid_looking_transition_history_tampering_is_rejected(tmp_path: Path):
         authoring_by_topic={"安全抽象主题": pending},
         output_dir=output,
     )
-    evidence = json.loads(
-        (output / "medical-evidence-receipt-v1.json").read_text(encoding="utf-8")
-    )
-    approved = _approve_authoring(pending, evidence["review_subject_sha256"])
+    approved = _upgrade_approval(pending, output)
     run_benchmark_replica_pipeline(
         source=source,
         authoring_by_topic={"安全抽象主题": approved},
@@ -906,6 +1054,7 @@ def test_resealed_upgrade_cannot_delete_history_and_prior_state_rows(tmp_path: P
         "transition-history-v1.json",
         "prior-state/review-pack-v1.json",
         "prior-state/review-pack-manifest-v1.json",
+        *PRIOR_CANONICAL_PATHS.values(),
     }
     for relative in removed_paths:
         (output / Path(relative)).unlink()
@@ -987,7 +1136,77 @@ def test_resealed_arbitrary_prior_hashes_are_rejected_against_preserved_bytes(
         )
 
 
-@pytest.mark.parametrize("target", ("pack", "nested_summary", "manifest"))
+@pytest.mark.parametrize("prior_path", tuple(PRIOR_CANONICAL_PATHS.values()))
+def test_resealed_upgrade_rejects_each_missing_prior_canonical_artifact(
+    tmp_path: Path, prior_path: str
+):
+    """Every canonical document reviewed in pending state is mandatory history."""
+    source, approved, output = _upgraded_output(tmp_path)
+    target = output / Path(prior_path)
+    assert target.is_file()
+    target.unlink()
+    history_path = output / "transition-history-v1.json"
+    history = json.loads(history_path.read_text(encoding="utf-8"))
+    history["transitions"][0]["prior_canonical_artifacts"] = [
+        item
+        for item in history["transitions"][0]["prior_canonical_artifacts"]
+        if item["path"] != prior_path
+    ]
+    history_path.write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack["artifacts"] = [
+        item for item in pack["artifacts"] if item["path"] != prior_path
+    ]
+    _rebind_transition_history(pack, output)
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+@pytest.mark.parametrize("prior_path", tuple(PRIOR_CANONICAL_PATHS.values()))
+def test_resealed_upgrade_rejects_each_tampered_prior_canonical_artifact(
+    tmp_path: Path, prior_path: str
+):
+    """Resealing current rows cannot detach old canonical bytes from the prior pack."""
+    source, approved, output = _upgraded_output(tmp_path)
+    target = output / Path(prior_path)
+    assert target.is_file()
+    target.write_bytes(target.read_bytes() + b" \n")
+    pack_path = output / "review-pack-v1.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    _update_artifact_binding(pack, output, prior_path)
+    artifact = next(item for item in pack["artifacts"] if item["path"] == prior_path)
+    history_path = output / "transition-history-v1.json"
+    history = json.loads(history_path.read_text(encoding="utf-8"))
+    prior_rows = history["transitions"][0]["prior_canonical_artifacts"]
+    prior_rows[
+        prior_rows.index(
+            next(item for item in prior_rows if item["path"] == prior_path)
+        )
+    ] = {**artifact}
+    history_path.write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
+    _rebind_transition_history(pack, output)
+    pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    _reseal_pack(output)
+
+    with pytest.raises(PipelineError, match="校验失败"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={"安全抽象主题": approved},
+            output_dir=output,
+            fps=1,
+        )
+
+
+@pytest.mark.parametrize("target", ("pack", "request", "nested_summary", "manifest"))
 def test_resealed_tampered_preserved_prior_bundle_is_rejected(
     tmp_path: Path, target: str
 ):
@@ -996,10 +1215,12 @@ def test_resealed_tampered_preserved_prior_bundle_is_rejected(
     prior_pack_path = output / "prior-state" / "review-pack-v1.json"
     prior_manifest_path = output / "prior-state" / "review-pack-manifest-v1.json"
     assert prior_pack_path.is_file() and prior_manifest_path.is_file()
-    if target in {"pack", "nested_summary"}:
+    if target in {"pack", "request", "nested_summary"}:
         prior_pack = json.loads(prior_pack_path.read_text(encoding="utf-8"))
         if target == "pack":
             prior_pack["public_title"] = "被改写的历史标题"
+        elif target == "request":
+            prior_pack["request_sha256"] = "a" * 64
         else:
             prior_pack["originality_receipt"]["path"] = (
                 "medical-evidence-receipt-v1.json"
@@ -1023,6 +1244,8 @@ def test_resealed_tampered_preserved_prior_bundle_is_rejected(
     history_path = output / "transition-history-v1.json"
     history = json.loads(history_path.read_text(encoding="utf-8"))
     transition = history["transitions"][0]
+    if target == "request":
+        transition["prior_request_sha256"] = "a" * 64
     transition["prior_review_pack_sha256"] = _file_sha256(prior_pack_path)
     transition["prior_review_pack_bytes"] = prior_pack_path.stat().st_size
     transition["prior_review_pack_manifest_sha256"] = _file_sha256(prior_manifest_path)

@@ -27,6 +27,7 @@ from app.services.benchmark_rewrite import (
     RewriteValidationError,
     build_rewrite_brief,
     compute_review_subject_sha256,
+    medical_review_receipt_payload,
     validate_originality,
 )
 from app.services.benchmark_topic_catalog import (
@@ -88,6 +89,17 @@ _ARTIFACT_FILES = (
     "originality-receipt-v1.json",
     "medical-evidence-receipt-v1.json",
 )
+_PRIOR_CANONICAL_PATHS = tuple(
+    (path, f"prior-state/{path}") for path in _ARTIFACT_FILES
+)
+_UPGRADE_HISTORY_PATHS = frozenset(
+    {
+        _TRANSITION_PATH,
+        _PRIOR_PACK_PATH,
+        _PRIOR_MANIFEST_PATH,
+        *(prior_path for _, prior_path in _PRIOR_CANONICAL_PATHS),
+    }
+)
 
 
 class PipelineError(ValueError):
@@ -109,6 +121,7 @@ class _PendingUpgrade:
     transition_document: dict[str, object]
     prior_pack_bytes: bytes
     prior_manifest_bytes: bytes
+    prior_canonical_bytes: tuple[tuple[str, bytes], ...]
 
 
 def _sha256_bytes(value: bytes) -> str:
@@ -407,12 +420,7 @@ def _brief_payload(brief: RewriteBrief) -> dict[str, object]:
                 "medical_review_status": evidence.medical_review_status,
                 "medical_review_receipt": None
                 if evidence.medical_review_receipt is None
-                else {
-                    "receipt_id": evidence.medical_review_receipt.receipt_id,
-                    "reviewer": evidence.medical_review_receipt.reviewer,
-                    "reviewed_at": evidence.medical_review_receipt.reviewed_at.isoformat(),
-                    "review_subject_sha256": evidence.medical_review_receipt.review_subject_sha256,
-                },
+                else medical_review_receipt_payload(evidence.medical_review_receipt),
                 "source_kind": evidence.source_kind,
             }
             for evidence in brief.evidence
@@ -513,12 +521,7 @@ def _medical_evidence_receipt(brief: RewriteBrief) -> dict[str, object]:
                 "medical_review_status": evidence.medical_review_status,
                 "medical_review_receipt": None
                 if evidence.medical_review_receipt is None
-                else {
-                    "receipt_id": evidence.medical_review_receipt.receipt_id,
-                    "reviewer": evidence.medical_review_receipt.reviewer,
-                    "reviewed_at": evidence.medical_review_receipt.reviewed_at.isoformat(),
-                    "review_subject_sha256": evidence.medical_review_receipt.review_subject_sha256,
-                },
+                else medical_review_receipt_payload(evidence.medical_review_receipt),
             }
             for index, evidence in enumerate(brief.evidence)
         ],
@@ -537,6 +540,38 @@ def _medical_evidence_receipt(brief: RewriteBrief) -> dict[str, object]:
             for sequence, card in enumerate(brief.cards, start=1)
         ],
     }
+
+
+def _medical_approval_anchors(
+    medical_receipt: Mapping[str, object],
+) -> tuple[str, str] | None:
+    """Return one consistent upgrade anchor pair, or ``None`` for fresh approval."""
+    if medical_receipt.get("medical_review_status") != "approved":
+        return None
+    sources = medical_receipt.get("sources")
+    if not isinstance(sources, list) or not sources:
+        raise PipelineError("医学审批锚点校验失败")
+    anchors: set[tuple[str | None, str | None]] = set()
+    for source in sources:
+        if not isinstance(source, Mapping):
+            raise PipelineError("医学审批锚点校验失败")
+        receipt = source.get("medical_review_receipt")
+        if not isinstance(receipt, Mapping):
+            raise PipelineError("医学审批锚点校验失败")
+        anchors.add(
+            (
+                receipt.get("prior_pending_request_sha256"),
+                receipt.get("prior_pending_review_pack_sha256"),
+            )
+        )
+    if len(anchors) != 1:
+        raise PipelineError("医学审批锚点校验失败")
+    request_anchor, pack_anchor = anchors.pop()
+    if request_anchor is None and pack_anchor is None:
+        return None
+    if not _is_sha256(request_anchor) or not _is_sha256(pack_anchor):
+        raise PipelineError("医学审批锚点校验失败")
+    return request_anchor, pack_anchor
 
 
 def _artifact(path: Path, root: Path) -> dict[str, object]:
@@ -670,8 +705,11 @@ def _verify_prior_upgrade_state(
         "prior_review_pack_manifest_path",
         "prior_review_pack_manifest_sha256",
         "prior_review_pack_manifest_bytes",
+        "prior_canonical_artifacts",
         "review_subject_sha256",
     }
+    prior_canonical_artifacts = transition.get("prior_canonical_artifacts")
+    expected_prior_paths = [path for _, path in _PRIOR_CANONICAL_PATHS]
     if (
         set(transition) != transition_fields
         or transition.get("sequence") != 1
@@ -695,6 +733,11 @@ def _verify_prior_upgrade_state(
         )
         or not _is_int(transition.get("prior_review_pack_bytes"))
         or not _is_int(transition.get("prior_review_pack_manifest_bytes"))
+        or not isinstance(prior_canonical_artifacts, list)
+        or len(prior_canonical_artifacts) != len(_PRIOR_CANONICAL_PATHS)
+        or any(not _is_artifact_summary(item) for item in prior_canonical_artifacts)
+        or [item.get("path") for item in prior_canonical_artifacts]
+        != expected_prior_paths
     ):
         raise PipelineError("已有审阅包校验失败")
 
@@ -714,6 +757,13 @@ def _verify_prior_upgrade_state(
     ):
         raise PipelineError("已有审阅包校验失败")
 
+    approval_anchors = _medical_approval_anchors(expected_medical)
+    if approval_anchors != (
+        transition.get("prior_request_sha256"),
+        transition.get("prior_review_pack_sha256"),
+    ):
+        raise PipelineError("已有审阅包审批锚点校验失败")
+
     prior_manifest = _load_json(prior_manifest_path, "历史pending独立封签")
     if (
         set(prior_manifest)
@@ -729,6 +779,8 @@ def _verify_prior_upgrade_state(
         or prior_manifest.get("review_pack_bytes") != prior_pack_path.stat().st_size
     ):
         raise PipelineError("已有审阅包校验失败")
+    if approval_anchors[1] != prior_manifest.get("review_pack_sha256"):
+        raise PipelineError("已有审阅包审批锚点校验失败")
 
     prior_pack = _load_json(prior_pack_path, "历史pending审阅包")
     prior_artifacts = prior_pack.get("artifacts")
@@ -765,6 +817,7 @@ def _verify_prior_upgrade_state(
         or {item["path"] for item in prior_artifacts} != set(_ARTIFACT_FILES)
     ):
         raise PipelineError("已有审阅包校验失败")
+
     prior_artifact_by_path = {item["path"]: item for item in prior_artifacts}
     if (
         len(prior_artifacts) != len(_ARTIFACT_FILES)
@@ -780,6 +833,27 @@ def _verify_prior_upgrade_state(
         }
     ):
         raise PipelineError("已有审阅包校验失败")
+
+    for (source_path, prior_path), transition_artifact in zip(
+        _PRIOR_CANONICAL_PATHS,
+        prior_canonical_artifacts,
+        strict=True,
+    ):
+        prior_pack_artifact = prior_artifact_by_path[source_path]
+        expected_prior_artifact = {
+            "path": prior_path,
+            "sha256": prior_pack_artifact["sha256"],
+            "bytes": prior_pack_artifact["bytes"],
+        }
+        if (
+            transition_artifact != expected_prior_artifact
+            or artifact_by_path.get(prior_path) != expected_prior_artifact
+        ):
+            raise PipelineError("已有审阅包校验失败")
+        _load_json(
+            _safe_artifact_path(destination, prior_path),
+            f"历史pending工件 {source_path}",
+        )
 
 
 def _verify_existing(
@@ -929,6 +1003,7 @@ def _verify_existing(
         raise PipelineError("已有审阅包校验失败")
     if expected_status == "draft_ready_for_human_review":
         lifecycle = pack.get("review_lifecycle")
+        approval_anchors = _medical_approval_anchors(expected_medical)
         if lifecycle not in {"fresh_approved", "pending_upgrade"}:
             raise PipelineError("已有审阅包校验失败")
         draft_artifact = artifact_by_path.get("render/draft.mp4")
@@ -980,14 +1055,16 @@ def _verify_existing(
             if path == _TRANSITION_PATH or path.startswith("prior-state/")
         }
         if lifecycle == "fresh_approved":
-            if transition_summary is not None or prior_or_history_paths:
+            if (
+                approval_anchors is not None
+                or transition_summary is not None
+                or prior_or_history_paths
+            ):
                 raise PipelineError("已有审阅包校验失败")
         else:
-            if prior_or_history_paths != {
-                _TRANSITION_PATH,
-                _PRIOR_PACK_PATH,
-                _PRIOR_MANIFEST_PATH,
-            }:
+            if approval_anchors is None or prior_or_history_paths != (
+                _UPGRADE_HISTORY_PATHS
+            ):
                 raise PipelineError("已有审阅包校验失败")
             transition_artifact = artifact_by_path.get(_TRANSITION_PATH)
             if (
@@ -1067,6 +1144,9 @@ def _verify_pending_for_transition(
     incoming_medical: Mapping[str, object],
     approved_request_sha256: str,
 ) -> _PendingUpgrade:
+    approval_anchors = _medical_approval_anchors(incoming_medical)
+    if approval_anchors is None:
+        raise PipelineError("pending升级必须提供原审阅包的双审批锚点")
     pack_preview = _load_json(destination / _PACK_PATH, "已有审阅包")
     if pack_preview.get("status") != "pending_human_review":
         raise PipelineError("只有完整的pending审阅包可以升级")
@@ -1119,6 +1199,37 @@ def _verify_pending_for_transition(
         raise PipelineError("批准稿与原pending原创比较主体不一致")
     prior_pack_bytes = (destination / _PACK_PATH).read_bytes()
     prior_manifest_bytes = (destination / _PACK_MANIFEST_PATH).read_bytes()
+    try:
+        prior_manifest = json.loads(prior_manifest_bytes)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise PipelineError("已有审阅包校验失败") from None
+    prior_pack_sha256 = _sha256_bytes(prior_pack_bytes)
+    if (
+        approval_anchors != (verified_pack["request_sha256"], prior_pack_sha256)
+        or not isinstance(prior_manifest, dict)
+        or prior_manifest.get("review_pack_sha256") != prior_pack_sha256
+        or prior_manifest.get("review_pack_bytes") != len(prior_pack_bytes)
+    ):
+        raise PipelineError("医学审批锚点未绑定原pending审阅包")
+
+    verified_artifacts = {item["path"]: item for item in verified_pack["artifacts"]}
+    prior_canonical_bytes: list[tuple[str, bytes]] = []
+    prior_canonical_artifacts: list[dict[str, object]] = []
+    for source_path, prior_path in _PRIOR_CANONICAL_PATHS:
+        payload = (destination / source_path).read_bytes()
+        prior_artifact = verified_artifacts[source_path]
+        if prior_artifact["sha256"] != _sha256_bytes(payload) or prior_artifact[
+            "bytes"
+        ] != len(payload):
+            raise PipelineError("已有审阅包校验失败")
+        prior_canonical_bytes.append((prior_path, payload))
+        prior_canonical_artifacts.append(
+            {
+                "path": prior_path,
+                "sha256": prior_artifact["sha256"],
+                "bytes": prior_artifact["bytes"],
+            }
+        )
     transition_document = {
         "schema": "benchmark-review-transition-history-v1",
         "transitions": [
@@ -1129,13 +1240,14 @@ def _verify_pending_for_transition(
                 "prior_request_sha256": verified_pack["request_sha256"],
                 "approved_request_sha256": approved_request_sha256,
                 "prior_review_pack_path": _PRIOR_PACK_PATH,
-                "prior_review_pack_sha256": _sha256_bytes(prior_pack_bytes),
+                "prior_review_pack_sha256": prior_pack_sha256,
                 "prior_review_pack_bytes": len(prior_pack_bytes),
                 "prior_review_pack_manifest_path": _PRIOR_MANIFEST_PATH,
                 "prior_review_pack_manifest_sha256": _sha256_bytes(
                     prior_manifest_bytes
                 ),
                 "prior_review_pack_manifest_bytes": len(prior_manifest_bytes),
+                "prior_canonical_artifacts": prior_canonical_artifacts,
                 "review_subject_sha256": stored_subject,
             }
         ],
@@ -1144,6 +1256,7 @@ def _verify_pending_for_transition(
         transition_document=transition_document,
         prior_pack_bytes=prior_pack_bytes,
         prior_manifest_bytes=prior_manifest_bytes,
+        prior_canonical_bytes=tuple(prior_canonical_bytes),
     )
 
 
@@ -1236,6 +1349,7 @@ def run_benchmark_replica_pipeline(
         },
     }
     medical_receipt = _medical_evidence_receipt(brief)
+    approval_anchors = _medical_approval_anchors(medical_receipt)
     transition_document: dict[str, object] | None = None
     upgrade: _PendingUpgrade | None = None
     if destination.exists():
@@ -1291,6 +1405,8 @@ def run_benchmark_replica_pipeline(
                 failures=failures,
                 draft_path=draft_path,
             )
+    elif approval_anchors is not None:
+        raise PipelineError("pending升级审批锚点不能用于fresh批准输出")
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     staging = destination.parent / (
@@ -1311,6 +1427,8 @@ def run_benchmark_replica_pipeline(
         if upgrade is not None:
             _write_bytes(staging / _PRIOR_PACK_PATH, upgrade.prior_pack_bytes)
             _write_bytes(staging / _PRIOR_MANIFEST_PATH, upgrade.prior_manifest_bytes)
+            for prior_path, payload in upgrade.prior_canonical_bytes:
+                _write_bytes(staging / prior_path, payload)
             _write_json(staging / _TRANSITION_PATH, transition_document)
 
         status = "pending_human_review"
