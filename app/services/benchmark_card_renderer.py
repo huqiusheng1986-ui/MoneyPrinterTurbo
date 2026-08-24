@@ -12,8 +12,11 @@ from contextlib import ExitStack
 from dataclasses import dataclass, replace
 import hashlib
 import json
+import math
+import os
 from pathlib import Path
 import random
+import re
 from types import MappingProxyType
 from typing import Mapping
 
@@ -55,8 +58,40 @@ _STYLE_FIELDS = frozenset(
     }
 )
 _PALETTE_FIELDS = frozenset(ORIGINAL_PALETTE)
-_ALLOWED_RIGHTS = frozenset({"original", "licensed"})
 _BENCHMARK_ACCOUNT_NAME = "心上解忧铺减脂观"
+_AUDIO_PURPOSE = "health-card-episode-render"
+_AUDIO_RECEIPT_FIELDS = frozenset(
+    {
+        "schema",
+        "asset_kind",
+        "expected_sha256",
+        "rights_basis",
+        "provenance_id",
+        "benchmark_source",
+        "allowed_purpose",
+        "approval_status",
+        "approved_by",
+    }
+)
+_AUDIO_RIGHTS_BASES = frozenset({"original_creation", "licensed_library"})
+_QUARANTINE_COMPONENTS = frozenset(
+    {
+        "benchmark",
+        "reference",
+        "references",
+        "benchmark-assets",
+        "benchmark_assets",
+        "benchmark-quarantine",
+        "benchmark_quarantine",
+        "reference-assets",
+        "reference_assets",
+        "reference-quarantine",
+        "reference_quarantine",
+        "基准",
+        "参考",
+        "隔离",
+    }
+)
 
 
 class CardRenderError(ValueError):
@@ -88,9 +123,13 @@ class AudioAssetPlan:
     path: Path | None
     filename: str | None
     status: str
-    rights: str | None
     sha256: str | None
     duration_seconds: float | None
+    receipt_sha256: str | None
+    rights_basis: str | None
+    provenance_id: str | None
+    benchmark_source: bool | None
+    allowed_purpose: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,12 +140,46 @@ class AudioPlan:
     warnings: tuple[str, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class DraftReceipt:
+    path: Path
+    sha256: str
+    bytes: int
+    width: int
+    height: int
+    duration_seconds: float
+    fps: float
+    video_codec: str | None
+    has_audio: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AssemblyResult:
+    audio: AudioPlan
+    draft: DraftReceipt
+
+
+@dataclass(frozen=True, slots=True)
+class _ApprovedAudioReceipt:
+    asset_kind: str
+    expected_sha256: str
+    rights_basis: str
+    provenance_id: str
+    benchmark_source: bool
+    allowed_purpose: str
+    receipt_sha256: str
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _is_sha256(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
 def _require_approved_brief(brief: RewriteBrief) -> None:
@@ -428,52 +501,157 @@ def build_timing_plan(
     }
 
 
+def _empty_audio_asset(kind: str, status: str = "not_requested") -> AudioAssetPlan:
+    return AudioAssetPlan(
+        kind=kind,
+        path=None,
+        filename=None,
+        status=status,
+        sha256=None,
+        duration_seconds=None,
+        receipt_sha256=None,
+        rights_basis=None,
+        provenance_id=None,
+        benchmark_source=None,
+        allowed_purpose=None,
+    )
+
+
+def _path_is_quarantined(path: Path) -> bool:
+    for component in path.resolve(strict=False).parts:
+        normalized = component.strip().casefold()
+        if normalized in _QUARANTINE_COMPONENTS or normalized.endswith("-quarantine"):
+            return True
+    return False
+
+
+def _load_audio_receipt(path: str | Path, kind: str) -> _ApprovedAudioReceipt:
+    receipt_path = Path(path)
+    try:
+        raw = receipt_path.read_bytes()
+        payload = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise CardRenderError(f"{kind}缺少可读取的批准资产回执") from exc
+    if not isinstance(payload, dict) or set(payload) != _AUDIO_RECEIPT_FIELDS:
+        raise CardRenderError(f"{kind}批准资产回执字段不完整")
+    if (
+        payload["schema"] != "approved-audio-asset-v1"
+        or payload["asset_kind"] != kind
+        or not _is_sha256(payload["expected_sha256"])
+        or payload["rights_basis"] not in _AUDIO_RIGHTS_BASES
+        or not isinstance(payload["provenance_id"], str)
+        or not payload["provenance_id"].strip()
+        or payload["benchmark_source"] is not False
+        or payload["allowed_purpose"] != _AUDIO_PURPOSE
+        or payload["approval_status"] != "approved"
+        or not isinstance(payload["approved_by"], str)
+        or not payload["approved_by"].strip()
+    ):
+        raise CardRenderError(f"{kind}批准资产回执未通过来源与用途校验")
+    return _ApprovedAudioReceipt(
+        asset_kind=kind,
+        expected_sha256=payload["expected_sha256"],
+        rights_basis=payload["rights_basis"],
+        provenance_id=payload["provenance_id"].strip(),
+        benchmark_source=False,
+        allowed_purpose=_AUDIO_PURPOSE,
+        receipt_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+
+
+def _unavailable_audio_asset(
+    kind: str, filename: str, receipt: _ApprovedAudioReceipt
+) -> AudioAssetPlan:
+    return AudioAssetPlan(
+        kind=kind,
+        path=None,
+        filename=filename,
+        status="unavailable",
+        sha256=None,
+        duration_seconds=None,
+        receipt_sha256=receipt.receipt_sha256,
+        rights_basis=receipt.rights_basis,
+        provenance_id=receipt.provenance_id,
+        benchmark_source=receipt.benchmark_source,
+        allowed_purpose=receipt.allowed_purpose,
+    )
+
+
 def _probe_audio(
-    kind: str, path: str | Path | None, rights: str | None
+    kind: str,
+    path: str | Path | None,
+    receipt_path: str | Path | None,
+    staging_dir: Path,
 ) -> AudioAssetPlan:
     if path is None:
-        if rights is not None:
-            raise CardRenderError(f"{kind}未提供文件时不得声明来源")
-        return AudioAssetPlan(kind, None, None, "not_requested", None, None, None)
-    if rights not in _ALLOWED_RIGHTS:
-        raise CardRenderError(f"{kind}必须声明original或licensed且不得来自基准内容")
+        if receipt_path is not None:
+            raise CardRenderError(f"{kind}未提供文件时不得提供资产回执")
+        return _empty_audio_asset(kind)
+    if receipt_path is None:
+        raise CardRenderError(f"{kind}缺少批准资产回执")
     candidate = Path(path)
+    if _path_is_quarantined(candidate):
+        raise CardRenderError(f"{kind}位于基准或参考资产隔离路径")
+    receipt = _load_audio_receipt(receipt_path, kind)
     if not candidate.is_file():
-        return AudioAssetPlan(
-            kind, None, candidate.name, "unavailable", rights, None, None
-        )
+        return _unavailable_audio_asset(kind, candidate.name, receipt)
+
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    staged = (
+        staging_dir / f"{kind}-{receipt.expected_sha256[:12]}{candidate.suffix.lower()}"
+    )
+    digest = hashlib.sha256()
+    try:
+        with candidate.open("rb") as source, staged.open("xb") as destination:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+                destination.write(chunk)
+    except OSError as exc:
+        staged.unlink(missing_ok=True)
+        raise CardRenderError(f"{kind}无法复制到私有暂存区") from exc
+    staged_sha256 = digest.hexdigest()
+    if staged_sha256 != receipt.expected_sha256:
+        staged.unlink(missing_ok=True)
+        raise CardRenderError(f"{kind}资产哈希与批准回执不匹配")
     try:
         from moviepy import AudioFileClip
 
-        with AudioFileClip(str(candidate)) as clip:
+        with AudioFileClip(str(staged)) as clip:
             duration = round(float(clip.duration), 3)
         if duration <= 0:
             raise ValueError("empty audio")
     except Exception:
-        return AudioAssetPlan(
-            kind, None, candidate.name, "unavailable", rights, None, None
-        )
+        staged.unlink(missing_ok=True)
+        return _unavailable_audio_asset(kind, candidate.name, receipt)
     return AudioAssetPlan(
         kind=kind,
-        path=candidate.resolve(),
+        path=staged.resolve(),
         filename=candidate.name,
         status="ready",
-        rights=rights,
-        sha256=_sha256(candidate),
+        sha256=staged_sha256,
         duration_seconds=duration,
+        receipt_sha256=receipt.receipt_sha256,
+        rights_basis=receipt.rights_basis,
+        provenance_id=receipt.provenance_id,
+        benchmark_source=receipt.benchmark_source,
+        allowed_purpose=receipt.allowed_purpose,
     )
 
 
 def plan_audio(
     *,
     voice_path: str | Path | None = None,
-    voice_rights: str | None = None,
+    voice_receipt: str | Path | None = None,
     bgm_path: str | Path | None = None,
-    bgm_rights: str | None = None,
+    bgm_receipt: str | Path | None = None,
+    staging_dir: str | Path | None = None,
 ) -> AudioPlan:
-    """Probe optional original/licensed audio and choose a fail-safe mode."""
-    voice = _probe_audio("voice", voice_path, voice_rights)
-    bgm = _probe_audio("bgm", bgm_path, bgm_rights)
+    """Verify, byte-bind, and stage approved optional audio inputs."""
+    if (voice_path is not None or bgm_path is not None) and staging_dir is None:
+        raise CardRenderError("使用音频时必须提供私有暂存目录")
+    private_audio = Path(staging_dir) if staging_dir is not None else Path(".")
+    voice = _probe_audio("voice", voice_path, voice_receipt, private_audio)
+    bgm = _probe_audio("bgm", bgm_path, bgm_receipt, private_audio)
     warnings: list[str] = []
     if bgm.status == "unavailable":
         warnings.append(
@@ -498,32 +676,195 @@ def plan_audio(
     return AudioPlan(mode, voice, bgm, tuple(warnings))
 
 
-def _without_bgm(audio: AudioPlan) -> AudioPlan:
-    bgm = replace(audio.bgm, path=None, status="unavailable")
-    mode = "voice_only" if audio.voice.status == "ready" else "silent"
-    warning = (
-        "bgm_decode_failed_fallback_to_voice_only"
-        if mode == "voice_only"
-        else "bgm_decode_failed_fallback_to_silent"
-    )
-    return AudioPlan(mode, audio.voice, bgm, (*audio.warnings, warning))
+def _finite_number(value: object, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise CardRenderError(f"{label}必须是有限数字")
+    result = float(value)
+    if not math.isfinite(result):
+        raise CardRenderError(f"{label}必须是有限数字")
+    return result
 
 
-def assemble_episode(
+def validate_episode_inputs(
     rendered_cards: tuple[RenderedCard, ...],
     timing_plan: Mapping[str, object],
-    output_path: str | Path,
     audio: AudioPlan,
-    *,
-    fps: int = 24,
-) -> AudioPlan:
-    """Encode the planned cards with only cut/fade/slow-scale transitions."""
-    if isinstance(fps, bool) or not isinstance(fps, int) or not 1 <= fps <= 60:
-        raise CardRenderError("fps必须在1到60之间")
+) -> str:
+    """Validate all assembly inputs and return an immutability fingerprint."""
+    if not isinstance(rendered_cards, tuple) or not 6 <= len(rendered_cards) <= 10:
+        raise CardRenderError("合成卡片数量必须在6到10之间")
+    if (
+        not isinstance(timing_plan, Mapping)
+        or timing_plan.get("schema") != "benchmark-card-timing-v1"
+    ):
+        raise CardRenderError("时间表schema无效")
+    if not isinstance(audio, AudioPlan):
+        raise CardRenderError("音频计划无效")
+
+    total = _finite_number(timing_plan.get("total_duration_seconds"), "时间表总时长")
+    if not 35 <= total <= 70:
+        raise CardRenderError("时间表总时长必须在35到70秒之间")
     timing_cards = timing_plan.get("cards")
     if not isinstance(timing_cards, list) or len(timing_cards) != len(rendered_cards):
         raise CardRenderError("时间表与卡片数量不一致")
 
+    fingerprint_cards: list[dict[str, object]] = []
+    previous_end = 0.0
+    timing_fields = {
+        "sequence",
+        "file",
+        "start_seconds",
+        "end_seconds",
+        "duration_seconds",
+        "transition",
+    }
+    for sequence, (rendered, timing) in enumerate(
+        zip(rendered_cards, timing_cards, strict=True), start=1
+    ):
+        if not isinstance(rendered, RenderedCard) or rendered.sequence != sequence:
+            raise CardRenderError("合成卡片顺序无效")
+        if (
+            rendered.path.name != f"card-{sequence:02d}.png"
+            or not rendered.path.is_file()
+        ):
+            raise CardRenderError("合成卡片文件顺序或路径无效")
+        actual_sha256 = _sha256(rendered.path)
+        if actual_sha256 != rendered.sha256:
+            raise CardRenderError("合成卡片哈希与渲染回执不匹配")
+        try:
+            with Image.open(rendered.path) as image:
+                dimensions = image.size
+                image.verify()
+        except (OSError, ValueError) as exc:
+            raise CardRenderError("合成卡片不是有效图片") from exc
+        if dimensions != CANVAS_SIZE:
+            raise CardRenderError("合成卡片尺寸必须为1080x1920")
+        if not isinstance(timing, Mapping) or set(timing) != timing_fields:
+            raise CardRenderError("单卡时间表字段无效")
+        if (
+            timing["sequence"] != sequence
+            or timing["file"] != f"cards/{rendered.path.name}"
+        ):
+            raise CardRenderError("时间表卡片顺序或文件绑定无效")
+        start = _finite_number(timing["start_seconds"], "卡片开始时间")
+        end = _finite_number(timing["end_seconds"], "卡片结束时间")
+        duration = _finite_number(timing["duration_seconds"], "卡片时长")
+        if duration <= 0 or end <= start:
+            raise CardRenderError("卡片时长必须为正数")
+        if abs(start - previous_end) > 0.001:
+            raise CardRenderError("卡片时间必须连续")
+        if abs((end - start) - duration) > 0.001:
+            raise CardRenderError("卡片时长与边界不一致")
+        if timing["transition"] not in ALLOWED_TRANSITIONS:
+            raise CardRenderError("时间表包含未允许的转场")
+        previous_end = end
+        fingerprint_cards.append(
+            {
+                "sequence": sequence,
+                "path": str(rendered.path.resolve()),
+                "sha256": actual_sha256,
+                "timing": dict(timing),
+            }
+        )
+    if abs(previous_end - total) > 0.001:
+        raise CardRenderError("时间表末尾与总时长不一致")
+
+    fingerprint_audio: list[dict[str, object]] = []
+    for asset in (audio.voice, audio.bgm):
+        if asset.status == "ready":
+            if asset.path is None or asset.sha256 is None or not asset.path.is_file():
+                raise CardRenderError(f"{asset.kind}暂存资产缺失")
+            if _sha256(asset.path) != asset.sha256:
+                raise CardRenderError(f"{asset.kind}暂存资产哈希不匹配")
+            if (
+                asset.benchmark_source is not False
+                or asset.allowed_purpose != _AUDIO_PURPOSE
+                or asset.receipt_sha256 is None
+            ):
+                raise CardRenderError(f"{asset.kind}资产来源证明无效")
+        fingerprint_audio.append(
+            {
+                "kind": asset.kind,
+                "status": asset.status,
+                "path": None if asset.path is None else str(asset.path.resolve()),
+                "sha256": asset.sha256,
+                "receipt_sha256": asset.receipt_sha256,
+            }
+        )
+    payload = {
+        "cards": fingerprint_cards,
+        "total": total,
+        "audio": fingerprint_audio,
+    }
+    return hashlib.sha256(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def verify_draft(
+    path: str | Path, *, expected_duration: float, expected_fps: int
+) -> DraftReceipt:
+    """Probe and byte-bind an encoded MP4 before it can be published."""
+    draft = Path(path)
+    if not draft.is_file() or draft.stat().st_size <= 0:
+        raise CardRenderError("draft.mp4缺失或为空")
+    duration_contract = _finite_number(expected_duration, "预期成片时长")
+    if not 35 <= duration_contract <= 70:
+        raise CardRenderError("预期成片时长必须在35到70秒之间")
+    if (
+        isinstance(expected_fps, bool)
+        or not isinstance(expected_fps, int)
+        or not 1 <= expected_fps <= 60
+    ):
+        raise CardRenderError("预期fps必须在1到60之间")
+
+    from app.services import video
+
+    try:
+        clip = video._open_video_clip_quietly(str(draft), audio=False)
+        try:
+            width, height = (int(value) for value in clip.size)
+            duration = float(clip.duration)
+            fps = float(clip.fps)
+            infos = getattr(getattr(clip, "reader", None), "infos", {}) or {}
+            codec = infos.get("video_codec_name")
+            has_audio = infos.get("audio_found") is True
+            if not isinstance(codec, str) or not codec.strip():
+                codec = None
+        finally:
+            video.close_clip(clip)
+    except Exception as exc:
+        raise CardRenderError("draft.mp4无法通过视频探测") from exc
+    if (width, height) != CANVAS_SIZE:
+        raise CardRenderError("draft.mp4分辨率不是1080x1920")
+    if not math.isfinite(duration) or not 35 <= duration <= 70:
+        raise CardRenderError("draft.mp4实际时长必须在35到70秒之间")
+    duration_tolerance = max(0.1, 1 / expected_fps + 0.05)
+    if abs(duration - duration_contract) > duration_tolerance:
+        raise CardRenderError("draft.mp4实际时长超出合同容差")
+    if not math.isfinite(fps) or abs(fps - expected_fps) > 0.01:
+        raise CardRenderError("draft.mp4实际fps与请求不一致")
+    return DraftReceipt(
+        path=draft,
+        sha256=_sha256(draft),
+        bytes=draft.stat().st_size,
+        width=width,
+        height=height,
+        duration_seconds=round(duration, 3),
+        fps=round(fps, 3),
+        video_codec=codec,
+        has_audio=has_audio,
+    )
+
+
+def _encode_episode_attempt(
+    rendered_cards: tuple[RenderedCard, ...],
+    timing_plan: Mapping[str, object],
+    output: Path,
+    audio: AudioPlan,
+    mode: str,
+    fps: int,
+) -> None:
     from moviepy import (
         AudioFileClip,
         CompositeAudioClip,
@@ -535,14 +876,10 @@ def assemble_episode(
     from app.services import video
     from app.services.utils import video_effects
 
-    output = Path(output_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as stack:
         clips = []
-        for rendered, timing in zip(rendered_cards, timing_cards, strict=True):
-            transition = timing.get("transition")
-            if transition not in ALLOWED_TRANSITIONS:
-                raise CardRenderError("时间表包含未允许的转场")
+        for rendered, timing in zip(rendered_cards, timing_plan["cards"], strict=True):
+            transition = timing["transition"]
             duration = float(timing["duration_seconds"])
             clip = ImageClip(str(rendered.path)).with_duration(duration)
             if transition == "fade":
@@ -554,26 +891,25 @@ def assemble_episode(
         episode = concatenate_videoclips(clips, method="compose")
         stack.callback(episode.close)
 
-        effective_audio = audio
         voice_clip = None
-        if audio.voice.status == "ready" and audio.voice.path is not None:
+        if mode in {"voice_and_bgm", "voice_only"}:
+            if audio.voice.path is None:
+                raise CardRenderError("voice暂存资产缺失")
             voice_clip = stack.enter_context(AudioFileClip(str(audio.voice.path)))
         bgm_clip = None
-        if audio.bgm.status == "ready" and audio.bgm.path is not None:
-            try:
-                bgm_source = stack.enter_context(AudioFileClip(str(audio.bgm.path)))
-                bgm_clip = bgm_source.with_effects(
-                    [
-                        afx.AudioLoop(
-                            duration=float(timing_plan["total_duration_seconds"])
-                        ),
-                        afx.MultiplyVolume(0.12),
-                        afx.AudioFadeOut(2),
-                    ]
-                )
-            except Exception:
-                effective_audio = _without_bgm(audio)
-                bgm_clip = None
+        if mode in {"voice_and_bgm", "bgm_only"}:
+            if audio.bgm.path is None:
+                raise CardRenderError("bgm暂存资产缺失")
+            bgm_source = stack.enter_context(AudioFileClip(str(audio.bgm.path)))
+            bgm_clip = bgm_source.with_effects(
+                [
+                    afx.AudioLoop(
+                        duration=float(timing_plan["total_duration_seconds"])
+                    ),
+                    afx.MultiplyVolume(0.12),
+                    afx.AudioFadeOut(2),
+                ]
+            )
         audio_clips = [clip for clip in (voice_clip, bgm_clip) if clip is not None]
         if audio_clips:
             final_audio = (
@@ -598,7 +934,92 @@ def assemble_episode(
             codec=video._get_configured_video_codec(),
             **kwargs,
         )
-        return effective_audio
+
+
+def _mark_audio_failure(audio: AudioPlan, failed_kind: str) -> AudioPlan:
+    if failed_kind == "bgm":
+        bgm = replace(audio.bgm, status="runtime_failed")
+        next_mode = "voice_only" if audio.voice.status == "ready" else "silent"
+        warning = (
+            "bgm_runtime_failure_fallback_to_voice_only"
+            if next_mode == "voice_only"
+            else "bgm_runtime_failure_fallback_to_silent"
+        )
+        return AudioPlan(next_mode, audio.voice, bgm, (*audio.warnings, warning))
+    voice = replace(audio.voice, status="runtime_failed")
+    return AudioPlan(
+        "silent",
+        voice,
+        audio.bgm,
+        (*audio.warnings, "voice_runtime_failure_fallback_to_silent"),
+    )
+
+
+def assemble_episode(
+    rendered_cards: tuple[RenderedCard, ...],
+    timing_plan: Mapping[str, object],
+    output_path: str | Path,
+    audio: AudioPlan,
+    *,
+    fps: int = 24,
+) -> AssemblyResult:
+    """Encode with verified inputs and shed failing audio layers safely."""
+    if isinstance(fps, bool) or not isinstance(fps, int) or not 1 <= fps <= 60:
+        raise CardRenderError("fps必须在1到60之间")
+    input_fingerprint = validate_episode_inputs(rendered_cards, timing_plan, audio)
+    output = Path(output_path)
+    if output.exists():
+        raise CardRenderError("draft.mp4目标已存在")
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    effective_audio = audio
+    attempt = 0
+    while True:
+        attempt += 1
+        attempt_output = output.with_name(f".{output.stem}.attempt-{attempt}.mp4")
+        attempt_output.unlink(missing_ok=True)
+        try:
+            _encode_episode_attempt(
+                rendered_cards,
+                timing_plan,
+                attempt_output,
+                audio,
+                effective_audio.mode,
+                fps,
+            )
+            attempt_receipt = verify_draft(
+                attempt_output,
+                expected_duration=float(timing_plan["total_duration_seconds"]),
+                expected_fps=fps,
+            )
+            if attempt_receipt.has_audio is not (effective_audio.mode != "silent"):
+                raise CardRenderError("draft.mp4音轨状态与实际音频模式不一致")
+            if (
+                validate_episode_inputs(rendered_cards, timing_plan, audio)
+                != input_fingerprint
+            ):
+                raise CardRenderError("合成输入在编码期间发生变化")
+        except Exception as exc:
+            attempt_output.unlink(missing_ok=True)
+            if (
+                validate_episode_inputs(rendered_cards, timing_plan, audio)
+                != input_fingerprint
+            ):
+                raise CardRenderError("合成输入在编码期间发生变化") from exc
+            if effective_audio.mode in {"voice_and_bgm", "bgm_only"}:
+                effective_audio = _mark_audio_failure(effective_audio, "bgm")
+                continue
+            if effective_audio.mode == "voice_only":
+                effective_audio = _mark_audio_failure(effective_audio, "voice")
+                continue
+            raise CardRenderError("静音成片编码或验证失败") from exc
+        os.replace(attempt_output, output)
+        draft_receipt = verify_draft(
+            output,
+            expected_duration=float(timing_plan["total_duration_seconds"]),
+            expected_fps=fps,
+        )
+        return AssemblyResult(effective_audio, draft_receipt)
 
 
 def audio_plan_to_dict(audio: AudioPlan) -> dict[str, object]:
@@ -606,9 +1027,13 @@ def audio_plan_to_dict(audio: AudioPlan) -> dict[str, object]:
         return {
             "status": value.status,
             "filename": value.filename,
-            "rights_declaration": value.rights,
             "sha256": value.sha256,
             "duration_seconds": value.duration_seconds,
+            "receipt_sha256": value.receipt_sha256,
+            "rights_basis": value.rights_basis,
+            "provenance_id": value.provenance_id,
+            "benchmark_source": value.benchmark_source,
+            "allowed_purpose": value.allowed_purpose,
         }
 
     return {
@@ -616,4 +1041,18 @@ def audio_plan_to_dict(audio: AudioPlan) -> dict[str, object]:
         "voice": asset(audio.voice),
         "bgm": asset(audio.bgm),
         "warnings": list(audio.warnings),
+    }
+
+
+def draft_receipt_to_dict(draft: DraftReceipt) -> dict[str, object]:
+    return {
+        "file": draft.path.name,
+        "sha256": draft.sha256,
+        "bytes": draft.bytes,
+        "width": draft.width,
+        "height": draft.height,
+        "duration_seconds": draft.duration_seconds,
+        "fps": draft.fps,
+        "video_codec": draft.video_codec,
+        "has_audio": draft.has_audio,
     }

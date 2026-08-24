@@ -41,3 +41,58 @@ The real CLI path was also exercised at 1 fps to keep the smoke test small while
 - A filesystem path cannot prove copyright provenance. The CLI therefore records a caller declaration and content hash, but that declaration is not a rights audit. The upstream sanitized-import boundary still matters because it does not retain benchmark media for this renderer to consume.
 - The CLI intentionally refuses a pre-existing output directory to prevent accidental overwrite. A failed render can leave a partial new directory for inspection; retrying requires choosing a new output path or explicitly removing the failed output.
 - The smoke render verifies the actual encoder path at low fps, not final-motion quality at the default 24 fps. The deterministic cards and timing are identical; only temporal sampling differs.
+
+## Fix round 1 — provenance, byte binding, atomic publish, and draft verification
+
+The first two remaining-limit bullets above describe the initial implementation and are superseded by this fix round.
+
+### Root causes
+
+- The original audio interface accepted a bare rights string and hashed a source path, but later encoded that same mutable path. It could neither prove approved provenance nor bind the bytes actually passed to MoviePy.
+- Audio fallback caught only BGM construction errors. Lazy decode/mux/encode failures escaped, and voice failure had no silent retry.
+- The CLI rendered directly into the final directory, so a mid-render failure left partial output. Existing output was rejected without distinguishing a complete idempotent result from a partial directory.
+- `draft.mp4` was represented only by its filename. Resolution, actual duration, fps, codec, byte size, SHA-256, and audio-stream presence were not measured back from the encoded file.
+- Assembly trusted most of the timing/card objects after only a count check, leaving ordering, file bytes, dimensions, finite contiguous timing, and during-encode mutation unguarded.
+
+### Changes
+
+- Audio now requires an `approved-audio-asset-v1` manifest with expected SHA-256, rights basis, provenance identifier, explicit `benchmark_source: false`, the exact render purpose, approval status, and approver. Missing/mismatched manifests and benchmark/reference quarantine paths fail closed.
+- Verified source bytes are copied once into a private staging directory while hashing; only that staged copy is probed and encoded. Source mutation after planning cannot alter the encoded bytes.
+- Assembly uses isolated attempt files. A combined/BGM attempt failure retries without BGM; a voice-only failure retries silent. Each attempt is fully encoded, probed, checked for expected audio-stream presence, and removed on failure. The effective audio mode, used flags, runtime-failed statuses, and warnings enter the final receipt.
+- Cards, image dimensions/SHA-256, ordered timing file bindings, positive finite contiguous boundaries, allowed transitions, exact 35–70 second total, staged audio hashes, and an input fingerprint are validated before and after encoding.
+- MP4 validation reopens the real file through the existing video stack and records SHA-256, bytes, 1080×1920 dimensions, measured duration, fps, codec when available, and audio-stream presence. Actual duration must itself remain inside 35–70 seconds in addition to matching the requested duration within frame tolerance.
+- The CLI builds in a uniquely named sibling staging directory, validates every published card/timing/draft binding, removes private audio, writes the complete receipt last, validates the staged result, and atomically renames it. Failure removes only the verified staging directory and leaves no destination. A complete matching destination is returned as `already_complete`; partial, corrupt, or request-mismatched output is preserved and rejected with an actionable error.
+- `benchmark_assets_used: false` is now emitted only when every requested audio input has an approved non-benchmark provenance receipt and the closed original card style is in force; the receipt also records `benchmark_asset_provenance_verified: true`.
+
+### TDD evidence
+
+- RED A: importing the wished-for invariant validator failed; GREEN added receipt-bound private audio staging, 6/10-card boundaries, quarantine rejection, staged-source mutation protection, and pre-encode card/timing validation (`11 passed`).
+- RED B: a real 35-second encode returned no draft binding; GREEN added measured draft receipts and real SHA/dimension/duration/fps assertions.
+- RED C: two simulated lazy writer failures aborted on the first call; GREEN retried combined → voice-only → silent, produced a real silent MP4 on the third attempt, removed attempt files, and recorded both fallback warnings.
+- RED D: all four CLI atomic/provenance cases failed against the direct-write/bare-rights implementation; GREEN passed dry-run publication, mismatch cleanup, partial-output preservation, real-render draft binding, and idempotent repeat.
+- RED E: a real 34-second MP4 was admitted by the one-frame tolerance; GREEN rejects measured duration outside the 35–70 second contract.
+- RED F: a complete-output receipt with a false card count was accepted idempotently; GREEN cross-validates receipt, timing, card bytes/dimensions, audio used flags, and draft probe data.
+- RED G: a real voice-only MP4 had no audio-presence binding; GREEN records `has_audio` and requires it to agree with the effective audio mode.
+- RED H: an otherwise complete destination was accepted after its nested audio provenance flag or staged-byte SHA was corrupted; GREEN now revalidates every asset's receipt hash, rights basis, provenance ID, non-benchmark flag, allowed purpose, status, duration, and byte hash before idempotent reuse. The same audit also rejects non-finite timing values.
+
+### Fix-round verification
+
+```text
+python -m ruff format --check app/services/benchmark_card_renderer.py \
+  09_泛健康日更/scripts/build_benchmark_episode.py \
+  test/services/test_benchmark_card_renderer.py \
+  test/services/test_build_benchmark_episode_cli.py
+python -m ruff check <same four files>
+python -m py_compile <same four Python files>
+python -m pytest test/services/test_benchmark_card_renderer.py \
+  test/services/test_build_benchmark_episode_cli.py \
+  test/services/test_video.py -q
+
+59 passed, 10 subtests passed in 35.55s
+```
+
+The 10 warnings remain the pre-existing Pydantic v2 class-config deprecations in `app/models/schema.py`; this fix round did not modify that unrelated schema.
+
+### Remaining trust boundary
+
+The approved asset manifest is a local organizational approval record, not a cryptographic signature from a rights authority. Byte hashes, quarantine rejection, private staging, purpose restriction, and recorded approver/provenance make the decision auditable and immutable during this render, but the truthfulness of the approval record remains an upstream governance responsibility.

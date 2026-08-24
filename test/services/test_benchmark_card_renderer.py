@@ -1,20 +1,27 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from copy import deepcopy
 import hashlib
+import json
 from pathlib import Path
 import wave
 
 from PIL import Image
+import pytest
 
 from app.services.benchmark_card_renderer import (
     ALLOWED_TRANSITIONS,
     DEFAULT_STYLE_PATH,
     ORIGINAL_PALETTE,
     SAFE_TEXT_REGION,
+    CardRenderError,
+    assemble_episode,
     build_timing_plan,
     plan_audio,
     render_cards,
+    validate_episode_inputs,
+    verify_draft,
 )
 from app.services.benchmark_rewrite import build_rewrite_brief
 from app.services.benchmark_topic_catalog import BenchmarkTopic
@@ -23,11 +30,11 @@ from app.services.benchmark_topic_catalog import BenchmarkTopic
 SUPPORTING_PASSAGE = "在相近条件下连续记录，有助于观察个人变化趋势。"
 
 
-def _approved_brief():
+def _approved_brief(*, card_count: int = 6, duration: int = 50):
     topic = BenchmarkTopic(
         title="短期体重变化的观察角度",
-        duration="00:50",
-        duration_seconds=50,
+        duration=f"00:{duration:02d}",
+        duration_seconds=duration,
         public_metric=128000,
         abstract_topic="日常记录与趋势观察",
         source_label="公开账号页可见条目",
@@ -66,17 +73,21 @@ def _approved_brief():
         "观察当天活动量有没有明显变化。",
         "用同一种方式连续记录七天。",
         "再比较这一周记录里的变化范围。",
+        "把记录时间固定在每天同一时段。",
+        "将特殊作息单独标记在记录旁边。",
+        "先观察连续数据再描述个人趋势。",
+        "需要判断时带上完整记录咨询专业人员。",
     )
     cards = {
         "public_title": "体重变化，先看一周趋势",
-        "target_duration_seconds": 50,
+        "target_duration_seconds": duration,
         "items": [
             {
                 "claim": claim,
                 "evidence_index": 0,
                 "supporting_passage": SUPPORTING_PASSAGE,
             }
-            for claim in claims
+            for claim in claims[:card_count]
         ],
     }
     return build_rewrite_brief(topic, evidence, cards)
@@ -89,6 +100,30 @@ def _write_silent_wav(path: Path, seconds: float = 0.25) -> None:
         output.setsampwidth(2)
         output.setframerate(sample_rate)
         output.writeframes(b"\x00\x00" * int(sample_rate * seconds))
+
+
+def _write_audio_receipt(
+    path: Path,
+    audio_path: Path,
+    *,
+    kind: str,
+    expected_sha256: str | None = None,
+    benchmark_source: bool = False,
+) -> Path:
+    payload = {
+        "schema": "approved-audio-asset-v1",
+        "asset_kind": kind,
+        "expected_sha256": expected_sha256
+        or hashlib.sha256(audio_path.read_bytes()).hexdigest(),
+        "rights_basis": "original_creation" if kind == "voice" else "licensed_library",
+        "provenance_id": f"provenance-{kind}-001",
+        "benchmark_source": benchmark_source,
+        "allowed_purpose": "health-card-episode-render",
+        "approval_status": "approved",
+        "approved_by": "asset-reviewer-001",
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    return path
 
 
 def test_render_cards_are_deterministic_safe_original_1080x1920(tmp_path: Path):
@@ -158,16 +193,236 @@ def test_missing_bgm_falls_back_to_voice_only_without_losing_voice(tmp_path: Pat
     """An unavailable optional BGM must never abort or discard a valid voice track."""
     voice = tmp_path / "original-voice.wav"
     _write_silent_wav(voice)
+    voice_receipt = _write_audio_receipt(
+        tmp_path / "voice-receipt.json", voice, kind="voice"
+    )
+    missing_bgm = tmp_path / "missing-licensed-bgm.wav"
+    bgm_receipt = _write_audio_receipt(
+        tmp_path / "bgm-receipt.json",
+        voice,
+        kind="bgm",
+        expected_sha256="1" * 64,
+    )
 
     audio = plan_audio(
         voice_path=voice,
-        voice_rights="original",
-        bgm_path=tmp_path / "missing-licensed-bgm.wav",
-        bgm_rights="licensed",
+        voice_receipt=voice_receipt,
+        bgm_path=missing_bgm,
+        bgm_receipt=bgm_receipt,
+        staging_dir=tmp_path / "private-audio",
     )
 
     assert audio.mode == "voice_only"
     assert audio.voice.status == "ready"
     assert audio.voice.sha256 == hashlib.sha256(voice.read_bytes()).hexdigest()
+    assert audio.voice.path is not None
+    assert audio.voice.path.parent == tmp_path / "private-audio"
+    assert audio.voice.path != voice
     assert audio.bgm.status == "unavailable"
     assert audio.warnings == ("bgm_unavailable_fallback_to_voice_only",)
+
+
+@pytest.mark.parametrize("card_count", [6, 10])
+def test_renderer_accepts_both_card_count_boundaries(tmp_path: Path, card_count: int):
+    """An off-by-one renderer must not reject either contract boundary."""
+    brief = _approved_brief(card_count=card_count)
+
+    rendered = render_cards(brief, tmp_path / f"cards-{card_count}")
+    timing = build_timing_plan(brief, rendered)
+
+    assert len(rendered) == card_count
+    assert [item["sequence"] for item in timing["cards"]] == list(
+        range(1, card_count + 1)
+    )
+
+
+def test_audio_staging_binds_verified_bytes_against_source_mutation(tmp_path: Path):
+    """Encoding must use a private verified copy, never a later-mutated source path."""
+    voice = tmp_path / "original-voice.wav"
+    _write_silent_wav(voice)
+    original = voice.read_bytes()
+    receipt = _write_audio_receipt(tmp_path / "voice-receipt.json", voice, kind="voice")
+
+    audio = plan_audio(
+        voice_path=voice,
+        voice_receipt=receipt,
+        staging_dir=tmp_path / "private-audio",
+    )
+    voice.write_bytes(b"mutated after validation")
+
+    assert audio.voice.path is not None
+    assert audio.voice.path.read_bytes() == original
+    assert audio.voice.sha256 == hashlib.sha256(original).hexdigest()
+
+
+@pytest.mark.parametrize("failure", ["missing_receipt", "hash", "benchmark"])
+def test_audio_rejects_unproven_or_benchmark_assets(tmp_path: Path, failure: str):
+    """A declaration without byte/provenance proof must never authorize audio."""
+    voice = tmp_path / "voice.wav"
+    _write_silent_wav(voice)
+    receipt = None
+    if failure != "missing_receipt":
+        receipt = _write_audio_receipt(
+            tmp_path / "voice-receipt.json",
+            voice,
+            kind="voice",
+            expected_sha256="0" * 64 if failure == "hash" else None,
+            benchmark_source=failure == "benchmark",
+        )
+
+    with pytest.raises(CardRenderError):
+        plan_audio(
+            voice_path=voice,
+            voice_receipt=receipt,
+            staging_dir=tmp_path / "private-audio",
+        )
+
+    assert not (tmp_path / "private-audio" / "voice.wav").exists()
+
+
+def test_audio_rejects_benchmark_quarantine_paths(tmp_path: Path):
+    """Even an otherwise matching receipt cannot release quarantined reference audio."""
+    quarantine = tmp_path / "benchmark-quarantine"
+    quarantine.mkdir()
+    voice = quarantine / "voice.wav"
+    _write_silent_wav(voice)
+    receipt = _write_audio_receipt(tmp_path / "voice-receipt.json", voice, kind="voice")
+
+    with pytest.raises(CardRenderError, match="隔离"):
+        plan_audio(
+            voice_path=voice,
+            voice_receipt=receipt,
+            staging_dir=tmp_path / "private-audio",
+        )
+
+
+def test_episode_input_validation_rejects_mutated_cards_and_noncontiguous_timing(
+    tmp_path: Path,
+):
+    """Assembly must fail before encoding when bytes or timing no longer match."""
+    brief = _approved_brief(duration=35)
+    rendered = render_cards(brief, tmp_path / "cards")
+    timing = build_timing_plan(brief, rendered)
+    with Image.open(rendered[0].path) as source:
+        mutated = source.copy()
+    mutated.putpixel((0, 0), (0, 0, 0))
+    mutated.save(rendered[0].path)
+
+    with pytest.raises(CardRenderError, match="哈希"):
+        validate_episode_inputs(rendered, timing, plan_audio())
+
+    rendered = render_cards(brief, tmp_path / "fresh-cards")
+    broken_timing = deepcopy(timing)
+    broken_timing["cards"][1]["start_seconds"] = 6.0
+    broken_timing["cards"][1]["duration_seconds"] = round(
+        broken_timing["cards"][1]["end_seconds"] - 6.0, 3
+    )
+    with pytest.raises(CardRenderError, match="连续"):
+        validate_episode_inputs(rendered, broken_timing, plan_audio())
+
+
+def test_real_assembly_returns_verified_draft_binding(tmp_path: Path):
+    """A successful encode must be rebound to measured MP4 bytes and geometry."""
+    brief = _approved_brief(duration=35)
+    rendered = render_cards(brief, tmp_path / "cards")
+    timing = build_timing_plan(brief, rendered)
+    draft = tmp_path / "draft.mp4"
+    voice = tmp_path / "voice.wav"
+    _write_silent_wav(voice)
+    audio = plan_audio(
+        voice_path=voice,
+        voice_receipt=_write_audio_receipt(
+            tmp_path / "voice-receipt.json", voice, kind="voice"
+        ),
+        staging_dir=tmp_path / "private-audio",
+    )
+
+    result = assemble_episode(rendered, timing, draft, audio, fps=1)
+
+    assert result.audio.mode == "voice_only"
+    assert result.draft.path == draft
+    assert result.draft.sha256 == hashlib.sha256(draft.read_bytes()).hexdigest()
+    assert result.draft.bytes == draft.stat().st_size > 0
+    assert (result.draft.width, result.draft.height) == (1080, 1920)
+    assert result.draft.duration_seconds == pytest.approx(35.0, abs=0.1)
+    assert result.draft.fps == pytest.approx(1.0, abs=0.01)
+    assert result.draft.has_audio is True
+
+
+def test_runtime_audio_failures_retry_voice_only_then_silent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Lazy mux failures must shed BGM, then voice, while preserving the video."""
+    brief = _approved_brief(duration=35)
+    rendered = render_cards(brief, tmp_path / "cards")
+    timing = build_timing_plan(brief, rendered)
+    voice = tmp_path / "voice.wav"
+    bgm = tmp_path / "bgm.wav"
+    _write_silent_wav(voice)
+    _write_silent_wav(bgm)
+    audio = plan_audio(
+        voice_path=voice,
+        voice_receipt=_write_audio_receipt(
+            tmp_path / "voice-receipt.json", voice, kind="voice"
+        ),
+        bgm_path=bgm,
+        bgm_receipt=_write_audio_receipt(
+            tmp_path / "bgm-receipt.json", bgm, kind="bgm"
+        ),
+        staging_dir=tmp_path / "private-audio",
+    )
+
+    from app.services import video as video_service
+
+    real_writer = video_service._write_videofile_with_codec_fallback
+    calls = 0
+
+    def fail_two_audio_attempts(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls <= 2:
+            raise RuntimeError("simulated lazy audio mux failure")
+        return real_writer(*args, **kwargs)
+
+    monkeypatch.setattr(
+        video_service, "_write_videofile_with_codec_fallback", fail_two_audio_attempts
+    )
+
+    result = assemble_episode(rendered, timing, tmp_path / "draft.mp4", audio, fps=1)
+
+    assert calls == 3
+    assert result.audio.mode == "silent"
+    assert result.audio.bgm.status == "runtime_failed"
+    assert result.audio.voice.status == "runtime_failed"
+    assert result.audio.warnings[-2:] == (
+        "bgm_runtime_failure_fallback_to_voice_only",
+        "voice_runtime_failure_fallback_to_silent",
+    )
+    assert result.draft.bytes > 0
+    assert not list(tmp_path.glob(".draft.attempt-*.mp4"))
+
+
+def test_draft_probe_rejects_actual_duration_outside_35_to_70_contract(
+    tmp_path: Path,
+):
+    """Frame tolerance cannot admit an MP4 whose measured duration is below 35s."""
+    from moviepy import ColorClip
+
+    from app.services import video as video_service
+
+    draft = tmp_path / "too-short.mp4"
+    clip = ColorClip((1080, 1920), color=(18, 63, 67)).with_duration(34)
+    try:
+        video_service._write_videofile_with_codec_fallback(
+            clip,
+            str(draft),
+            codec=video_service._get_configured_video_codec(),
+            fps=1,
+            audio=False,
+            logger=None,
+        )
+    finally:
+        clip.close()
+
+    with pytest.raises(CardRenderError, match="35到70"):
+        verify_draft(draft, expected_duration=35, expected_fps=1)
