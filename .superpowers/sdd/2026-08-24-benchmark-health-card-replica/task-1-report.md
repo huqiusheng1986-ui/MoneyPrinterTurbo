@@ -1,0 +1,32 @@
+# Task 1 — Benchmark topic catalog report
+
+## Scope and data boundary
+
+- Added an immutable, fail-closed `benchmark-topic-catalog-v1` loader and deterministic safe-topic ranking service.
+- The catalog stores only public title, displayed duration, generic numeric `public_metric`, abstract topic, source label, and offset-aware observation timestamp.
+- It has no media URL field, media content, account identifier, script, illustration, audio, music, or benchmark visual asset.
+- `public_metric` is deliberately generic. It is not interpreted as plays, likes, or any other verified platform metric.
+
+## Observed seed records
+
+The seed preserves the three authoritative observations supplied for this task, all with source label `微信视频号公开账号页面` and timestamp `2026-08-24T17:16:55+08:00`:
+
+1. `体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！` — `01:15`, `92`, `短期体重上涨不等于脂肪增加`.
+2. `减肥减到多少算成功？看这4个指标就够了，这4个指标的变化，才是你真正的健康减肥成功！` — `00:56`, `326`, `减重成效应综合观察体重以外指标`.
+3. `减肥的黄金40天要来了！为什么三伏天是减脂的黄金期？` — `00:39`, `5313`, `季节性减脂效果暗示`.
+
+The third record is retained as public metadata for auditability but receives the derived `medical_red_risk` flag and is excluded from ranking because its seasonal “黄金减脂期” framing implies an unsupported efficacy claim.
+
+## TDD evidence
+
+- RED: Added schema, timestamp, normalized-title deduplication, numeric ranking, URL rejection, and red-risk tests. The first direct import failed with `ModuleNotFoundError: app.services.benchmark_topic_catalog` before implementation. The initial `pytest` executable was absent; installing only pytest then allowed the suite to run.
+- RED: Added the observed-seed test; it failed as expected with `[5313, 326, 92]` because the first red-risk matcher missed `减脂的黄金期`.
+- GREEN: Extended the matcher and ran the focused suite successfully: `6 passed in 0.07s`.
+- Regression: `test/services/test_benchmark_topic_catalog.py` plus `test/services/test_health_content.py` passed: `212 passed in 0.72s`.
+- Syntax: `py_compile app/services/benchmark_topic_catalog.py` completed successfully.
+
+## Self-review
+
+- Verified frozen dataclasses, exact-key schemas, offset-aware timestamps, whitespace/Unicode-normalized deduplication, numeric—not lexicographic—metric ordering, and deterministic title tie-breaking.
+- The template intentionally uses placeholders and is not an observed-record dataset.
+- Risk classification is conservative but lexical: it prevents automatic selection, not medical fact verification. Downstream medical evidence review remains required.

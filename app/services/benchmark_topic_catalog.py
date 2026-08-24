@@ -1,0 +1,150 @@
+"""Load and rank public, non-media benchmark topic metadata."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import unicodedata
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+
+_SCHEMA = "benchmark-topic-catalog-v1"
+_CATALOG_FIELDS = frozenset({"schema", "topics"})
+_TOPIC_FIELDS = frozenset(
+    {
+        "title",
+        "duration",
+        "public_metric",
+        "abstract_topic",
+        "source_label",
+        "observed_at",
+    }
+)
+_URL = re.compile(r"(?:https?|ftp)://|(?:www\.)", re.IGNORECASE)
+_RED_RISK = re.compile(
+    r"(?:药物|用药|处方|诊断|治疗|疗效|治愈|保证|承诺|一招见效|快速减重|快速减肥|黄金(?:减脂|减重|减肥)期|(?:减脂|减重|减肥).{0,6}黄金期|\d+天\s*(?:瘦|减))",
+    re.IGNORECASE,
+)
+
+
+class CatalogValidationError(ValueError):
+    """Raised when a catalog is not safe public topic metadata."""
+
+
+@dataclass(frozen=True, slots=True)
+class BenchmarkTopic:
+    title: str
+    duration: str
+    duration_seconds: int
+    public_metric: int | float
+    abstract_topic: str
+    source_label: str
+    observed_at: datetime
+    risk_flags: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class BenchmarkCatalog:
+    schema: str
+    topics: tuple[BenchmarkTopic, ...]
+
+
+def _require_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise CatalogValidationError(field)
+    if _URL.search(value):
+        raise CatalogValidationError("media URL")
+    return value.strip()
+
+
+def _require_number(value: Any, field: str) -> int | float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise CatalogValidationError(field)
+    if not math.isfinite(value) or value < 0:
+        raise CatalogValidationError(field)
+    return value
+
+
+def _parse_duration(value: Any) -> tuple[str, int]:
+    duration = _require_text(value, "duration")
+    match = re.fullmatch(r"(\d{2}):(\d{2})", duration)
+    if match is None:
+        raise CatalogValidationError("duration")
+    minutes, seconds = (int(part) for part in match.groups())
+    if seconds >= 60:
+        raise CatalogValidationError("duration")
+    return duration, minutes * 60 + seconds
+
+
+def _parse_timestamp(value: Any) -> datetime:
+    timestamp = _require_text(value, "observed_at")
+    try:
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise CatalogValidationError("observed_at") from error
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise CatalogValidationError("observed_at")
+    return parsed
+
+
+def _normalize_title(value: str) -> str:
+    return "".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+def _risk_flags(title: str, abstract_topic: str) -> tuple[str, ...]:
+    if _RED_RISK.search(f"{title}\n{abstract_topic}"):
+        return ("medical_red_risk",)
+    return ()
+
+
+def _parse_topic(value: Any) -> BenchmarkTopic:
+    if not isinstance(value, dict) or set(value) != _TOPIC_FIELDS:
+        raise CatalogValidationError("topic schema")
+    title = _require_text(value["title"], "title")
+    abstract_topic = _require_text(value["abstract_topic"], "abstract_topic")
+    duration, duration_seconds = _parse_duration(value["duration"])
+    return BenchmarkTopic(
+        title=title,
+        duration=duration,
+        duration_seconds=duration_seconds,
+        public_metric=_require_number(value["public_metric"], "public_metric"),
+        abstract_topic=abstract_topic,
+        source_label=_require_text(value["source_label"], "source_label"),
+        observed_at=_parse_timestamp(value["observed_at"]),
+        risk_flags=_risk_flags(title, abstract_topic),
+    )
+
+
+def load_benchmark_catalog(path: Path) -> BenchmarkCatalog:
+    """Read one exact-schema catalog without admitting URLs or duplicate topics."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise CatalogValidationError("catalog JSON") from error
+    if not isinstance(payload, dict) or set(payload) != _CATALOG_FIELDS:
+        raise CatalogValidationError("catalog schema")
+    if payload.get("schema") != _SCHEMA:
+        raise CatalogValidationError("schema")
+    if not isinstance(payload.get("topics"), list):
+        raise CatalogValidationError("topics")
+
+    topics = tuple(_parse_topic(topic) for topic in payload["topics"])
+    normalized_titles = [_normalize_title(topic.title) for topic in topics]
+    if len(normalized_titles) != len(set(normalized_titles)):
+        raise CatalogValidationError("duplicate normalized title")
+    return BenchmarkCatalog(schema=_SCHEMA, topics=topics)
+
+
+def rank_topics(catalog: BenchmarkCatalog) -> tuple[BenchmarkTopic, ...]:
+    """Return safe topics in stable public-metric order; no metric meaning is inferred."""
+    safe_topics = (topic for topic in catalog.topics if not topic.risk_flags)
+    return tuple(
+        sorted(
+            safe_topics,
+            key=lambda topic: (-topic.public_metric, _normalize_title(topic.title)),
+        )
+    )
