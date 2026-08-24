@@ -63,6 +63,8 @@ VERSION = "v04"
 NAMESPACE = "moneyprinter-internal-originality-self-review-v1"
 FORBIDDEN_NAMESPACE = "moneyprinter-paid-generation-v1"
 SELF_REVIEWER_IDENTITY = "hu-qiusheng"
+EXPECTED_SIGNER_FINGERPRINT = "SHA256:FfNeceoe/rlIHNwiOjo/7oE6r2VnpS7O3O2fUoImmJI"
+EXPECTED_LIVE_REGISTRY_SHA256 = "98c653a4c5e44bd831741bbbf354a4a7f2bd773c4267cacaca0f7e1a454af4f5"
 REQUEST_NAME = "internal-originality-self-review-request-v04.json"
 REGISTRY_NAME = "internal-originality-self-review-allowed-signers"
 RESPONSE_NAME = "internal-originality-self-review-response-v04.json"
@@ -147,11 +149,17 @@ class SnapshotPlan:
     files: dict[str, bytes]
 
 
+@dataclass(frozen=True)
+class AuthenticatedLocalVoiceInput:
+    narration_bytes: bytes
+    envelope_payload: bytes
+
+
 def fail(code: str, detail: str = "") -> None:
     raise GateError(code, detail)
 
 
-def validate_controlled_root() -> None:
+def validate_controlled_root() -> bool:
     try:
         relative = WORK_DIR.relative_to(REPO_ROOT)
     except ValueError:
@@ -159,7 +167,8 @@ def validate_controlled_root() -> None:
     if relative != EXPECTED_V04_RELATIVE:
         fail("uncontrolled_v04_root", str(WORK_DIR))
     temp_root = Path(tempfile.gettempdir()).resolve()
-    if REPO_ROOT == temp_root or temp_root in REPO_ROOT.parents:
+    controlled_test_fixture = REPO_ROOT == temp_root or temp_root in REPO_ROOT.parents
+    if controlled_test_fixture:
         fixture_root = REPO_ROOT.parent
         if (
             fixture_root.parent != temp_root
@@ -167,6 +176,7 @@ def validate_controlled_root() -> None:
             or REPO_ROOT.name != "MoneyPrinterTurbo"
         ):
             fail("uncontrolled_v04_root", str(WORK_DIR))
+    return controlled_test_fixture
 
 
 def _normalized_absolute(path: Path) -> str:
@@ -247,11 +257,18 @@ def key_fingerprint(key_type: str, encoded_key: str) -> str:
     return f"SHA256:{digest}"
 
 
-def validate_signer_trust(identity: str, fingerprint: str) -> None:
+def validate_signer_trust(
+    identity: str,
+    fingerprint: str,
+    *,
+    allow_temporary_key: bool = False,
+) -> None:
     if identity != SELF_REVIEWER_IDENTITY:
         fail("self_reviewer_identity_required")
     if not isinstance(fingerprint, str) or not fingerprint.startswith("SHA256:"):
         fail("invalid_signing_key_fingerprint")
+    if not allow_temporary_key and fingerprint != EXPECTED_SIGNER_FINGERPRINT:
+        fail("untrusted_signing_key_fingerprint")
 
 
 def _split_quoted(value: str, *, separator: str) -> list[str]:
@@ -367,11 +384,17 @@ def _minimal_registry_payload(
 
 
 def load_signers(registry_payload: bytes | None = None) -> tuple[list[Signer], bytes]:
+    allow_temporary_key = validate_controlled_root()
     if registry_payload is None:
         path = WORK_DIR / REGISTRY_NAME
         registry_payload = read_limited(path, kind="allowed_signers", limit=MAX_REGISTRY_BYTES)
     elif len(registry_payload) > MAX_REGISTRY_BYTES:
         fail("allowed_signers_file_too_large", f"limit={MAX_REGISTRY_BYTES}")
+    if (
+        not allow_temporary_key
+        and sha256_bytes(registry_payload) != EXPECTED_LIVE_REGISTRY_SHA256
+    ):
+        fail("live_registry_binding_mismatch")
     try:
         text = registry_payload.decode("utf-8")
     except UnicodeError as error:
@@ -410,7 +433,11 @@ def load_signers(registry_payload: bytes | None = None) -> tuple[list[Signer], b
             continue
         fingerprint = key_fingerprint(fields[key_index], fields[key_index + 1])
         for identity in identities:
-            validate_signer_trust(identity, fingerprint)
+            validate_signer_trust(
+                identity,
+                fingerprint,
+                allow_temporary_key=allow_temporary_key,
+            )
             binding_key = (identity, fingerprint)
             semantics = (
                 fields[key_index],
@@ -611,7 +638,11 @@ def validate_response(
     fingerprint = response["signing_key_fingerprint"]
     if not isinstance(fingerprint, str):
         fail("invalid_signing_key_fingerprint")
-    validate_signer_trust(response["reviewer_identity"], fingerprint)
+    validate_signer_trust(
+        response["reviewer_identity"],
+        fingerprint,
+        allow_temporary_key=validate_controlled_root(),
+    )
     select_response_signer(response, signers)
     reviewed_at = parse_rfc3339(response["reviewed_at"], code="invalid_reviewed_at")
     issued_at = parse_rfc3339(request.get("issued_at"), code="invalid_request_issued_at")
@@ -1245,14 +1276,41 @@ def validate_consumer_authorization_chain(
         fail("receipt_authorization_binding_mismatch")
 
 
-def command_validate_local_voice_input(_args: argparse.Namespace) -> None:
+def load_authenticated_local_voice_input() -> AuthenticatedLocalVoiceInput:
     validate_controlled_root()
     receipt = _load_canonical_receipt(WORK_DIR / RECEIPT_NAME)
     root_stat = _inspect_snapshot_root(WORK_DIR / SNAPSHOT_ROOT_NAME)
     plan = _consumer_snapshot_plan(receipt)
     validate_snapshot_exact(plan, expected_root_stat=root_stat)
     validate_consumer_authorization_chain(receipt, plan)
-    print("local_voice_input_valid")
+    narration_bytes = plan.files["narration-v04-self-review.txt"]
+    envelope = {
+        "allowed_signers_sha256": receipt["allowed_signers_sha256"],
+        "content_id": receipt["content_id"],
+        "narration_base64": base64.b64encode(narration_bytes).decode("ascii"),
+        "narration_bytes": len(narration_bytes),
+        "narration_sha256": receipt["narration_sha256"],
+        "receipt_sha256": sha256_bytes(canonical_bytes(receipt, kind="receipt")),
+        "request_sha256": receipt["request_sha256"],
+        "response_sha256": receipt["response_sha256"],
+        "review_id": receipt["review_id"],
+        "schema": "local-voice-input-authenticated-envelope-v1",
+        "signature_sha256": receipt["signature_sha256"],
+        "signing_key_fingerprint": receipt["signing_key_fingerprint"],
+        "snapshot_manifest_sha256": receipt["snapshot_manifest_sha256"],
+        "snapshot_release_sha256": receipt["snapshot_release_sha256"],
+        "target": receipt["local_voice_target"],
+        "version": receipt["version"],
+    }
+    return AuthenticatedLocalVoiceInput(
+        narration_bytes=narration_bytes,
+        envelope_payload=canonical_bytes(envelope, kind="local voice input envelope"),
+    )
+
+
+def command_validate_local_voice_input(_args: argparse.Namespace) -> None:
+    authenticated = load_authenticated_local_voice_input()
+    sys.stdout.buffer.write(authenticated.envelope_payload)
 
 
 def command_validate_production_input(_args: argparse.Namespace) -> None:

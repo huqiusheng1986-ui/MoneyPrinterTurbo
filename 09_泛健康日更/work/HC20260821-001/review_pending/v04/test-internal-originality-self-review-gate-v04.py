@@ -296,7 +296,30 @@ class OriginalityReviewGateTests(unittest.TestCase):
         self.assertEqual(parsed["local_voice_target"], "voice_brief_and_local_indextts")
         local = self.fixture.run("validate-local-voice-input")
         self.assertEqual(local.returncode, 0, (local.stdout + local.stderr).decode(errors="replace"))
-        self.assertIn(b"local_voice_input_valid", local.stdout)
+        envelope = json.loads(local.stdout)
+        self.assertEqual(
+            local.stdout,
+            (json.dumps(envelope, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode(),
+        )
+        self.assertEqual(
+            set(envelope),
+            {
+                "allowed_signers_sha256", "content_id", "narration_base64",
+                "narration_bytes", "narration_sha256", "receipt_sha256",
+                "request_sha256", "response_sha256", "review_id", "schema",
+                "signature_sha256", "signing_key_fingerprint",
+                "snapshot_manifest_sha256", "snapshot_release_sha256", "target",
+                "version",
+            },
+        )
+        self.assertEqual(envelope["schema"], "local-voice-input-authenticated-envelope-v1")
+        self.assertEqual(envelope["target"], "voice_brief_and_local_indextts")
+        self.assertNotIn("snapshot_path", envelope)
+        narration = (self.fixture.v04 / "narration-v04-self-review.txt").read_bytes()
+        self.assertEqual(base64.b64decode(envelope["narration_base64"], validate=True), narration)
+        self.assertEqual(envelope["narration_bytes"], len(narration))
+        self.assertEqual(envelope["narration_sha256"], hashlib.sha256(narration).hexdigest())
+        self.assertEqual(envelope["receipt_sha256"], hashlib.sha256(receipt.read_bytes()).hexdigest())
         self.assert_failed_with(
             self.fixture.run("validate-production-input"),
             "broad_production_not_authorized",

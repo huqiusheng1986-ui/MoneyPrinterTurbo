@@ -15,7 +15,7 @@
 | `internal-originality-self-review-response-v04.template.json` | 1368 | `15bcfcc63f3f5c61bfc56ae74e24a8328ad216d63bb82fab7ecb60ecc104f54e` | 交付模板，不是正式响应 |
 | `internal-originality-self-review-allowed-signers` | 155 | `98c653a4c5e44bd831741bbbf354a4a7f2bd773c4267cacaca0f7e1a454af4f5` | 当前公钥登记册；验证时快照其实际字节 |
 
-当前公钥指纹是 `SHA256:FfNeceoe/rlIHNwiOjo/7oE6r2VnpS7O3O2fUoImmJI`。登记身份只能是 `hu-qiusheng`；测试只能在系统临时目录下的受控 fixture 根中替换为一次性测试公钥。
+当前公钥指纹硬绑定为 `SHA256:FfNeceoe/rlIHNwiOjo/7oE6r2VnpS7O3O2fUoImmJI`，活跃登记册精确字节硬绑定为 SHA-256 `98c653a4c5e44bd831741bbbf354a4a7f2bd773c4267cacaca0f7e1a454af4f5`。登记身份只能是 `hu-qiusheng`。只有根路径已经通过受控根校验，而且位于系统临时目录直属的 `mpt-originality-self-review-gate-v04-*\MoneyPrinterTurbo` fixture 中时，才允许一次性测试公钥和测试登记册；活跃根和活跃内存载荷一律不得替换这两个信任锚。
 
 ## Schema 和签名边界
 
@@ -65,12 +65,21 @@
 
 首次发布使用同目录原子替换；目标预存即拒绝，不覆盖、不修复。快照根、发布目录和文件均不得有写位；不得是符号链接或 Windows 重解析点；文件必须是单硬链接的普通文件；目录项必须精确匹配。稳定读取、发布后全量复核、TOCTOU 身份复核、只读幂等和每次消费前重验均保留 v03 已审计控制。
 
+消费校验会从一次稳定读取所得的快照计划中取得旁白字节，在同一次调用内完成登记册信任锚、响应、签名、回执和快照复核，然后把这份已经认证并缓存的精确字节放入消费信封。校验成功后即使磁盘文件被替换，调用者所得字节也不会重新从路径读取；后续 IndexTTS 不得打开 `snapshot_path` 或任何活跃旁白路径。
+
+消费信封 schema 固定为 `local-voice-input-authenticated-envelope-v1`，字段必须且只能是：
+
+`allowed_signers_sha256`, `content_id`, `narration_base64`, `narration_bytes`, `narration_sha256`, `receipt_sha256`, `request_sha256`, `response_sha256`, `review_id`, `schema`, `signature_sha256`, `signing_key_fingerprint`, `snapshot_manifest_sha256`, `snapshot_release_sha256`, `target`, `version`。
+
+信封是带结尾 LF 的 canonical JSON；`narration_base64` 是同一次授权链复核中缓存的精确旁白字节。信封不含 `snapshot_path` 或其他消费路径。
+
 ## CLI
 
 - `preflight`：只检查受控根、固定请求/材料和合格公钥登记。成功输出 `preflight_ok`，不表示内容通过。
 - `canonicalize-response --draft <path> --output <fixed-response-path>`：严格读取草稿，只能写固定正式响应路径。
 - `verify --response <fixed-response-path> --signature <fixed-signature-path> --receipt <fixed-receipt-path>`：验签、发布或幂等重验快照，最后写固定回执。
-- `validate-local-voice-input`：仅对 approved 的本地 IndexTTS 样音输入做每次消费前复核，成功输出 `local_voice_input_valid`。
+- `validate-local-voice-input`：仅对 approved 的本地 IndexTTS 样音输入做每次消费前复核，成功向 stdout 输出上述 canonical 消费信封。调用端必须使用信封内的 `narration_base64`，不得在成功后重开快照路径。
+- `load_authenticated_local_voice_input()`：同进程消费者入口；返回 `AuthenticatedLocalVoiceInput`，其中 `narration_bytes` 与 `envelope_payload` 来自同一次复核所缓存的认证字节，供未来本地 IndexTTS 直接消费。
 - `validate-production-input`：无条件失败，输出 `broad_production_not_authorized`。
 
 ## 失败边界
@@ -80,9 +89,9 @@
 - 根与路径：`uncontrolled_v04_root`、`*_path_not_allowed`、`unsafe_cleanup_target`、`temporary_output_exists`。
 - 文件与 JSON：`*_file_not_found`、`*_file_unreadable`、`*_file_too_large`、`invalid_json`、`canonical_encoding_error`、`request_not_canonical_json`、`response_not_canonical_json`、`invalid_response_type`、`invalid_response_fields`、`placeholder_value`。
 - 绑定与响应：`request_binding_mismatch`、`frozen_artifact_binding_mismatch`、`response_binding_mismatch`、`invalid_decision`、`invalid_notes`、`notes_required`、`invalid_review_id`、`invalid_reviewed_at`、`reviewed_at_before_request`、`reviewed_at_too_far_in_future`。
-- 登记与验签：`invalid_allowed_signers`、`missing_self_reviewer_key`、`self_reviewer_identity_required`、`ambiguous_signer_registration`、`reviewer_not_registered`、`signing_key_fingerprint_mismatch`、`invalid_signing_key_fingerprint`、`forbidden_production_signing_namespace`、`ssh_keygen_not_found`、`signature_verification_failed`。
+- 登记与验签：`invalid_allowed_signers`、`missing_self_reviewer_key`、`self_reviewer_identity_required`、`ambiguous_signer_registration`、`reviewer_not_registered`、`signing_key_fingerprint_mismatch`、`invalid_signing_key_fingerprint`、`untrusted_signing_key_fingerprint`、`live_registry_binding_mismatch`、`forbidden_production_signing_namespace`、`ssh_keygen_not_found`、`signature_verification_failed`。
 - 快照：`snapshot_target_preexists`、`snapshot_missing`、`snapshot_path_not_allowed`、`snapshot_entries_mismatch`、`snapshot_link_forbidden`、`snapshot_entry_not_regular`、`snapshot_multiple_hardlinks`、`snapshot_not_readonly`、`snapshot_unreadable`、`snapshot_file_unreadable`、`snapshot_file_too_large`、`snapshot_bytes_mismatch`、`snapshot_manifest_hash_mismatch`、`invalid_snapshot_manifest`、`snapshot_receipt_binding_mismatch`、`snapshot_release_binding_mismatch`、`snapshot_changed_during_validation`、`active_input_changed_after_verification`、`snapshot_write_failed`。
-- 回执与消费：`invalid_receipt`、`receipt_target_conflict`、`receipt_write_failed`、`local_voice_input_not_authorized`、`broad_production_not_authorized`。
+- 回执与消费：`invalid_receipt`、`invalid_receipt_time`、`receipt_authorization_binding_mismatch`、`receipt_target_conflict`、`receipt_write_failed`、`local_voice_input_not_authorized`、`broad_production_not_authorized`。消费信封使用既有 `canonical_encoding_error` 失败边界，不另设路径回退。
 
 ## 凭证排除
 

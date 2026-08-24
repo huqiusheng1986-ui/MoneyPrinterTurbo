@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import importlib.util
 import hashlib
 import json
@@ -86,6 +87,9 @@ class OriginalityReviewGateHardeningTests(unittest.TestCase):
 
     def load_gate_module(self) -> types.ModuleType:
         module_path = self.fixture.v04 / "internal-originality-self-review-gate-v04.py"
+        return self.load_gate_module_at(module_path)
+
+    def load_gate_module_at(self, module_path: Path) -> types.ModuleType:
         name = f"originality_gate_under_test_{uuid.uuid4().hex}"
         spec = importlib.util.spec_from_file_location(name, module_path)
         if spec is None or spec.loader is None:
@@ -94,6 +98,9 @@ class OriginalityReviewGateHardeningTests(unittest.TestCase):
         sys.modules[name] = module
         spec.loader.exec_module(module)
         return module
+
+    def load_live_gate_module(self) -> types.ModuleType:
+        return self.load_gate_module_at(HERE / "internal-originality-self-review-gate-v04.py")
 
     def generate_secondary_key(self, key_type: str) -> tuple[Path, str]:
         key = self.fixture.root / f"secondary_{key_type}_key"
@@ -753,7 +760,65 @@ class OriginalityReviewGateHardeningTests(unittest.TestCase):
             0,
             (consumed.stdout + consumed.stderr).decode(errors="replace"),
         )
-        self.assertIn(b"local_voice_input_valid", consumed.stdout)
+        envelope = json.loads(consumed.stdout)
+        self.assertEqual(consumed.stdout, canonical(envelope))
+        self.assertEqual(envelope["schema"], "local-voice-input-authenticated-envelope-v1")
+        self.assertEqual(envelope["target"], "voice_brief_and_local_indextts")
+        self.assertNotIn("snapshot_path", envelope)
+        self.assertEqual(
+            base64.b64decode(envelope["narration_base64"], validate=True),
+            (self.fixture.v04 / "narration-v04-self-review.txt").read_bytes(),
+        )
+
+    def test_fully_valid_attacker_key_chain_is_rejected_in_live_trust_context(self) -> None:
+        receipt, _snapshot = self.approved_release()
+        module = self.load_gate_module()
+        plan = module._consumer_snapshot_plan(receipt)
+        module.WORK_DIR = HERE
+        module.REPO_ROOT = BASE.SOURCE_REPO
+        with self.assertRaises(module.GateError) as caught:
+            module.validate_consumer_authorization_chain(receipt, plan)
+        self.assertEqual(caught.exception.code, "live_registry_binding_mismatch")
+
+    def test_live_in_memory_signer_and_registry_require_exact_trust_anchors(self) -> None:
+        self.fixture.generate_reviewer()
+        module = self.load_live_gate_module()
+        with self.assertRaises(module.GateError) as fingerprint_caught:
+            module.validate_signer_trust(self.fixture.identity, self.fixture.key_fingerprint)
+        self.assertEqual(
+            fingerprint_caught.exception.code,
+            "untrusted_signing_key_fingerprint",
+        )
+        with self.assertRaises(module.GateError) as registry_caught:
+            module.load_signers(self.fixture.registry.read_bytes())
+        self.assertEqual(registry_caught.exception.code, "live_registry_binding_mismatch")
+
+    def test_authenticated_consumer_caches_narration_bytes_across_disk_replacement(self) -> None:
+        _receipt, snapshot = self.approved_release()
+        module = self.load_gate_module()
+        consumer = getattr(module, "load_authenticated_local_voice_input", None)
+        self.assertTrue(callable(consumer), "cached authenticated consumer API is required")
+        authenticated = consumer()
+        original = authenticated.narration_bytes
+        envelope = json.loads(authenticated.envelope_payload)
+        self.assertEqual(authenticated.envelope_payload, canonical(envelope))
+        self.assertNotIn("snapshot_path", envelope)
+        self.assertEqual(
+            base64.b64decode(envelope["narration_base64"], validate=True),
+            original,
+        )
+
+        snapshot_narration = snapshot / "narration-v04-self-review.txt"
+        snapshot_narration.chmod(0o600)
+        replacement = b"attacker replacement after successful validation\n"
+        snapshot_narration.write_bytes(replacement)
+
+        self.assertNotEqual(snapshot_narration.read_bytes(), original)
+        self.assertEqual(authenticated.narration_bytes, original)
+        self.assertEqual(
+            base64.b64decode(envelope["narration_base64"], validate=True),
+            original,
+        )
 
     def test_consumer_revalidation_rejects_self_consistent_invalid_signature_chain(self) -> None:
         receipt, snapshot = self.approved_release()
