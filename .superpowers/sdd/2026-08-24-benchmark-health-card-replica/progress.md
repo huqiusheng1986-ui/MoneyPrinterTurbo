@@ -44,4 +44,4 @@ Task 5: fix round 3/5 (four canonical pending artifacts and external approval an
 Task 5: previous closeout (commits 5fa576c..1b08877; reopened by final branch audit)
 
 Final branch audit: fix round 1/5 (renderer approved-boundary revalidation, wx description non-retention/hash comparison, and five importer F841 findings addressed; 215 benchmark tests passed)
-Final branch audit: fix round 2/5 (normalized 12-gram wx containment, exact exchange validation and hash-only originality receipts completed; 225 benchmark tests passed, 1 skipped; 284 health/video/BGM tests plus 70 subtests passed; awaiting external re-review)
+Final branch audit: fix round 2/5 (normalized 12-gram wx containment, exact exchange validation and hash-only originality receipts completed; 226 benchmark tests passed, 1 skipped; 284 health/video/BGM tests plus 70 subtests passed; external re-review approved the code and safety boundaries)

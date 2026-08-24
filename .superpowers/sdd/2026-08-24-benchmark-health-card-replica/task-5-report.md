@@ -496,7 +496,7 @@ Verification after implementation and formatting:
 
 ```text
 Focused rewrite/import/pipeline: 152 passed, 1 skipped in 182.26s
-Full benchmark suite: 225 passed, 1 skipped, 10 warnings in 309.56s
+Full benchmark suite: 226 passed, 1 skipped, 10 warnings
 Health/video/effects/BGM/web UI regressions: 284 passed, 70 subtests passed,
 10 warnings in 29.79s
 ruff check: all checks passed
