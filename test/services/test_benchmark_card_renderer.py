@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from copy import deepcopy
+from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
@@ -178,6 +179,57 @@ def test_render_cards_are_deterministic_safe_original_1080x1920(tmp_path: Path):
         for left, top, right, bottom in rendered.text_boxes.values():
             assert safe_left <= left < right <= safe_right
             assert safe_top <= top < bottom <= safe_bottom
+
+
+def test_render_cards_revalidates_a_directly_forged_approved_brief(
+    tmp_path: Path,
+) -> None:
+    """Removing the Task 2 rebuild gate would render prohibited medication advice."""
+    approved = _approved_brief()
+    forged = replace(
+        approved,
+        cards=tuple(replace(card, claim="建议停药") for card in approved.cards),
+    )
+    forged_receipt = replace(
+        forged.evidence[0].medical_review_receipt,
+        review_subject_sha256=compute_review_subject_sha256(forged),
+    )
+    forged = replace(
+        forged,
+        evidence=(
+            replace(
+                forged.evidence[0],
+                medical_review_receipt=forged_receipt,
+            ),
+        ),
+    )
+
+    with pytest.raises(CardRenderError, match="禁止公开使用"):
+        render_cards(forged, tmp_path / "forged")
+
+
+def test_render_cards_rechecks_originality_against_the_bound_topic(
+    tmp_path: Path,
+) -> None:
+    """Removing originality binding would render a source-title copy as approved."""
+    approved = _approved_brief()
+    copied = replace(approved, public_title=approved.topic.title)
+    copied_receipt = replace(
+        copied.evidence[0].medical_review_receipt,
+        review_subject_sha256=compute_review_subject_sha256(copied),
+    )
+    copied = replace(
+        copied,
+        evidence=(
+            replace(
+                copied.evidence[0],
+                medical_review_receipt=copied_receipt,
+            ),
+        ),
+    )
+
+    with pytest.raises(CardRenderError, match="原创"):
+        render_cards(copied, tmp_path / "copied")
 
 
 def test_timing_is_ordered_bounded_and_uses_only_allowed_transitions(tmp_path: Path):

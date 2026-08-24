@@ -22,7 +22,11 @@ from typing import Mapping
 
 from PIL import Image, ImageDraw, ImageFont
 
-from app.services.benchmark_rewrite import RewriteBrief
+from app.services.benchmark_rewrite import (
+    RewriteBrief,
+    RewriteValidationError,
+    verify_approved_rewrite_brief,
+)
 from app.utils import utils
 
 
@@ -184,22 +188,11 @@ def _is_sha256(value: object) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
-def _require_approved_brief(brief: RewriteBrief) -> None:
-    if not isinstance(brief, RewriteBrief):
-        raise CardRenderError("必须提供已验证的RewriteBrief")
-    if not 6 <= len(brief.cards) <= 10:
-        raise CardRenderError("卡片数量必须在6到10之间")
-    if not 35 <= brief.target_duration_seconds <= 70:
-        raise CardRenderError("目标时长必须在35到70秒之间")
-    if not brief.evidence or any(
-        evidence.medical_review_status != "approved"
-        or evidence.medical_review_receipt is None
-        for evidence in brief.evidence
-    ):
-        raise CardRenderError("渲染仅接受已完成人工医学复核的RewriteBrief")
-    public_copy = (brief.public_title, *(card.claim for card in brief.cards))
-    if any(_BENCHMARK_ACCOUNT_NAME in value for value in public_copy):
-        raise CardRenderError("公开卡片不得包含基准品牌")
+def _require_approved_brief(brief: RewriteBrief) -> RewriteBrief:
+    try:
+        return verify_approved_rewrite_brief(brief).brief
+    except RewriteValidationError as error:
+        raise CardRenderError(str(error)) from None
 
 
 def _require_hex_color(value: object, label: str) -> str:
@@ -453,7 +446,7 @@ def render_cards(
     style_path: str | Path = DEFAULT_STYLE_PATH,
 ) -> tuple[RenderedCard, ...]:
     """Render six to ten ordered 1080x1920 PNG cards."""
-    _require_approved_brief(brief)
+    brief = _require_approved_brief(brief)
     style = load_card_style(style_path)
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
@@ -474,7 +467,7 @@ def build_timing_plan(
     brief: RewriteBrief, rendered_cards: tuple[RenderedCard, ...]
 ) -> dict[str, object]:
     """Build a deterministic, ordered plan whose final boundary is exact."""
-    _require_approved_brief(brief)
+    brief = _require_approved_brief(brief)
     if len(rendered_cards) != len(brief.cards) or any(
         rendered.sequence != index
         for index, rendered in enumerate(rendered_cards, start=1)

@@ -410,3 +410,58 @@ Full benchmark catalog/import/rewrite/render/Task 4/Task 5 regression:
 The ten warnings are the pre-existing Pydantic V2 class-config deprecations in
 `app/models/schema.py`. The real production sample remains an unchanged
 `pending_created` review pack with no MP4, publication, or upload action.
+
+## Final branch audit — renderer boundary and wx source-copy containment
+
+Two final P1 probes exposed cross-task assumptions rather than Task 5 pack
+format defects.
+
+- Task 4 no longer treats possession of a directly constructible
+  `RewriteBrief` dataclass as proof of approval. The rewrite service now exposes
+  `verify_approved_rewrite_brief`, which serializes and rebuilds the object
+  through the single Task 2 parser, rechecking closed evidence/card/medical
+  receipt schemas, source and supporting-passage hashes, forbidden public copy,
+  review-subject equality, approved medical status, and a fresh originality
+  receipt bound to the canonical rebuilt brief. Renderer entry points convert
+  any failure to `CardRenderError` before creating output.
+- A direct forged receipt whose recomputed subject matched six “建议停药” cards
+  previously reached rendering; the RED probe now fails closed. A second probe
+  proves that copying the bound topic title also fails the renderer's
+  originality boundary. Normal approved render and Task 4 CLI paths remain
+  covered by the full suite.
+- Task 3 no longer promotes `description`, `desc`, or source-provided
+  `abstract_topic` text into the sanitized `abstract_topic`. It creates a
+  stable generic `wx-topic-<public-id-hash-prefix>` label and serializes only
+  normalized comparison SHA-256 values for discarded source descriptions.
+  Raw description bytes do not appear in the sanitized JSON.
+- Task 5 feeds those hash-only comparison inputs into both topic selection and
+  the final originality receipt. An exact normalized source-description copy in
+  any public title/card is rejected even though the raw source text is absent.
+  The comparison hashes remain visible in the auditable originality receipt.
+- Removed the five unused exception bindings reported as F841 in the wx import
+  module. The unrelated superseded archive script remains outside this task and
+  current production checks.
+- Corrected the SDD task-number interface ledger and marked all completed plan
+  checkboxes. The Task 5 plan now records the controller's real pending-only
+  sample ruling instead of the superseded unconditional-render wording.
+
+TDD RED evidence consisted of two renderer `DID NOT RAISE` failures, raw
+description text appearing in sanitized JSON, the missing hash-only comparison
+API, and a pipeline run that incorrectly approved a copied description card.
+All five probes were observed failing before implementation.
+
+Core rewrite/import/renderer/pipeline verification:
+
+```text
+162 passed, 1 skipped, 10 warnings in 194.31s
+```
+
+Full benchmark catalog/import/rewrite/render/Task 4/Task 5 verification:
+
+```text
+215 passed, 1 skipped, 10 warnings in 239.26s
+```
+
+The ten warnings remain the pre-existing Pydantic V2 class-config deprecations.
+The real sample remains `pending_created`, `automatic_publishing: false`, with
+zero MP4 files and no publication/upload capability.

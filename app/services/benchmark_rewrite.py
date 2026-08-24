@@ -150,6 +150,15 @@ class OriginalityReceipt:
     long_common_substring_threshold: int
 
 
+@dataclass(frozen=True, slots=True)
+class ApprovedRewriteBrief:
+    """A revalidated approved brief bound to its fresh originality decision."""
+
+    brief: RewriteBrief
+    review_subject_sha256: str
+    originality_receipt: OriginalityReceipt
+
+
 def _require_text(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise RewriteValidationError(f"{label}必须是非空文本")
@@ -161,6 +170,13 @@ def _normalize(value: str) -> str:
     return "".join(
         character for character in normalized if not _is_ignored_for_safety(character)
     )
+
+
+def compute_normalized_comparison_text_sha256(value: str) -> str:
+    """Hash source text after the same normalization used by originality checks."""
+    if not isinstance(value, str) or not value.strip():
+        raise RewriteValidationError("原创比较文本必须是非空文本")
+    return hashlib.sha256(_normalize(value).encode("utf-8")).hexdigest()
 
 
 def _is_ignored_for_safety(character: str) -> bool:
@@ -561,17 +577,26 @@ def _originality_receipt(
     brief: RewriteBrief | None,
     reasons: tuple[str, ...],
     normalized_benchmarks: tuple[str, ...],
+    extra_comparison_sha256s: tuple[str, ...] = (),
 ) -> OriginalityReceipt:
+    comparison_hashes = tuple(
+        dict.fromkeys(
+            (
+                *(
+                    hashlib.sha256(value.encode("utf-8")).hexdigest()
+                    for value in normalized_benchmarks
+                ),
+                *extra_comparison_sha256s,
+            )
+        )
+    )
     return OriginalityReceipt(
         approved=not reasons,
         reasons=reasons,
         canonical_rewrite_brief_sha256=""
         if brief is None
         else compute_canonical_rewrite_brief_sha256(brief),
-        normalized_comparison_text_sha256s=tuple(
-            hashlib.sha256(value.encode("utf-8")).hexdigest()
-            for value in normalized_benchmarks
-        ),
+        normalized_comparison_text_sha256s=comparison_hashes,
         algorithm="unicode-nfkc-casefold-longest-common-substring",
         algorithm_version="1",
         normalized_title_overlap_threshold="exact",
@@ -594,7 +619,10 @@ def _longest_common_substring(left: str, right: str) -> int:
 
 
 def validate_originality(
-    brief: RewriteBrief, benchmark_texts: Any
+    brief: RewriteBrief,
+    benchmark_texts: Any,
+    *,
+    normalized_comparison_text_sha256s: Any = (),
 ) -> OriginalityReceipt:
     """Check public rewrite copy against supplied benchmark texts without approving gaps."""
     if not isinstance(brief, RewriteBrief):
@@ -603,8 +631,18 @@ def validate_originality(
         return _originality_receipt(brief, ("invalid_benchmark_texts",), ())
     if any(not isinstance(text, str) or not text.strip() for text in benchmark_texts):
         return _originality_receipt(brief, ("invalid_benchmark_texts",), ())
+    if not isinstance(normalized_comparison_text_sha256s, (list, tuple)) or any(
+        not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
+        for value in normalized_comparison_text_sha256s
+    ):
+        return _originality_receipt(
+            brief,
+            ("invalid_comparison_text_sha256s",),
+            (),
+        )
 
     normalized_benchmarks = tuple(_normalize(text) for text in benchmark_texts)
+    comparison_sha256s = tuple(dict.fromkeys(normalized_comparison_text_sha256s))
     title = _normalize(brief.public_title)
     public_copy = tuple(
         _normalize(value)
@@ -619,4 +657,95 @@ def validate_originality(
         for benchmark in normalized_benchmarks
     ):
         reasons.append("long_common_substring")
-    return _originality_receipt(brief, tuple(reasons), normalized_benchmarks)
+    if any(
+        hashlib.sha256(copy.encode("utf-8")).hexdigest() in comparison_sha256s
+        for copy in public_copy
+    ):
+        reasons.append("normalized_source_hash_overlap")
+    return _originality_receipt(
+        brief,
+        tuple(reasons),
+        normalized_benchmarks,
+        comparison_sha256s,
+    )
+
+
+def verify_approved_rewrite_brief(
+    brief: RewriteBrief,
+    *,
+    comparison_texts: Any = (),
+    normalized_comparison_text_sha256s: Any = (),
+) -> ApprovedRewriteBrief:
+    """Rebuild and bind an approved brief before any rendering boundary."""
+    if (
+        type(brief) is not RewriteBrief
+        or type(brief.topic) is not BenchmarkTopic
+        or any(type(evidence) is not Evidence for evidence in brief.evidence)
+        or any(type(card) is not RewriteCard for card in brief.cards)
+    ):
+        raise RewriteValidationError("必须提供可重验的RewriteBrief")
+    evidence_payload = [
+        {
+            "title": evidence.title,
+            "publisher": evidence.publisher,
+            "url": evidence.url,
+            "published_at": evidence.published_at,
+            "source_snapshot": evidence.source_snapshot,
+            "source_snapshot_hash": evidence.source_snapshot_hash,
+            "verification_status": "verified",
+            "checked_by": evidence.checked_by,
+            "checked_at": evidence.checked_at.isoformat(),
+            "supporting_passages": list(evidence.supporting_passages),
+            "human_medical_review_required": evidence.human_medical_review_required,
+            "medical_review_status": evidence.medical_review_status,
+            "medical_review_receipt": None
+            if evidence.medical_review_receipt is None
+            else medical_review_receipt_payload(evidence.medical_review_receipt),
+            "source_kind": evidence.source_kind,
+        }
+        for evidence in brief.evidence
+    ]
+    cards_payload = {
+        "public_title": brief.public_title,
+        "target_duration_seconds": brief.target_duration_seconds,
+        "items": [
+            {
+                "claim": card.claim,
+                "evidence_index": card.evidence_index,
+                "supporting_passage": card.supporting_passage,
+            }
+            for card in brief.cards
+        ],
+    }
+    rebuilt = build_rewrite_brief(brief.topic, evidence_payload, cards_payload)
+    if rebuilt != brief:
+        raise RewriteValidationError("RewriteBrief规范化重验不一致")
+    if not rebuilt.evidence or any(
+        evidence.medical_review_status != "approved"
+        or evidence.medical_review_receipt is None
+        for evidence in rebuilt.evidence
+    ):
+        raise RewriteValidationError("渲染仅接受已完成人工医学复核的RewriteBrief")
+
+    if not isinstance(comparison_texts, (list, tuple)):
+        raise RewriteValidationError("原创比较文本无效")
+    originality = validate_originality(
+        rebuilt,
+        tuple(
+            dict.fromkeys(
+                (rebuilt.topic.title, rebuilt.topic.abstract_topic, *comparison_texts)
+            )
+        ),
+        normalized_comparison_text_sha256s=normalized_comparison_text_sha256s,
+    )
+    canonical_sha256 = compute_canonical_rewrite_brief_sha256(rebuilt)
+    if (
+        not originality.approved
+        or originality.canonical_rewrite_brief_sha256 != canonical_sha256
+    ):
+        raise RewriteValidationError("RewriteBrief原创绑定校验失败")
+    return ApprovedRewriteBrief(
+        brief=rebuilt,
+        review_subject_sha256=compute_review_subject_sha256(rebuilt),
+        originality_receipt=originality,
+    )

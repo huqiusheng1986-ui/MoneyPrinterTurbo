@@ -253,6 +253,27 @@ def test_originality_receipt_is_independently_auditable() -> None:
     assert receipt.long_common_substring_threshold == 12
 
 
+def test_originality_rejects_an_exact_public_copy_from_a_hash_only_source() -> None:
+    """Ignoring a sanitized source hash would approve description text copied verbatim."""
+    source_text = "晚饭以后沿河缓慢步行十二分钟"
+    brief = build_rewrite_brief(
+        _topic(),
+        _evidence(),
+        _cards(items=[_bound_card(source_text)] * 6),
+    )
+
+    receipt = validate_originality(
+        brief,
+        ["无关的公开标题"],
+        normalized_comparison_text_sha256s=(
+            hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
+        ),
+    )
+
+    assert not receipt.approved
+    assert "normalized_source_hash_overlap" in receipt.reasons
+
+
 @pytest.mark.parametrize(
     "unsafe_copy", ("不要自行停药。", "这就能诊断问题。", "保证马上有效。")
 )

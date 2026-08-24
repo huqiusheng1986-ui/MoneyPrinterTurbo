@@ -267,6 +267,17 @@ def _source_payload(
     return payload
 
 
+def _source_comparison_hashes(
+    source: BenchmarkCatalog | SanitizedBenchmarkImport,
+) -> dict[str, tuple[str, ...]]:
+    if not isinstance(source, SanitizedBenchmarkImport):
+        return {}
+    return {
+        record.abstract_topic: record.source_comparison_text_sha256s
+        for record in source.records
+    }
+
+
 def _optional_input(path: str | Path | None) -> object:
     if path is None:
         return None
@@ -323,9 +334,11 @@ def _select_brief(
     catalog: BenchmarkCatalog,
     authoring_by_topic: Mapping[str, Mapping[str, object]],
     preferred_abstract_topic: str | None,
+    comparison_hashes_by_topic: Mapping[str, tuple[str, ...]],
 ) -> tuple[
     BenchmarkTopic,
     RewriteBrief,
+    tuple[str, ...],
     tuple[str, ...],
     list[dict[str, str]],
     list[dict[str, str]],
@@ -374,7 +387,12 @@ def _select_brief(
         else:
             originality_texts = tuple(benchmark_texts)
         originality_inputs = tuple(dict.fromkeys((topic.title, *originality_texts)))
-        originality = validate_originality(brief, originality_inputs)
+        source_hashes = comparison_hashes_by_topic.get(topic.abstract_topic, ())
+        originality = validate_originality(
+            brief,
+            originality_inputs,
+            normalized_comparison_text_sha256s=source_hashes,
+        )
         if not originality.approved:
             failure = {
                 "abstract_topic": topic.abstract_topic,
@@ -391,7 +409,7 @@ def _select_brief(
                 "status": "selected",
             }
         )
-        return topic, brief, originality_inputs, failures, attempts
+        return topic, brief, originality_inputs, source_hashes, failures, attempts
     raise PipelineError(
         "没有可进入审阅包的安全主题: "
         + ("; ".join(item["error"] for item in failures) or "目录中没有安全主题")
@@ -1306,8 +1324,13 @@ def run_benchmark_replica_pipeline(
         style_path=style_path,
         fps=fps,
     )
-    topic, brief, benchmark_texts, failures, attempts = _select_brief(
-        catalog, authoring_by_topic, preferred_abstract_topic
+    topic, brief, benchmark_texts, source_comparison_hashes, failures, attempts = (
+        _select_brief(
+            catalog,
+            authoring_by_topic,
+            preferred_abstract_topic,
+            _source_comparison_hashes(source),
+        )
     )
     red_exclusions = [
         {
@@ -1330,13 +1353,17 @@ def run_benchmark_replica_pipeline(
         "attempts": attempts,
     }
     brief_document = _brief_payload(brief)
-    originality = validate_originality(brief, benchmark_texts)
+    originality = validate_originality(
+        brief,
+        benchmark_texts,
+        normalized_comparison_text_sha256s=source_comparison_hashes,
+    )
     originality_document = {
         "schema": "benchmark-originality-receipt-v1",
         "checked_by": "codex-originality-precheck",
         "approved": originality.approved,
         "reasons": list(originality.reasons),
-        "benchmark_text_count": len(benchmark_texts),
+        "benchmark_text_count": len(originality.normalized_comparison_text_sha256s),
         "canonical_rewrite_brief_sha256": originality.canonical_rewrite_brief_sha256,
         "normalized_comparison_text_sha256s": list(
             originality.normalized_comparison_text_sha256s

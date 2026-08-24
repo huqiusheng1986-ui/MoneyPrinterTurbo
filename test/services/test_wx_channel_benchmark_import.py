@@ -44,13 +44,35 @@ def test_import_json_sanitizes_public_metadata_and_converts_through_catalog(
 
     assert imported.catalog.topics[0].title == "晚餐后散步的日常记录"
     assert imported.catalog.topics[0].public_metric == 128
-    assert imported.records[0].public_id_sha256 == hashlib.sha256(
-        b"wx-channel-public-id-v1:wx-video-42"
-    ).hexdigest()
+    assert (
+        imported.records[0].public_id_sha256
+        == hashlib.sha256(b"wx-channel-public-id-v1:wx-video-42").hexdigest()
+    )
     assert imported.records[0].comment_count == 1
     assert imported.records[0].source_label == "本地 wx_channel 导出（已脱敏）"
     assert "public_id" not in imported.to_dict()["records"][0]
     assert "public_id_sha256" in imported.to_dict()["records"][0]
+
+
+def test_import_drops_raw_description_and_retains_only_its_comparison_hash(
+    tmp_path: Path,
+) -> None:
+    """Retaining description/desc text would leak benchmark copy into authoring."""
+    raw_description = "晚饭以后沿河缓慢步行十二分钟"
+    export = _write_json(
+        tmp_path / "description.json",
+        [_record(description=raw_description)],
+    )
+
+    imported = import_wx_channel_export(export)
+    record = imported.records[0]
+    serialized = imported.to_json()
+
+    assert raw_description not in serialized
+    assert raw_description not in record.abstract_topic
+    assert record.source_comparison_text_sha256s == (
+        hashlib.sha256(raw_description.encode("utf-8")).hexdigest(),
+    )
 
 
 def test_import_csv_aggregates_comment_counts_and_removes_duplicate_public_ids(
@@ -108,13 +130,20 @@ def test_import_retains_only_reference_hash_and_nonpublishable_rights_note(
     """Catches retaining user reference content or a path instead of its allowed digest."""
     reference = tmp_path / "reference.txt"
     reference.write_text("reference media bytes must not be retained", encoding="utf-8")
-    export = _write_json(tmp_path / "export.json", [_record(reference_file=reference.name)])
+    export = _write_json(
+        tmp_path / "export.json", [_record(reference_file=reference.name)]
+    )
 
     imported = import_wx_channel_export(export)
     serialized = imported.to_json()
 
-    assert imported.reference_sha256 == hashlib.sha256(reference.read_bytes()).hexdigest()
-    assert imported.structural_analysis_rights_note == "仅限非公开的结构分析；不得发布、复用或分发参考文件内容。"
+    assert (
+        imported.reference_sha256 == hashlib.sha256(reference.read_bytes()).hexdigest()
+    )
+    assert (
+        imported.structural_analysis_rights_note
+        == "仅限非公开的结构分析；不得发布、复用或分发参考文件内容。"
+    )
     assert reference.name not in serialized
     assert "reference media bytes" not in serialized
 
@@ -177,9 +206,13 @@ def test_import_rejects_path_escapes_and_live_endpoints(
         import_wx_channel_export(path)
 
 
-def test_import_rejects_records_that_fail_the_catalog_safety_gate(tmp_path: Path) -> None:
+def test_import_rejects_records_that_fail_the_catalog_safety_gate(
+    tmp_path: Path,
+) -> None:
     """Catches bypassing Task 1's no-media catalog validation during conversion."""
-    export = _write_json(tmp_path / "export.json", [_record(title="s3://media.test/video")])
+    export = _write_json(
+        tmp_path / "export.json", [_record(title="s3://media.test/video")]
+    )
 
     with pytest.raises(WxChannelImportError, match="unsafe retained text"):
         import_wx_channel_export(export)
@@ -188,7 +221,10 @@ def test_import_rejects_records_that_fail_the_catalog_safety_gate(tmp_path: Path
 @pytest.mark.parametrize(
     ("changes", "secret"),
     (
-        ({"like_count": "Bearer raw-conversion-secret"}, "Bearer raw-conversion-secret"),
+        (
+            {"like_count": "Bearer raw-conversion-secret"},
+            "Bearer raw-conversion-secret",
+        ),
         (
             {"comments": None, "comment_count": "Bearer raw-comment-secret"},
             "Bearer raw-comment-secret",
@@ -208,7 +244,9 @@ def test_import_conversion_errors_do_not_chain_raw_input_into_tracebacks_or_logs
         import_wx_channel_export(export)
     rendered_traceback = "".join(traceback.format_exception(raised.value))
     with caplog.at_level(logging.ERROR):
-        logging.getLogger("wx-channel-import-test").exception("sanitized import failure", exc_info=raised.value)
+        logging.getLogger("wx-channel-import-test").exception(
+            "sanitized import failure", exc_info=raised.value
+        )
 
     assert secret not in rendered_traceback
     assert secret not in caplog.text
@@ -252,7 +290,7 @@ def test_import_rejects_formula_leading_retained_csv_cells(tmp_path: Path) -> No
         writer.writerow(
             {
                 "video_id": "formula-id",
-                "title": " =HYPERLINK(\"https://evil.test\")",
+                "title": ' =HYPERLINK("https://evil.test")',
                 "duration": "00:46",
                 "like_count": "8",
                 "description": "日常观察",
@@ -306,7 +344,8 @@ def test_import_rejects_symlinked_export_and_reference_files(tmp_path: Path) -> 
     except OSError:
         pytest.skip("symlink creation is unavailable in this test environment")
     reference_export = _write_json(
-        tmp_path / "reference-export.json", [_record(reference_file=reference_link.name)]
+        tmp_path / "reference-export.json",
+        [_record(reference_file=reference_link.name)],
     )
 
     with pytest.raises(WxChannelImportError, match="symlink"):
@@ -322,7 +361,9 @@ def test_import_rejects_windows_device_and_ads_path_syntax(path: Path) -> None:
         import_wx_channel_export(path)
 
 
-@pytest.mark.parametrize("path", (Path(r"\\server\share\export.json"), Path("//server/share/export.json")))
+@pytest.mark.parametrize(
+    "path", (Path(r"\\server\share\export.json"), Path("//server/share/export.json"))
+)
 def test_import_rejects_unc_paths_before_any_filesystem_access(
     monkeypatch: pytest.MonkeyPatch, path: Path
 ) -> None:
@@ -375,7 +416,9 @@ def test_import_rejects_windows_reparse_point_component_when_attributes_are_avai
         import_wx_channel_export(export)
 
 
-def test_import_rejects_duplicate_source_with_conflicting_abstract_topic(tmp_path: Path) -> None:
+def test_import_rejects_duplicate_source_with_conflicting_abstract_topic(
+    tmp_path: Path,
+) -> None:
     """Catches duplicate IDs whose retained abstract topic differs despite matching titles."""
     export = _write_json(
         tmp_path / "abstract-conflict.json",
@@ -402,8 +445,12 @@ def test_import_repeated_snapshots_choose_latest_metadata_independent_of_row_ord
         comments=None,
         comment_count=3,
     )
-    first = import_wx_channel_export(_write_json(tmp_path / "first.json", [earlier, later]))
-    second = import_wx_channel_export(_write_json(tmp_path / "second.json", [later, earlier]))
+    first = import_wx_channel_export(
+        _write_json(tmp_path / "first.json", [earlier, later])
+    )
+    second = import_wx_channel_export(
+        _write_json(tmp_path / "second.json", [later, earlier])
+    )
 
     assert first.to_dict() == second.to_dict()
     assert first.records[0].observed_at == "2026-08-24T18:00:00+08:00"
@@ -440,7 +487,9 @@ def test_import_distinguishes_comment_content_for_one_commenter_without_retainin
         assert raw_value not in observable_output
 
 
-def test_import_uses_comment_id_to_deduplicate_changed_comment_snapshots(tmp_path: Path) -> None:
+def test_import_uses_comment_id_to_deduplicate_changed_comment_snapshots(
+    tmp_path: Path,
+) -> None:
     """Catches treating revised copies of one comment ID as separate comments."""
     initial = _record(
         comments=None,
@@ -503,7 +552,9 @@ def test_import_normalizes_equal_numeric_metrics_for_equal_timestamp_snapshots_i
 
 
 @pytest.mark.parametrize("metric", (True, float("nan"), float("inf")))
-def test_import_rejects_boolean_and_nonfinite_public_metrics(tmp_path: Path, metric: object) -> None:
+def test_import_rejects_boolean_and_nonfinite_public_metrics(
+    tmp_path: Path, metric: object
+) -> None:
     """Catches non-numeric JSON values becoming a deterministic public performance metric."""
     export = _write_json(tmp_path / "bad-metric.json", [_record(like_count=metric)])
 

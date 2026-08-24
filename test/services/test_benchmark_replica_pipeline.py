@@ -799,10 +799,11 @@ def test_pipeline_accepts_a_sanitized_wx_import_and_keeps_it_review_only(
     )
     source = import_wx_channel_export(export)
     output = tmp_path / "wx-output"
+    abstract_topic = source.catalog.topics[0].abstract_topic
 
     result = run_benchmark_replica_pipeline(
         source=source,
-        authoring_by_topic={"安全抽象主题": _authoring()},
+        authoring_by_topic={abstract_topic: _authoring()},
         output_dir=output,
     )
 
@@ -811,6 +812,43 @@ def test_pipeline_accepts_a_sanitized_wx_import_and_keeps_it_review_only(
     assert pack["selected_topic"]["source_label"] == "本地 wx_channel 导出（已脱敏）"
     assert pack["automatic_publishing"] is False
     assert not list(output.rglob("*.mp4"))
+
+
+def test_sanitized_wx_description_hash_cannot_bypass_originality(
+    tmp_path: Path,
+) -> None:
+    """Dropping the source-description hash would approve an exact copied card."""
+    raw_description = "晚饭以后沿河缓慢步行十二分钟"
+    export = tmp_path / "wx-description.json"
+    export.write_text(
+        json.dumps(
+            [
+                {
+                    "video_id": "wx-description-1",
+                    "title": "餐后日常记录",
+                    "duration": "00:45",
+                    "like_count": 88,
+                    "description": raw_description,
+                    "observed_at": "2026-08-24T16:00:00+08:00",
+                }
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    source = import_wx_channel_export(export)
+    abstract_topic = source.catalog.topics[0].abstract_topic
+    copied = _authoring()
+    copied["cards"]["items"][0]["claim"] = raw_description
+
+    with pytest.raises(PipelineError, match="原创|安全主题"):
+        run_benchmark_replica_pipeline(
+            source=source,
+            authoring_by_topic={abstract_topic: copied},
+            output_dir=tmp_path / "copied-output",
+        )
+
+    assert not (tmp_path / "copied-output").exists()
 
 
 def test_safe_artifact_path_rejects_an_ancestor_symlink_or_reparse_escape(
