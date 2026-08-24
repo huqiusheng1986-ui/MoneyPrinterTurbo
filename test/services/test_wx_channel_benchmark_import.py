@@ -466,3 +466,46 @@ def test_import_uses_comment_id_to_deduplicate_changed_comment_snapshots(tmp_pat
     )
 
     assert imported.records[0].comment_count == 2
+
+
+def test_import_rejects_raw_different_canonically_equivalent_duplicate_metadata_in_any_order(
+    tmp_path: Path,
+) -> None:
+    """Catches choosing a row-order-dependent visible spelling for one source snapshot."""
+    first = _record(title="Ａ", description="Ｂ", author="Ｃ")
+    second = _record(title="A", description="B", author="C")
+
+    for filename, records in (
+        ("canonical-first.json", [first, second]),
+        ("raw-first.json", [second, first]),
+    ):
+        with pytest.raises(WxChannelImportError, match="conflicting duplicate"):
+            import_wx_channel_export(_write_json(tmp_path / filename, records))
+
+
+def test_import_normalizes_equal_numeric_metrics_for_equal_timestamp_snapshots_in_any_order(
+    tmp_path: Path,
+) -> None:
+    """Catches 1 versus 1.0 or equal timestamps making serialized output depend on row order."""
+    integer_metric = _record(like_count=1, comments=None)
+    float_metric = _record(like_count=1.0, comments=None)
+
+    first = import_wx_channel_export(
+        _write_json(tmp_path / "integer-first.json", [integer_metric, float_metric])
+    )
+    second = import_wx_channel_export(
+        _write_json(tmp_path / "float-first.json", [float_metric, integer_metric])
+    )
+
+    assert first.to_json() == second.to_json()
+    assert first.records[0].public_metric == 1
+    assert type(first.records[0].public_metric) is int
+
+
+@pytest.mark.parametrize("metric", (True, float("nan"), float("inf")))
+def test_import_rejects_boolean_and_nonfinite_public_metrics(tmp_path: Path, metric: object) -> None:
+    """Catches non-numeric JSON values becoming a deterministic public performance metric."""
+    export = _write_json(tmp_path / "bad-metric.json", [_record(like_count=metric)])
+
+    with pytest.raises(WxChannelImportError, match="public metric"):
+        import_wx_channel_export(export)

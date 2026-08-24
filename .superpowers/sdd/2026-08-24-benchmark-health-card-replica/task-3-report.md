@@ -179,3 +179,49 @@ python -m pytest test/services/test_wx_channel_benchmark_import.py \
 
 269 passed, 1 skipped in 0.82s
 ```
+
+## Fix round 3: equal-timestamp determinism
+
+### Root-cause evidence and decision
+
+The RED run demonstrated two order-dependent representations: a full-width
+title/author/abstract normalized to the same safety shadow as an ASCII variant
+and was silently accepted, while `max(1, 1.0)` preserved whichever Python type
+arrived first. Because titles and abstracts are user-visible output, this round
+chooses the fail-closed alternative: raw-different retained metadata for the
+same source ID is a conflicting duplicate, even when their safety shadows are
+equivalent.
+
+### Changes
+
+- The duplicate fingerprint now compares trimmed raw retained title, author,
+  duration, and abstract topic. This eliminates an otherwise arbitrary output
+  spelling when timestamps tie.
+- Finite whole-number floats normalize to `int` at the numeric import boundary.
+  Thus `1` and `1.0` serialize as the same public metric regardless of row
+  order. Existing boolean and non-finite rejection is covered explicitly.
+
+### TDD evidence
+
+```text
+RED: pytest test/services/test_wx_channel_benchmark_import.py -q \
+  --basetemp .tmp\\pytest-wx-fix3-red
+
+2 failed, 26 passed, 1 skipped
+
+GREEN: pytest test/services/test_wx_channel_benchmark_import.py -q \
+  --basetemp .tmp\\pytest-wx-fix3-green-2
+
+31 passed, 1 skipped
+```
+
+### Fix-round final verification
+
+```text
+python -m py_compile app/services/wx_channel_benchmark_import.py
+python -m pytest test/services/test_wx_channel_benchmark_import.py \
+  test/services/test_benchmark_topic_catalog.py \
+  test/services/test_health_content.py -q --basetemp .tmp\\pytest-wx-fix3-final
+
+274 passed, 1 skipped in 0.79s
+```

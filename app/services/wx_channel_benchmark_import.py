@@ -351,7 +351,7 @@ def _number(value: Any, label: str) -> int | float:
             raise WxChannelImportError(label) from None
     if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
         raise WxChannelImportError(label)
-    return value
+    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _source_fingerprint(
@@ -362,10 +362,10 @@ def _source_fingerprint(
         or ""
     )
     return (
-        _safety_shadow(record.title),
-        _safety_shadow(author),
+        record.title,
+        author,
         record.duration,
-        _safety_shadow(record.abstract_topic),
+        record.abstract_topic,
     )
 
 
