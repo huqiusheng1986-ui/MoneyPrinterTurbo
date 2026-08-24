@@ -65,9 +65,23 @@ class BenchmarkCatalog:
 def _require_text(value: Any, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise CatalogValidationError(field)
-    if _MEDIA_LOCATION.search(value):
+    if contains_media_location(value):
         raise CatalogValidationError("media URL")
     return value.strip()
+
+
+def contains_media_location(value: str) -> bool:
+    """Detect media locations after removing Unicode format-control evasion."""
+    return _MEDIA_LOCATION.search(_media_safety_shadow(value)) is not None
+
+
+def _media_safety_shadow(value: str) -> str:
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    return "".join(
+        character
+        for character in normalized
+        if unicodedata.category(character) not in {"Cc", "Cf"}
+    )
 
 
 def _require_number(value: Any, field: str) -> int | float:

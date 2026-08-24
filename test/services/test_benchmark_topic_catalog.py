@@ -115,6 +115,22 @@ def test_load_rejects_media_urls_and_rank_excludes_medical_red_risk_topics(
 
 
 @pytest.mark.parametrize(
+    "media_location",
+    ("ｈｔｔｐｓ://media.example.test/clip.mp4", "h\u200bttps://media.example.test/clip.mp4"),
+)
+def test_load_rejects_unicode_normalized_media_locations(
+    tmp_path: Path, media_location: str
+) -> None:
+    """Catches full-width and format-control URL evasion in retained catalog text."""
+    catalog_path = _write(
+        tmp_path / "unicode-media.json", _catalog([_topic(abstract_topic=media_location)])
+    )
+
+    with pytest.raises(CatalogValidationError, match="media URL"):
+        load_benchmark_catalog(catalog_path)
+
+
+@pytest.mark.parametrize(
     "field",
     ("title", "duration", "abstract_topic", "source_label", "observed_at"),
 )

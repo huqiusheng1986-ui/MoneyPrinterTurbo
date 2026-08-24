@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 from pathlib import Path
+import traceback
 
 import pytest
 
@@ -43,11 +44,13 @@ def test_import_json_sanitizes_public_metadata_and_converts_through_catalog(
 
     assert imported.catalog.topics[0].title == "晚餐后散步的日常记录"
     assert imported.catalog.topics[0].public_metric == 128
-    assert imported.records[0].public_id == hashlib.sha256(
+    assert imported.records[0].public_id_sha256 == hashlib.sha256(
         b"wx-channel-public-id-v1:wx-video-42"
     ).hexdigest()
     assert imported.records[0].comment_count == 1
     assert imported.records[0].source_label == "本地 wx_channel 导出（已脱敏）"
+    assert "public_id" not in imported.to_dict()["records"][0]
+    assert "public_id_sha256" in imported.to_dict()["records"][0]
 
 
 def test_import_csv_aggregates_comment_counts_and_removes_duplicate_public_ids(
@@ -178,5 +181,142 @@ def test_import_rejects_records_that_fail_the_catalog_safety_gate(tmp_path: Path
     """Catches bypassing Task 1's no-media catalog validation during conversion."""
     export = _write_json(tmp_path / "export.json", [_record(title="s3://media.test/video")])
 
-    with pytest.raises(WxChannelImportError, match="catalog"):
+    with pytest.raises(WxChannelImportError, match="unsafe retained text"):
         import_wx_channel_export(export)
+
+
+@pytest.mark.parametrize(
+    ("changes", "secret"),
+    (
+        ({"like_count": "Bearer raw-conversion-secret"}, "Bearer raw-conversion-secret"),
+        (
+            {"comments": None, "comment_count": "Bearer raw-comment-secret"},
+            "Bearer raw-comment-secret",
+        ),
+    ),
+)
+def test_import_conversion_errors_do_not_chain_raw_input_into_tracebacks_or_logs(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    changes: dict[str, object],
+    secret: str,
+) -> None:
+    """Catches a conversion cause leaking a token when an application logs the error."""
+    export = _write_json(tmp_path / "malformed.json", [_record(**changes)])
+
+    with pytest.raises(WxChannelImportError) as raised:
+        import_wx_channel_export(export)
+    rendered_traceback = "".join(traceback.format_exception(raised.value))
+    with caplog.at_level(logging.ERROR):
+        logging.getLogger("wx-channel-import-test").exception("sanitized import failure", exc_info=raised.value)
+
+    assert secret not in rendered_traceback
+    assert secret not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (
+        ("title", "ｈｔｔｐｓ://media.example.test/clip"),
+        ("duration", "ｈｔｔｐｓ://media.example.test/clip"),
+        ("description", "h\u200bttps://media.example.test/clip"),
+        ("observed_at", "ｈｔｔｐｓ://media.example.test/clip"),
+    ),
+)
+def test_import_rejects_normalized_url_evasion_in_every_retained_text_field(
+    tmp_path: Path, field: str, value: str
+) -> None:
+    """Catches full-width or format-control URL evasion before catalog conversion."""
+    export = _write_json(tmp_path / "unicode-url.json", [_record(**{field: value})])
+
+    with pytest.raises(WxChannelImportError, match="unsafe retained text"):
+        import_wx_channel_export(export)
+
+
+def test_import_rejects_formula_leading_retained_csv_cells(tmp_path: Path) -> None:
+    """Catches spreadsheet formulas surviving the local CSV import boundary."""
+    export = tmp_path / "formula.csv"
+    with export.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=(
+                "video_id",
+                "title",
+                "duration",
+                "like_count",
+                "description",
+                "observed_at",
+            ),
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "video_id": "formula-id",
+                "title": " =HYPERLINK(\"https://evil.test\")",
+                "duration": "00:46",
+                "like_count": "8",
+                "description": "日常观察",
+                "observed_at": "2026-08-24T16:00:00+08:00",
+            }
+        )
+
+    with pytest.raises(WxChannelImportError, match="formula"):
+        import_wx_channel_export(export)
+
+
+def test_import_rejects_conflicting_duplicate_source_snapshots(tmp_path: Path) -> None:
+    """Catches one source ID being silently assigned incompatible public metadata."""
+    export = _write_json(
+        tmp_path / "conflict.json",
+        [_record(), _record(title="冲突的标题", author="different-author")],
+    )
+
+    with pytest.raises(WxChannelImportError, match="conflicting duplicate"):
+        import_wx_channel_export(export)
+
+
+def test_import_duplicate_snapshot_counts_are_idempotent_but_comment_rows_aggregate(
+    tmp_path: Path,
+) -> None:
+    """Catches duplicate snapshots inflating aggregates while collapsing distinct comment rows."""
+    snapshot = _record(comments=None, comment_count=7)
+    comment_a = _record(comments=None, commenter_id="comment-a")
+    comment_b = _record(comments=None, commenter_id="comment-b")
+    export = _write_json(
+        tmp_path / "duplicates.json",
+        [snapshot, snapshot, comment_a, comment_a, comment_b],
+    )
+
+    imported = import_wx_channel_export(export)
+
+    assert len(imported.records) == 1
+    assert imported.records[0].comment_count == 7
+
+
+def test_import_rejects_symlinked_export_and_reference_files(tmp_path: Path) -> None:
+    """Catches using symlinks to escape the explicit export directory boundary."""
+    export = _write_json(tmp_path / "real.json", [_record()])
+    export_link = tmp_path / "export-link.json"
+    reference = tmp_path / "real-reference.txt"
+    reference.write_text("reference", encoding="utf-8")
+    reference_link = tmp_path / "reference-link.txt"
+    try:
+        export_link.symlink_to(export)
+        reference_link.symlink_to(reference)
+    except OSError:
+        pytest.skip("symlink creation is unavailable in this test environment")
+    reference_export = _write_json(
+        tmp_path / "reference-export.json", [_record(reference_file=reference_link.name)]
+    )
+
+    with pytest.raises(WxChannelImportError, match="symlink"):
+        import_wx_channel_export(export_link)
+    with pytest.raises(WxChannelImportError, match="symlink"):
+        import_wx_channel_export(reference_export)
+
+
+@pytest.mark.parametrize("path", (Path(r"\\.\NUL.json"), Path("export.json:alternate")))
+def test_import_rejects_windows_device_and_ads_path_syntax(path: Path) -> None:
+    """Catches Windows device names and alternate data streams before filesystem access."""
+    with pytest.raises(WxChannelImportError, match="Windows path"):
+        import_wx_channel_export(path)

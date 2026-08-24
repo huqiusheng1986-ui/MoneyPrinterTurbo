@@ -16,14 +16,25 @@ from pathlib import Path
 import tempfile
 from typing import Any, Iterable, Mapping
 from urllib.parse import urlparse
+import unicodedata
 
-from app.services.benchmark_topic_catalog import BenchmarkCatalog, CatalogValidationError, load_benchmark_catalog
+from app.services.benchmark_topic_catalog import (
+    BenchmarkCatalog,
+    CatalogValidationError,
+    contains_media_location,
+    load_benchmark_catalog,
+)
 
 
 _SCHEMA = "wx-channel-sanitized-benchmark-import-v1"
 _SOURCE_LABEL = "本地 wx_channel 导出（已脱敏）"
 _RIGHTS_NOTE = "仅限非公开的结构分析；不得发布、复用或分发参考文件内容。"
 _SUPPORTED_SUFFIXES = frozenset({".json", ".csv"})
+_WINDOWS_RESERVED_NAMES = frozenset(
+    {"con", "prn", "aux", "nul"}
+    | {f"com{index}" for index in range(1, 10)}
+    | {f"lpt{index}" for index in range(1, 10)}
+)
 
 
 class WxChannelImportError(ValueError):
@@ -32,7 +43,7 @@ class WxChannelImportError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class SanitizedBenchmarkRecord:
-    public_id: str
+    public_id_sha256: str
     title: str
     duration: str
     public_metric: int | float
@@ -43,7 +54,7 @@ class SanitizedBenchmarkRecord:
 
     def to_dict(self) -> dict[str, object]:
         return {
-            "public_id": self.public_id,
+            "public_id_sha256": self.public_id_sha256,
             "title": self.title,
             "duration": self.duration,
             "public_metric": self.public_metric,
@@ -80,6 +91,7 @@ def import_wx_channel_export(path: Path) -> SanitizedBenchmarkImport:
     raw_records = _read_records(export_path)
     reference_sha256 = _load_single_reference_hash(export_path.parent, raw_records)
     records = _sanitize_records(raw_records)
+    _reject_live_endpoints(raw_records)
     catalog = _validate_catalog_candidates(records)
     return SanitizedBenchmarkImport(
         records=records,
@@ -92,15 +104,43 @@ def import_wx_channel_export(path: Path) -> SanitizedBenchmarkImport:
 def _validate_export_path(path: Path) -> Path:
     if not isinstance(path, Path) or any(part == ".." for part in path.parts):
         raise WxChannelImportError("path must be an explicit local export")
+    if _has_windows_special_path_syntax(path):
+        raise WxChannelImportError("Windows path syntax is not allowed")
     if path.suffix.lower() not in _SUPPORTED_SUFFIXES:
         raise WxChannelImportError("path must be a JSON or CSV export")
+    if _has_symlink_component(path):
+        raise WxChannelImportError("symlink path is not allowed")
     try:
         resolved = path.resolve(strict=True)
     except OSError as error:
-        raise WxChannelImportError("path cannot be read") from error
+        raise WxChannelImportError("path cannot be read") from None
     if not resolved.is_file():
         raise WxChannelImportError("path must identify a file")
     return resolved
+
+
+def _has_windows_special_path_syntax(path: Path) -> bool:
+    raw_path = str(path).replace("\\", "/")
+    if raw_path.startswith("//./") or raw_path.startswith("//?/"):
+        return True
+    for part in path.parts:
+        trimmed = part.rstrip("\\/")
+        if not trimmed or trimmed == path.drive:
+            continue
+        if ":" in trimmed or trimmed.split(".", 1)[0].casefold() in _WINDOWS_RESERVED_NAMES:
+            return True
+    return False
+
+
+def _has_symlink_component(path: Path) -> bool:
+    candidate = path if path.is_absolute() else Path.cwd() / path
+    while True:
+        if candidate.is_symlink():
+            return True
+        parent = candidate.parent
+        if parent == candidate:
+            return False
+        candidate = parent
 
 
 def _read_records(path: Path) -> list[Mapping[str, Any]]:
@@ -118,8 +158,7 @@ def _read_records(path: Path) -> list[Mapping[str, Any]]:
             with path.open("r", encoding="utf-8", newline="") as handle:
                 records = list(csv.DictReader(handle))
     except (OSError, UnicodeError, json.JSONDecodeError, csv.Error) as error:
-        raise WxChannelImportError("local export") from error
-    _reject_live_endpoints(records)
+        raise WxChannelImportError("local export") from None
     return records
 
 
@@ -127,7 +166,7 @@ def _reject_live_endpoints(values: Any) -> None:
     for value in _walk_values(values):
         if not isinstance(value, str):
             continue
-        parsed = urlparse(value.strip())
+        parsed = urlparse(_safety_shadow(value).strip())
         if parsed.scheme in {"http", "https"}:
             raise WxChannelImportError("live endpoint or Hub URL is not an export")
 
@@ -141,6 +180,15 @@ def _walk_values(value: Any) -> Iterable[Any]:
             yield from _walk_values(nested)
     else:
         yield value
+
+
+def _safety_shadow(value: str) -> str:
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    return "".join(
+        character
+        for character in normalized
+        if unicodedata.category(character) not in {"Cc", "Cf"}
+    )
 
 
 def _load_single_reference_hash(export_parent: Path, records: list[Mapping[str, Any]]) -> str | None:
@@ -157,16 +205,25 @@ def _load_single_reference_hash(export_parent: Path, records: list[Mapping[str, 
         raise WxChannelImportError("reference file")
     name = names.pop()
     candidate = Path(name)
-    if candidate.is_absolute() or any(part == ".." for part in candidate.parts):
+    if (
+        candidate.is_absolute()
+        or any(part == ".." for part in candidate.parts)
+        or _has_windows_special_path_syntax(candidate)
+    ):
         raise WxChannelImportError("reference path")
     try:
-        reference = (export_parent / candidate).resolve(strict=True)
+        unresolved_reference = export_parent / candidate
+        if _has_symlink_component(unresolved_reference):
+            raise WxChannelImportError("reference symlink is not allowed")
+        reference = unresolved_reference.resolve(strict=True)
         reference.relative_to(export_parent.resolve(strict=True))
         if not reference.is_file():
             raise OSError("not a file")
         return _sha256_file(reference)
+    except WxChannelImportError:
+        raise
     except (OSError, ValueError) as error:
-        raise WxChannelImportError("reference path") from error
+        raise WxChannelImportError("reference path") from None
 
 
 def _sha256_file(path: Path) -> str:
@@ -179,23 +236,37 @@ def _sha256_file(path: Path) -> str:
 
 def _sanitize_records(raw_records: list[Mapping[str, Any]]) -> tuple[SanitizedBenchmarkRecord, ...]:
     grouped: dict[str, SanitizedBenchmarkRecord] = {}
-    comment_totals: dict[str, int] = {}
+    fingerprints: dict[str, tuple[str, str, str]] = {}
+    snapshot_comment_counts: dict[str, int] = {}
+    comment_row_keys: dict[str, set[str]] = {}
     for raw_record in raw_records:
         record = _sanitize_record(raw_record)
-        comment_totals[record.public_id] = comment_totals.get(record.public_id, 0) + _comment_count(raw_record)
-        grouped.setdefault(record.public_id, record)
+        public_id = record.public_id_sha256
+        fingerprint = _source_fingerprint(raw_record, record)
+        if public_id in fingerprints and fingerprints[public_id] != fingerprint:
+            raise WxChannelImportError("conflicting duplicate source snapshot")
+        fingerprints[public_id] = fingerprint
+        grouped.setdefault(public_id, record)
+        aggregate_count = _snapshot_comment_count(raw_record)
+        if aggregate_count is not None:
+            snapshot_comment_counts[public_id] = max(
+                snapshot_comment_counts.get(public_id, 0), aggregate_count
+            )
+        comment_row_keys.setdefault(public_id, set()).update(_comment_row_keys(raw_record))
     return tuple(
         SanitizedBenchmarkRecord(
-            public_id=record.public_id,
+            public_id_sha256=record.public_id_sha256,
             title=record.title,
             duration=record.duration,
             public_metric=record.public_metric,
             abstract_topic=record.abstract_topic,
             source_label=record.source_label,
             observed_at=record.observed_at,
-            comment_count=comment_totals[record.public_id],
+            comment_count=max(
+                snapshot_comment_counts.get(public_id, 0), len(comment_row_keys[public_id])
+            ),
         )
-        for record in grouped.values()
+        for public_id, record in grouped.items()
     )
 
 
@@ -203,15 +274,15 @@ def _sanitize_record(raw: Mapping[str, Any]) -> SanitizedBenchmarkRecord:
     source_id = _first_text(raw, "video_id", "videoId", "id", "content_id")
     if source_id is None:
         raise WxChannelImportError("record identifier")
-    title = _first_text(raw, "title")
-    duration = _first_text(raw, "duration")
-    abstract_topic = _first_text(raw, "abstract_topic", "description", "desc")
-    observed_at = _first_text(raw, "observed_at", "observedAt")
+    title = _retained_text(raw, "title")
+    duration = _retained_text(raw, "duration")
+    abstract_topic = _retained_text(raw, "abstract_topic", "description", "desc")
+    observed_at = _retained_text(raw, "observed_at", "observedAt")
     metric = _first_value(raw, "public_metric", "like_count", "likeCount", "likes")
     if None in (title, duration, abstract_topic, observed_at) or metric is None:
         raise WxChannelImportError("record public metadata")
     return SanitizedBenchmarkRecord(
-        public_id=hashlib.sha256(f"wx-channel-public-id-v1:{source_id}".encode("utf-8")).hexdigest(),
+        public_id_sha256=hashlib.sha256(f"wx-channel-public-id-v1:{source_id}".encode("utf-8")).hexdigest(),
         title=title,
         duration=duration,
         public_metric=_number(metric, "public metric"),
@@ -229,6 +300,15 @@ def _first_text(raw: Mapping[str, Any], *keys: str) -> str | None:
     return value.strip()
 
 
+def _retained_text(raw: Mapping[str, Any], *keys: str) -> str | None:
+    value = _first_text(raw, *keys)
+    if value is not None and (value.lstrip().startswith(("=", "+", "-", "@"))):
+        raise WxChannelImportError("formula-leading retained CSV cell")
+    if value is not None and contains_media_location(value):
+        raise WxChannelImportError("unsafe retained text")
+    return value
+
+
 def _first_value(raw: Mapping[str, Any], *keys: str) -> Any:
     for key in keys:
         if key in raw and raw[key] is not None:
@@ -240,26 +320,50 @@ def _number(value: Any, label: str) -> int | float:
     if isinstance(value, bool):
         raise WxChannelImportError(label)
     if isinstance(value, str):
+        if value.lstrip().startswith(("=", "+", "-", "@")):
+            raise WxChannelImportError("formula-leading retained CSV cell")
         try:
             value = float(value) if "." in value else int(value)
         except ValueError as error:
-            raise WxChannelImportError(label) from error
+            raise WxChannelImportError(label) from None
     if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
         raise WxChannelImportError(label)
     return value
 
 
-def _comment_count(raw: Mapping[str, Any]) -> int:
-    comments = raw.get("comments")
-    if isinstance(comments, list):
-        return len(comments)
+def _source_fingerprint(raw: Mapping[str, Any], record: SanitizedBenchmarkRecord) -> tuple[str, str, str]:
+    author = (
+        _first_text(raw, "author", "author_name", "authorName", "author_id", "authorId")
+        or ""
+    )
+    return (_safety_shadow(record.title), _safety_shadow(author), record.duration)
+
+
+def _snapshot_comment_count(raw: Mapping[str, Any]) -> int | None:
     value = _first_value(raw, "comment_count", "commentCount")
     if value is not None:
         parsed = _number(value, "comment count")
         if isinstance(parsed, float) and not parsed.is_integer():
             raise WxChannelImportError("comment count")
         return int(parsed)
-    return 1 if _first_text(raw, "commenter_id", "commenterId") is not None else 0
+    return None
+
+
+def _comment_row_keys(raw: Mapping[str, Any]) -> set[str]:
+    comments = raw.get("comments")
+    if isinstance(comments, list):
+        return {_transient_comment_key(comment) for comment in comments}
+    commenter_id = _first_text(raw, "commenter_id", "commenterId")
+    if commenter_id is None:
+        return set()
+    return {_transient_comment_key(commenter_id)}
+
+
+def _transient_comment_key(value: Any) -> str:
+    encoded = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _validate_catalog_candidates(records: tuple[SanitizedBenchmarkRecord, ...]) -> BenchmarkCatalog:
@@ -286,4 +390,4 @@ def _validate_catalog_candidates(records: tuple[SanitizedBenchmarkRecord, ...]) 
         finally:
             temporary_path.unlink(missing_ok=True)
     except (OSError, CatalogValidationError) as error:
-        raise WxChannelImportError("catalog validation") from error
+        raise WxChannelImportError("catalog validation") from None

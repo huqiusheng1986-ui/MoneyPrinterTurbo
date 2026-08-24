@@ -65,3 +65,64 @@ it does not infer an export directory.  Path traversal is rejected for both
 the supplied lexical path and an export-relative reference file.  This permits
 normal user-selected local exports without granting access to a path named by
 the export itself.
+
+## Fix round 1: review findings
+
+### Root-cause evidence
+
+The focused RED run added regression cases and produced 13 expected failures.
+They established four boundary causes: `int()`/`float()` conversion errors were
+chained into the public exception; URL matching did not normalize full-width
+characters; duplicate source records summed every count; and target-path
+resolution could hide a symlink or Windows special syntax.
+
+### Changes
+
+- All caught untrusted conversion, read, reference, and catalog exceptions now
+  use `from None`, so an exception traceback safe for application logging has
+  no raw source value in its cause chain.
+- Added NFKC/casefold safety shadows which remove control and format characters.
+  The adapter checks every retained text input before catalog conversion, and
+  Task 1's catalog validator uses the same shadow before media-location
+  detection.
+- Rejected formula-leading retained values, Windows ADS/device/reserved-name
+  syntax, and all symlink components on export or reference paths.
+- Records with the same hashed source ID must share a title/author/duration
+  fingerprint. Aggregate snapshot counts use the maximum, while unique raw
+  comment rows are counted through transient hashes only; neither identifier
+  nor hash reaches the result.
+- Renamed the serialized record key and model property to `public_id_sha256`,
+  matching the policy template.
+
+### TDD evidence
+
+```text
+RED: pytest test/services/test_wx_channel_benchmark_import.py \
+  test/services/test_benchmark_topic_catalog.py -q \
+  --basetemp .tmp\\pytest-wx-fix-red
+
+13 failed, 43 passed, 1 skipped
+
+GREEN: pytest test/services/test_wx_channel_benchmark_import.py \
+  test/services/test_benchmark_topic_catalog.py -q \
+  --basetemp .tmp\\pytest-wx-fix-green-2
+
+56 passed, 1 skipped
+```
+
+The skipped test creates export/reference symlinks. Windows denied symlink
+creation in this environment, so that test remains an executable regression
+case for environments where symlink creation is available; the implementation
+uses `Path.is_symlink()` before resolving either path.
+
+### Fix-round final verification
+
+```text
+python -m py_compile app/services/wx_channel_benchmark_import.py \
+  app/services/benchmark_topic_catalog.py
+python -m pytest test/services/test_wx_channel_benchmark_import.py \
+  test/services/test_benchmark_topic_catalog.py \
+  test/services/test_health_content.py -q --basetemp .tmp\\pytest-wx-fix-final-2
+
+262 passed, 1 skipped in 0.75s
+```
