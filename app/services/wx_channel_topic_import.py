@@ -74,6 +74,9 @@ _CONTENT_KEYS = frozenset(
         "authorname",
     }
 )
+_RECORD_WRAPPER_KEYS = frozenset(
+    {"data", "list", "items", "records", "videos", "result", "results", "payload"}
+)
 _MAX_JSON_NESTING = 64
 
 
@@ -215,7 +218,12 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
     visited: set[int] = set()
 
     def walk(
-        value: Any, *, is_row_candidate: bool, depth: int
+        value: Any,
+        *,
+        is_row_candidate: bool,
+        inside_content_record: bool,
+        explicit_record_container: bool,
+        depth: int,
     ) -> Iterable[Any]:
         if depth > _MAX_JSON_NESTING:
             if is_row_candidate:
@@ -226,7 +234,13 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
                 return
             visited.add(id(value))
             for item in value:
-                yield from walk(item, is_row_candidate=True, depth=depth + 1)
+                yield from walk(
+                    item,
+                    is_row_candidate=True,
+                    inside_content_record=inside_content_record,
+                    explicit_record_container=explicit_record_container,
+                    depth=depth + 1,
+                )
             return
         if not isinstance(value, Mapping):
             if is_row_candidate:
@@ -237,32 +251,65 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
         visited.add(id(value))
         normalized_keys = {_field_name(key) for key in value}
         nested_values = [
-            nested
-            for nested in value.values()
+            (key, nested)
+            for key, nested in value.items()
             if isinstance(nested, (list, Mapping))
         ]
-        is_content_record = bool(normalized_keys & _CONTENT_KEYS)
+        has_strong_identity = _has_strong_video_identity(normalized_keys)
+        is_content_record = bool(normalized_keys & _CONTENT_KEYS) and (
+            not inside_content_record
+            or explicit_record_container
+            or has_strong_identity
+        )
         is_leaf_metadata_record = not nested_values and bool(
             normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS)
+        ) and (
+            not inside_content_record
+            or explicit_record_container
+            or has_strong_identity
         )
         if is_content_record or is_leaf_metadata_record:
             yield value
         if nested_values:
-            for nested in nested_values:
+            for key, nested in nested_values:
+                child_key = _field_name(key)
                 yield from walk(
                     nested,
-                    # A recognized record may have structured author/comment
-                    # details. Traverse them for any nested real records, but
-                    # do not turn an author-only child into another row.
                     is_row_candidate=is_row_candidate and not is_content_record,
+                    inside_content_record=inside_content_record or is_content_record,
+                    # Wrapper status propagates through non-record containers
+                    # only. Once a topic record is reached, comments/detail
+                    # objects need their own wrapper or strong video identity.
+                    explicit_record_container=(
+                        child_key in _RECORD_WRAPPER_KEYS
+                        or (explicit_record_container and not is_content_record)
+                    ),
                     depth=depth + 1,
                 )
-        elif is_row_candidate and not (is_content_record or is_leaf_metadata_record):
+        elif (
+            is_row_candidate
+            and not (is_content_record or is_leaf_metadata_record)
+            and not (inside_content_record and not explicit_record_container)
+        ):
             yield value
 
-    for value in walk(payload, is_row_candidate=False, depth=0):
+    for value in walk(
+        payload,
+        is_row_candidate=False,
+        inside_content_record=False,
+        explicit_record_container=False,
+        depth=0,
+    ):
         row_number += 1
         yield row_number, value
+
+
+def _has_strong_video_identity(keys: set[str]) -> bool:
+    """Require more than a comment/detail field below an emitted topic."""
+    if "videoid" in keys:
+        return True
+    has_content = bool(keys & {"title", "desc", "description"})
+    return ("id" in keys and has_content) or (bool(keys & {"url", "link"}) and has_content)
 
 
 @dataclass(slots=True)

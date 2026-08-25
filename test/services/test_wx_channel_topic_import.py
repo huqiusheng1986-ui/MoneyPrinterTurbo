@@ -252,6 +252,46 @@ def test_import_descends_past_timestamp_and_engagement_containers_without_duplic
     assert all(record.title is not None for record in result.records)
 
 
+def test_import_does_not_promote_comment_or_detail_children_but_keeps_deep_video_list(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "record-children.json"
+    export.write_text(
+        json.dumps(
+            {
+                "title": "父主题记录",
+                "url": "https://channels.weixin.qq.com/parent",
+                "comments": [
+                    {"author": "评论作者", "text": "评论内容"},
+                    {"detail": {"desc": "评论片段"}},
+                ],
+                "metadata": {"author": "详情作者", "desc": "详情摘要"},
+                "data": {
+                    "list": [
+                        {
+                            "payload": {
+                                "title": "深层独立视频",
+                                "url": "https://channels.weixin.qq.com/deep-video",
+                            }
+                        }
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [(record.title, record.original_url) for record in result.records] == [
+        ("父主题记录", "https://channels.weixin.qq.com/parent"),
+        ("深层独立视频", "https://channels.weixin.qq.com/deep-video"),
+    ]
+    serialized = result.to_json()
+    for child_text in ("评论作者", "评论内容", "评论片段", "详情作者", "详情摘要"):
+        assert child_text not in serialized
+
+
 def test_cli_output_failure_has_stable_path_free_error(tmp_path: Path) -> None:
     output_directory = tmp_path / "existing-directory"
     output_directory.mkdir()
