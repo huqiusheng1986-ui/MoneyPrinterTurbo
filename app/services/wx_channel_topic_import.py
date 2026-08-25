@@ -277,13 +277,10 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
                     nested,
                     is_row_candidate=is_row_candidate and not is_content_record,
                     inside_content_record=inside_content_record or is_content_record,
-                    # Wrapper status propagates through non-record containers
-                    # only. Once a topic record is reached, comments/detail
-                    # objects need their own wrapper or strong video identity.
-                    explicit_record_container=(
-                        child_key in _RECORD_WRAPPER_KEYS
-                        or (explicit_record_container and not is_content_record)
-                    ),
+                    # A wrapper only privileges its direct value/list entries.
+                    # Arbitrary descendants need their own wrapper or a strong
+                    # video identity, so comments/detail cannot inherit it.
+                    explicit_record_container=child_key in _RECORD_WRAPPER_KEYS,
                     depth=depth + 1,
                 )
         elif (

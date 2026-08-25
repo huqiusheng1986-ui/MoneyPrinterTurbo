@@ -292,6 +292,62 @@ def test_import_does_not_promote_comment_or_detail_children_but_keeps_deep_video
         assert child_text not in serialized
 
 
+def test_import_does_not_promote_comments_below_explicit_data_wrapper(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "data-comments.json"
+    export.write_text(
+        json.dumps(
+            {
+                "title": "parent",
+                "url": "https://channels.weixin.qq.com/p",
+                "data": {
+                    "comments": [
+                        {"author": "leaked commenter", "text": "comment text"}
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [(record.title, record.author) for record in result.records] == [
+        ("parent", None)
+    ]
+    assert "leaked commenter" not in result.to_json()
+
+
+def test_import_keeps_weak_record_directly_in_arbitrarily_nested_video_collection(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "deep-video-collection.json"
+    export.write_text(
+        json.dumps(
+            {
+                "title": "父主题",
+                "url": "https://channels.weixin.qq.com/parent",
+                "data": {
+                    "archive": {
+                        "unexpected": {
+                            "videos": [{"title": "深层集合视频", "author": "公开视频作者"}]
+                        }
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [(record.title, record.author) for record in result.records] == [
+        ("父主题", None),
+        ("深层集合视频", "公开视频作者"),
+    ]
+
+
 def test_cli_output_failure_has_stable_path_free_error(tmp_path: Path) -> None:
     output_directory = tmp_path / "existing-directory"
     output_directory.mkdir()
