@@ -74,9 +74,7 @@ _CONTENT_KEYS = frozenset(
         "authorname",
     }
 )
-_RECORD_WRAPPER_KEYS = frozenset(
-    {"data", "list", "items", "records", "videos", "result", "results", "payload"}
-)
+_EXPLICIT_VIDEO_COLLECTION_KEYS = frozenset({"videos"})
 _MAX_JSON_NESTING = 64
 
 
@@ -221,8 +219,8 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
         value: Any,
         *,
         is_row_candidate: bool,
-        inside_content_record: bool,
-        explicit_record_container: bool,
+        direct_export_entry: bool,
+        explicit_video_collection: bool,
         depth: int,
     ) -> Iterable[Any]:
         if depth > _MAX_JSON_NESTING:
@@ -237,8 +235,8 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
                 yield from walk(
                     item,
                     is_row_candidate=True,
-                    inside_content_record=inside_content_record,
-                    explicit_record_container=explicit_record_container,
+                    direct_export_entry=direct_export_entry,
+                    explicit_video_collection=explicit_video_collection,
                     depth=depth + 1,
                 )
             return
@@ -255,20 +253,28 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
             for key, nested in value.items()
             if isinstance(nested, (list, Mapping))
         ]
-        has_strong_identity = _has_strong_video_identity(normalized_keys)
-        is_content_record = bool(normalized_keys & _CONTENT_KEYS) and (
-            not inside_content_record
-            or explicit_record_container
+        has_strong_identity = _has_strong_video_identity(value)
+        has_safe_collection_identity = (
+            explicit_video_collection and _has_safe_weak_video_identity(value)
+        )
+        can_be_record = (
+            direct_export_entry
             or has_strong_identity
+            or has_safe_collection_identity
+        )
+        is_content_record = bool(normalized_keys & _CONTENT_KEYS) and (
+            can_be_record
         )
         is_leaf_metadata_record = not nested_values and bool(
             normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS)
-        ) and (
-            not inside_content_record
-            or explicit_record_container
-            or has_strong_identity
+        ) and can_be_record
+        is_malformed_row = (
+            is_row_candidate
+            and bool(normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS))
+            and not _has_usable_public_metadata(value)
         )
-        if is_content_record or is_leaf_metadata_record:
+        emits_row = is_content_record or is_leaf_metadata_record or is_malformed_row
+        if emits_row:
             yield value
         if nested_values:
             for key, nested in nested_values:
@@ -276,37 +282,63 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
                 yield from walk(
                     nested,
                     is_row_candidate=is_row_candidate and not is_content_record,
-                    inside_content_record=inside_content_record or is_content_record,
-                    # A wrapper only privileges its direct value/list entries.
-                    # Arbitrary descendants need their own wrapper or a strong
-                    # video identity, so comments/detail cannot inherit it.
-                    explicit_record_container=child_key in _RECORD_WRAPPER_KEYS,
+                    direct_export_entry=False,
+                    # Only a semantically explicit video collection may admit
+                    # a weak direct entry, and that entry still needs multiple
+                    # usable public signals. Generic data/result wrappers and
+                    # arbitrary descendants require a strong video identity.
+                    explicit_video_collection=(
+                        child_key in _EXPLICIT_VIDEO_COLLECTION_KEYS
+                    ),
                     depth=depth + 1,
                 )
         elif (
             is_row_candidate
-            and not (is_content_record or is_leaf_metadata_record)
-            and not (inside_content_record and not explicit_record_container)
+            and not emits_row
+            and can_be_record
         ):
             yield value
 
     for value in walk(
         payload,
         is_row_candidate=False,
-        inside_content_record=False,
-        explicit_record_container=False,
+        direct_export_entry=True,
+        explicit_video_collection=False,
         depth=0,
     ):
         row_number += 1
         yield row_number, value
 
 
-def _has_strong_video_identity(keys: set[str]) -> bool:
-    """Require more than a comment/detail field below an emitted topic."""
-    if "videoid" in keys:
+def _has_strong_video_identity(record: Mapping[str, Any]) -> bool:
+    """Recognize an independent video-shaped identity from actual values."""
+    if _text(_lookup(record, "video_id", "videoid")) is not None:
         return True
-    has_content = bool(keys & {"title", "desc", "description"})
-    return ("id" in keys and has_content) or (bool(keys & {"url", "link"}) and has_content)
+    content = _text(_lookup(record, "title", "desc", "description"))
+    if content is None:
+        return False
+    identifier = _text(_lookup(record, "id"))
+    url = _text(_lookup(record, "share_url", "shareurl", "url", "link"))
+    return identifier is not None or url is not None
+
+
+def _has_safe_weak_video_identity(record: Mapping[str, Any]) -> bool:
+    """Allow weak entries in ``videos`` only with two complementary signals."""
+    signals = (
+        _text(_lookup(record, "title", "desc", "description")),
+        _author(record),
+        _safe_url(_lookup(record, "share_url", "shareurl", "url", "link")),
+    )
+    return sum(signal is not None for signal in signals) >= 2
+
+
+def _has_usable_public_metadata(record: Mapping[str, Any]) -> bool:
+    """Mirror row acceptance when deciding whether to report a malformed row."""
+    try:
+        _normalize_row(record, "", "")
+    except _RowError:
+        return False
+    return True
 
 
 @dataclass(slots=True)

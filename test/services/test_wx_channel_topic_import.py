@@ -319,6 +319,117 @@ def test_import_does_not_promote_comments_below_explicit_data_wrapper(
     assert "leaked commenter" not in result.to_json()
 
 
+def test_import_does_not_promote_author_comment_directly_in_data_list(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "data-list-comment.json"
+    export.write_text(
+        json.dumps(
+            {
+                "title": "parent",
+                "url": "https://channels.weixin.qq.com/p",
+                "data": [{"author": "commenter", "text": "comment"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [(record.title, record.author) for record in result.records] == [
+        ("parent", None)
+    ]
+    assert "commenter" not in result.to_json()
+
+
+def test_import_does_not_promote_author_metadata_directly_in_data_mapping(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "data-mapping-metadata.json"
+    export.write_text(
+        json.dumps(
+            {
+                "title": "parent",
+                "url": "https://channels.weixin.qq.com/p",
+                "data": {"author": "metadata author"},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [(record.title, record.author) for record in result.records] == [
+        ("parent", None)
+    ]
+    assert "metadata author" not in result.to_json()
+
+
+@pytest.mark.parametrize("wrapper", ("data", "result"))
+def test_import_generic_wrapper_requires_strong_video_identity(
+    tmp_path: Path, wrapper: str
+) -> None:
+    export = tmp_path / f"{wrapper}-identity.json"
+    export.write_text(
+        json.dumps(
+            {
+                wrapper: [
+                    {"author": "wrapper metadata"},
+                    {
+                        "title": "real video",
+                        "url": "https://channels.weixin.qq.com/real-video",
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [(record.title, record.original_url) for record in result.records] == [
+        ("real video", "https://channels.weixin.qq.com/real-video")
+    ]
+    assert "wrapper metadata" not in result.to_json()
+
+
+def test_import_requires_safe_weak_identity_in_explicit_video_collection(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "video-collection-identity.json"
+    export.write_text(
+        json.dumps(
+            {
+                "title": "parent",
+                "url": "https://channels.weixin.qq.com/p",
+                "videos": [
+                    {"author": "author only"},
+                    {"desc": "description only"},
+                    {"title": "title only"},
+                    {"url": "https://channels.weixin.qq.com/url-only"},
+                    {"title": "safe video", "author": "safe author"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [(record.title, record.author) for record in result.records] == [
+        ("parent", None),
+        ("safe video", "safe author"),
+    ]
+    serialized = result.to_json()
+    for unsafe_value in (
+        "author only",
+        "description only",
+        "title only",
+        "url-only",
+    ):
+        assert unsafe_value not in serialized
+
+
 def test_import_keeps_weak_record_directly_in_arbitrarily_nested_video_collection(
     tmp_path: Path,
 ) -> None:
