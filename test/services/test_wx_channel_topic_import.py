@@ -215,6 +215,43 @@ def test_import_finds_record_in_arbitrarily_named_nested_json_wrapper(tmp_path: 
     assert result.records[0].original_url == "https://channels.weixin.qq.com/deep"
 
 
+def test_import_descends_past_timestamp_and_engagement_containers_without_duplicates(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "metadata-containers.json"
+    export.write_text(
+        json.dumps(
+            {
+                "timestamp": 1724476800,
+                "data": {
+                    "title": "时间容器内的真实记录",
+                    "url": "https://channels.weixin.qq.com/timestamp-record",
+                },
+                "aggregate": {
+                    "like_count": 999,
+                    "list": [
+                        {
+                            "payload": {
+                                "title": "互动容器内的真实记录",
+                                "url": "https://channels.weixin.qq.com/engagement-record",
+                            }
+                        }
+                    ],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [(record.title, record.original_url) for record in result.records] == [
+        ("时间容器内的真实记录", "https://channels.weixin.qq.com/timestamp-record"),
+        ("互动容器内的真实记录", "https://channels.weixin.qq.com/engagement-record"),
+    ]
+    assert all(record.title is not None for record in result.records)
+
+
 def test_cli_output_failure_has_stable_path_free_error(tmp_path: Path) -> None:
     output_directory = tmp_path / "existing-directory"
     output_directory.mkdir()

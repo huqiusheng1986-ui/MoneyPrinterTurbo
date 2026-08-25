@@ -62,6 +62,18 @@ _ENGAGEMENT_KEYS = frozenset(
 _TIME_KEYS = frozenset(
     {"createdat", "publishtime", "timestamp", "time"}
 )
+_CONTENT_KEYS = frozenset(
+    {
+        "videoid",
+        "title",
+        "desc",
+        "description",
+        "url",
+        "link",
+        "author",
+        "authorname",
+    }
+)
 _MAX_JSON_NESTING = 64
 
 
@@ -224,22 +236,28 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
             return
         visited.add(id(value))
         normalized_keys = {_field_name(key) for key in value}
-        if normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS):
-            yield value
-            return
         nested_values = [
             nested
             for nested in value.values()
             if isinstance(nested, (list, Mapping))
         ]
+        is_content_record = bool(normalized_keys & _CONTENT_KEYS)
+        is_leaf_metadata_record = not nested_values and bool(
+            normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS)
+        )
+        if is_content_record or is_leaf_metadata_record:
+            yield value
         if nested_values:
             for nested in nested_values:
                 yield from walk(
                     nested,
-                    is_row_candidate=is_row_candidate,
+                    # A recognized record may have structured author/comment
+                    # details. Traverse them for any nested real records, but
+                    # do not turn an author-only child into another row.
+                    is_row_candidate=is_row_candidate and not is_content_record,
                     depth=depth + 1,
                 )
-        elif is_row_candidate:
+        elif is_row_candidate and not (is_content_record or is_leaf_metadata_record):
             yield value
 
     for value in walk(payload, is_row_candidate=False, depth=0):
