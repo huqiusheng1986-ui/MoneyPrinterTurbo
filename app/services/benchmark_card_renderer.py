@@ -40,6 +40,14 @@ ORIGINAL_PALETTE = {
     "sage": "#78917C",
     "ink": "#263638",
 }
+EDITORIAL_PALETTE = {
+    "cream": "#EFEFEB",
+    "deep_teal": "#111111",
+    "coral": "#C94F45",
+    "mustard": "#B8A25A",
+    "sage": "#71817C",
+    "ink": "#090909",
+}
 ALLOWED_TRANSITIONS = frozenset({"cut", "fade", "slow_scale"})
 DEFAULT_STYLE_PATH = (
     Path(__file__).resolve().parents[2]
@@ -109,6 +117,7 @@ class CardStyle:
     accent_cycle: tuple[str, ...]
     texture_seed: int
     texture_density: int
+    layout_kind: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,9 +222,18 @@ def load_card_style(path: str | Path = DEFAULT_STYLE_PATH) -> CardStyle:
         raise CardRenderError("无法读取原创卡片样式") from exc
     if not isinstance(payload, dict) or set(payload) != _STYLE_FIELDS:
         raise CardRenderError("原创卡片样式字段不完整")
-    if payload["schema"] != "original-health-card-style-v1":
+    schema = payload["schema"]
+    if schema not in {
+        "original-health-card-style-v1",
+        "benchmark-adjacent-editorial-style-v2",
+    }:
         raise CardRenderError("原创卡片样式schema无效")
-    if payload["brand_name"] != "生活节奏看得见":
+    expected_brand = (
+        "生活节奏看得见"
+        if schema == "original-health-card-style-v1"
+        else "体重节奏研究所"
+    )
+    if payload["brand_name"] != expected_brand:
         raise CardRenderError("卡片品牌必须使用项目原创品牌")
     if _BENCHMARK_ACCOUNT_NAME in json.dumps(payload, ensure_ascii=False):
         raise CardRenderError("卡片样式不得包含基准品牌")
@@ -230,7 +248,12 @@ def load_card_style(path: str | Path = DEFAULT_STYLE_PATH) -> CardStyle:
         name: _require_hex_color(value, f"palette.{name}")
         for name, value in palette_payload.items()
     }
-    if palette != ORIGINAL_PALETTE:
+    expected_palette = (
+        ORIGINAL_PALETTE
+        if schema == "original-health-card-style-v1"
+        else EDITORIAL_PALETTE
+    )
+    if palette != expected_palette:
         raise CardRenderError("卡片必须使用已批准的原创调色板")
     accent_cycle = payload["accent_cycle"]
     if (
@@ -243,7 +266,12 @@ def load_card_style(path: str | Path = DEFAULT_STYLE_PATH) -> CardStyle:
     if (
         not isinstance(texture, dict)
         or set(texture) != {"kind", "seed", "density"}
-        or texture["kind"] != "generated-speckle-v1"
+        or texture["kind"]
+        != (
+            "generated-speckle-v1"
+            if schema == "original-health-card-style-v1"
+            else "generated-paper-grain-v2"
+        )
         or isinstance(texture["seed"], bool)
         or not isinstance(texture["seed"], int)
         or isinstance(texture["density"], bool)
@@ -251,7 +279,12 @@ def load_card_style(path: str | Path = DEFAULT_STYLE_PATH) -> CardStyle:
         or not 0 <= texture["density"] <= 2000
     ):
         raise CardRenderError("生成纹理配置无效")
-    if payload["geometry"] != {"kind": "orbit-ribbon-v1"}:
+    layout_kind = (
+        "orbit-ribbon-v1"
+        if schema == "original-health-card-style-v1"
+        else "editorial-band-diagram-v2"
+    )
+    if payload["geometry"] != {"kind": layout_kind}:
         raise CardRenderError("原创几何配置无效")
     return CardStyle(
         brand_name=payload["brand_name"],
@@ -259,6 +292,7 @@ def load_card_style(path: str | Path = DEFAULT_STYLE_PATH) -> CardStyle:
         accent_cycle=tuple(accent_cycle),
         texture_seed=texture["seed"],
         texture_density=texture["density"],
+        layout_kind=layout_kind,
     )
 
 
@@ -331,7 +365,11 @@ def _draw_generated_background(
 ) -> None:
     draw.rectangle((0, 0, *CANVAS_SIZE), fill=style.palette["cream"])
     random_source = random.Random(style.texture_seed + sequence * 104729)
-    texture_colors = ("#E8D9BE", "#FAF1DF", "#D9CBAF")
+    texture_colors = (
+        ("#D5D5D0", "#F8F8F4", "#C7C7C2")
+        if style.layout_kind == "editorial-band-diagram-v2"
+        else ("#E8D9BE", "#FAF1DF", "#D9CBAF")
+    )
     for _ in range(style.texture_density):
         x = random_source.randrange(CANVAS_SIZE[0])
         y = random_source.randrange(CANVAS_SIZE[1])
@@ -340,11 +378,108 @@ def _draw_generated_background(
             (x - radius, y - radius, x + radius, y + radius),
             fill=random_source.choice(texture_colors),
         )
+    if style.layout_kind == "editorial-band-diagram-v2":
+        draw.rectangle((0, 72, 1080, 205), fill=style.palette["deep_teal"])
+        return
     accent = style.palette[style.accent_cycle[(sequence - 1) % len(style.accent_cycle)]]
     draw.rounded_rectangle((-90, 1260, 290, 2020), radius=190, fill=accent)
     draw.arc((710, -170, 1210, 330), 12, 228, fill=style.palette["deep_teal"], width=22)
     draw.ellipse((860, 1450, 1005, 1595), outline=accent, width=18)
     draw.line((780, 1640, 1000, 1640), fill=style.palette["deep_teal"], width=8)
+
+
+def _draw_editorial_diagram(
+    draw: ImageDraw.ImageDraw, style: CardStyle, sequence: int
+) -> None:
+    """Draw a deterministic original micro-diagram without external assets."""
+    accent = style.palette[style.accent_cycle[(sequence - 1) % len(style.accent_cycle)]]
+    ink = style.palette["deep_teal"]
+    center_x, center_y = 540, 490
+    draw.rounded_rectangle((400, 330, 680, 610), radius=28, fill="#FAFAF7", outline=ink, width=5)
+    if sequence % 3 == 1:
+        draw.line((455, 540, 625, 540), fill=ink, width=8)
+        for index, height in enumerate((60, 105, 78, 135)):
+            x = 465 + index * 42
+            draw.rounded_rectangle((x, 540 - height, x + 25, 540), radius=8, fill=accent)
+        draw.line((465, 505, 600, 400), fill=ink, width=7)
+    elif sequence % 3 == 2:
+        draw.ellipse((455, 395, 625, 565), outline=ink, width=8)
+        draw.arc((475, 415, 605, 545), 210, 505, fill=accent, width=25)
+        draw.line((540, 480, 595, 435), fill=ink, width=8)
+    else:
+        draw.line((450, 470, 630, 470), fill=ink, width=8)
+        draw.line((540, 390, 540, 550), fill=ink, width=8)
+        draw.ellipse((420, 430, 500, 510), fill=accent, outline=ink, width=5)
+        draw.ellipse((580, 430, 660, 510), fill="#FAFAF7", outline=ink, width=5)
+    draw.ellipse((center_x - 9, center_y - 9, center_x + 9, center_y + 9), fill=ink)
+
+
+def _render_editorial_card(
+    brief: RewriteBrief,
+    output_path: Path,
+    style: CardStyle,
+    sequence: int,
+) -> RenderedCard:
+    card = brief.cards[sequence - 1]
+    accent = style.palette[style.accent_cycle[(sequence - 1) % len(style.accent_cycle)]]
+    image = Image.new("RGB", CANVAS_SIZE, style.palette["cream"])
+    draw = ImageDraw.Draw(image)
+    _draw_generated_background(image, draw, style, sequence)
+    text_boxes: dict[str, tuple[int, int, int, int]] = {}
+    sections = ("体重趋势", "饮食线索", "生活节奏", "风险提醒")
+    for index, label in enumerate(sections):
+        left = 90 + index * 225
+        text_boxes[f"section_{index}"] = _draw_fitted_text(
+            draw, label, (left, 105, left + 200, 165),
+            font_name="MicrosoftYaHeiNormal.ttc", max_size=28, min_size=22,
+            fill="#F4F4F0", spacing=4,
+        )
+        if index < 3:
+            draw.line((left + 212, 108, left + 212, 162), fill="#8A8A86", width=3)
+    _draw_editorial_diagram(draw, style, sequence)
+    text_boxes["claim"] = _draw_fitted_text(
+        draw, card.claim, (90, 670, 990, 1050),
+        font_name="MicrosoftYaHeiBold.ttc", max_size=82, min_size=44,
+        fill=style.palette["ink"], spacing=26,
+    )
+    text_boxes["english_label"] = _draw_fitted_text(
+        draw, "WEIGHT TREND NOTE", (180, 1060, 900, 1135),
+        font_name="BeVietnamPro-Bold.ttf", max_size=32, min_size=24,
+        fill="#60605D", spacing=6,
+    )
+    text_boxes["brand"] = _draw_fitted_text(
+        draw, style.brand_name, (220, 1300, 860, 1385),
+        font_name="MicrosoftYaHeiBold.ttc", max_size=34, min_size=27,
+        fill=style.palette["deep_teal"], spacing=6,
+    )
+    text_boxes["note"] = _draw_fitted_text(
+        draw, "看长期变化，不被单次数字带走", (155, 1400, 925, 1490),
+        font_name="MicrosoftYaHeiNormal.ttc", max_size=29, min_size=23,
+        fill=style.palette["ink"], spacing=6,
+    )
+    evidence = brief.evidence[card.evidence_index]
+    text_boxes["source"] = _draw_fitted_text(
+        draw, f"证据核验 · {evidence.publisher}", (160, 1630, 920, 1710),
+        font_name="MicrosoftYaHeiNormal.ttc", max_size=25, min_size=20,
+        fill="#4B4B48", spacing=6,
+    )
+    text_boxes["sequence"] = _draw_fitted_text(
+        draw, f"{sequence:02d} / {len(brief.cards):02d}", (400, 1715, 680, 1765),
+        font_name="BeVietnamPro-Bold.ttf", max_size=27, min_size=22,
+        fill=style.palette["deep_teal"], spacing=4,
+    )
+    safe_left, safe_top, safe_right, safe_bottom = SAFE_TEXT_REGION
+    if any(
+        left < safe_left or top < safe_top or right > safe_right or bottom > safe_bottom
+        for left, top, right, bottom in text_boxes.values()
+    ):
+        raise CardRenderError("卡片文字超出安全区域")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output_path, format="PNG", optimize=False, compress_level=9)
+    return RenderedCard(
+        path=output_path, sequence=sequence, claim=card.claim, accent=accent,
+        text_boxes=MappingProxyType(text_boxes), sha256=_sha256(output_path),
+    )
 
 
 def _render_one_card(
@@ -353,6 +488,8 @@ def _render_one_card(
     style: CardStyle,
     sequence: int,
 ) -> RenderedCard:
+    if style.layout_kind == "editorial-band-diagram-v2":
+        return _render_editorial_card(brief, output_path, style, sequence)
     card = brief.cards[sequence - 1]
     accent = style.palette[style.accent_cycle[(sequence - 1) % len(style.accent_cycle)]]
     image = Image.new("RGB", CANVAS_SIZE, style.palette["cream"])

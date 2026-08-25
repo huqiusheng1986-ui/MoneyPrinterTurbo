@@ -1,0 +1,100 @@
+{
+  "evidence": [
+    {
+      "checked_at": "2026-08-24T00:00:00+00:00",
+      "checked_by": "codex-evidence-precheck",
+      "human_medical_review_required": true,
+      "medical_review_receipt": {
+        "receipt_id": "MED-20260825-HQS-002",
+        "review_subject_sha256": "89cff713cbc8f3387c3905bdb64fb6133a719acb8d8fba1233e176e2c4020834",
+        "reviewed_at": "2026-08-25T12:16:01+08:00",
+        "reviewer": "胡秋生"
+      },
+      "medical_review_status": "approved",
+      "published_at": "2024-07-26",
+      "publisher": "Cleveland Clinic",
+      "source_kind": "independent_authority",
+      "source_snapshot": "日与日之间出现几磅变化很常见。短时起伏常与体液潴留有关。食物消化与胃肠内容物会影响临时读数。日常作息变化也可能影响临时读数。连续数日或数周形成的走向通常比单次读数更有解释力。无法解释且幅度很大的变化应寻求医疗评估。",
+      "source_snapshot_hash": "4fbda9f46611f9bb097b0fa5c93cc09a9c49cd33021c2ab2ba4358a0c0e9c06e",
+      "supporting_passages": [
+        "日与日之间出现几磅变化很常见。",
+        "短时起伏常与体液潴留有关。",
+        "食物消化与胃肠内容物会影响临时读数。",
+        "日常作息变化也可能影响临时读数。",
+        "连续数日或数周形成的走向通常比单次读数更有解释力。",
+        "无法解释且幅度很大的变化应寻求医疗评估。"
+      ],
+      "title": "7 Possible Reasons Why Your Weight Fluctuates",
+      "url": "https://health.clevelandclinic.org/weight-fluctuations",
+      "verification_status": "verified"
+    },
+    {
+      "checked_at": "2026-08-24T00:00:00+00:00",
+      "checked_by": "codex-evidence-precheck",
+      "human_medical_review_required": true,
+      "medical_review_receipt": {
+        "receipt_id": "MED-20260825-HQS-002",
+        "review_subject_sha256": "89cff713cbc8f3387c3905bdb64fb6133a719acb8d8fba1233e176e2c4020834",
+        "reviewed_at": "2026-08-25T12:16:01+08:00",
+        "reviewer": "胡秋生"
+      },
+      "medical_review_status": "approved",
+      "published_at": "2017-07-04",
+      "publisher": "Physiological Reports / PubMed Central",
+      "source_kind": "independent_authority",
+      "source_snapshot": "两周内的体重变化与身体总水分及非脂肪组织变化密切相关。",
+      "source_snapshot_hash": "793e3402832fa3cfcdcda5cca4c5765636eccf4d8512442e5150b592968d7945",
+      "supporting_passages": [
+        "两周内的体重变化与身体总水分及非脂肪组织变化密切相关。"
+      ],
+      "title": "Composition of two-week change in body weight under unrestricted free-living conditions",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5506524/",
+      "verification_status": "verified"
+    }
+  ],
+  "items": [
+    {
+      "claim": "一次称重只反映当下的身体总重量。",
+      "evidence_index": 0,
+      "supporting_passage": "日与日之间出现几磅变化很常见。"
+    },
+    {
+      "claim": "两周研究观察到短期体重变化与身体总水分变化密切相关。",
+      "evidence_index": 1,
+      "supporting_passage": "两周内的体重变化与身体总水分及非脂肪组织变化密切相关。"
+    },
+    {
+      "claim": "食物消化和胃肠内容物会影响当天读数。",
+      "evidence_index": 0,
+      "supporting_passage": "食物消化与胃肠内容物会影响临时读数。"
+    },
+    {
+      "claim": "日常作息变化可能带来临时波动。",
+      "evidence_index": 0,
+      "supporting_passage": "日常作息变化也可能影响临时读数。"
+    },
+    {
+      "claim": "连续数日的走向比单次数字更值得观察。",
+      "evidence_index": 0,
+      "supporting_passage": "连续数日或数周形成的走向通常比单次读数更有解释力。"
+    },
+    {
+      "claim": "无法解释的大幅变化应交给专业人员评估。",
+      "evidence_index": 0,
+      "supporting_passage": "无法解释且幅度很大的变化应寻求医疗评估。"
+    }
+  ],
+  "public_title": "秤上的突然变化先别急着下结论",
+  "schema": "benchmark-rewrite-brief-render-input-v1",
+  "target_duration_seconds": 49,
+  "topic": {
+    "abstract_topic": "短期体重上涨不等于脂肪增加",
+    "duration": "01:15",
+    "duration_seconds": 75,
+    "observed_at": "2026-08-24T17:16:55+08:00",
+    "public_metric": 92,
+    "risk_flags": [],
+    "source_label": "微信视频号公开账号页面",
+    "title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！"
+  }
+}
