@@ -25,13 +25,10 @@ def test_import_json_normalizes_nested_export_deduplicates_and_reports_bad_rows(
     assert record.author == "生活观察员"
     assert record.published_at == "2024-08-24T05:20:00+00:00"
     assert dict(record.engagement) == {"comments": 38, "likes": 12300}
-    assert record.original_url == "https://channels.weixin.qq.com/pages/example?scene=1"
+    assert record.original_url == "https://channels.weixin.qq.com/pages/example"
     assert record.source_file == "mixed-export.json"
     assert dict(record.source_evidence)["row_numbers"] == (1, 2)
-    assert {issue.code for issue in result.issues} == {
-        "row_not_object",
-        "row_has_no_public_metadata",
-    }
+    assert {issue.code for issue in result.issues} == {"row_not_object"}
 
 
 def test_import_csv_keeps_available_fields_and_never_serializes_sensitive_input() -> None:
@@ -43,7 +40,7 @@ def test_import_csv_keeps_available_fields_and_never_serializes_sensitive_input(
     assert first.author == "健康笔记"
     assert first.published_at == "2026-08-24T09:30:00"
     assert dict(first.engagement) == {"comments": 1, "likes": 2}
-    assert first.original_url == "https://channels.weixin.qq.com/pages/csv?scene=2"
+    assert first.original_url == "https://channels.weixin.qq.com/pages/csv"
     serialized = result.to_json()
     assert "private-cookie" not in serialized
     assert "hidden" not in serialized
@@ -118,3 +115,121 @@ def test_cli_writes_normalized_json_without_disclosing_source_path(tmp_path: Pat
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload["schema"] == "wx-channel-topic-import-v1"
     assert str(FIXTURES.parent) not in output.read_text(encoding="utf-8")
+
+
+def test_import_removes_all_url_queries_including_signed_credential_variants(
+    tmp_path: Path,
+) -> None:
+    export = tmp_path / "signed.json"
+    export.write_text(
+        json.dumps(
+            [
+                {
+                    "title": "公开题目",
+                    "url": (
+                        "https://channels.weixin.qq.com/a?sig=abc&pass_ticket=def"
+                        "&ticket=ghi&scene=1"
+                    ),
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert result.records[0].original_url == "https://channels.weixin.qq.com/a"
+    serialized = result.to_json()
+    for secret in ("abc", "def", "ghi"):
+        assert secret not in serialized
+
+
+@pytest.mark.parametrize(
+    "url",
+    (
+        "http://localhost./private",
+        "http://printer.local/private",
+        "http://192.168.1.3/private",
+        "http://127.0.0.1/private",
+        "http://[::1]/private",
+        "http://[::ffff:127.0.0.1]/private",
+        "http://[fe80::1]/private",
+    ),
+)
+def test_import_rejects_non_public_network_urls(tmp_path: Path, url: str) -> None:
+    export = tmp_path / "private-url.json"
+    export.write_text(json.dumps([{"title": "题目", "url": url}]), encoding="utf-8")
+
+    result = import_wx_channel_topic_export(export)
+
+    assert result.records[0].original_url is None
+    assert url not in result.to_json()
+
+
+def test_import_keeps_distinct_engagement_only_rows(tmp_path: Path) -> None:
+    export = tmp_path / "engagement-only.json"
+    export.write_text(json.dumps([{"like_count": 1}, {"like_count": 2}]), encoding="utf-8")
+
+    result = import_wx_channel_topic_export(export)
+
+    assert [dict(record.engagement) for record in result.records] == [
+        {"likes": 1},
+        {"likes": 2},
+    ]
+    assert [dict(record.source_evidence)["row_numbers"] for record in result.records] == [
+        (1,),
+        (2,),
+    ]
+
+
+def test_import_finds_record_in_arbitrarily_named_nested_json_wrapper(tmp_path: Path) -> None:
+    export = tmp_path / "arbitrary-nesting.json"
+    export.write_text(
+        json.dumps(
+            {
+                "unrelated_wrapper": {
+                    "another_level": [
+                        {
+                            "result": {
+                                "title": "深层题目",
+                                "authorName": "公开作者",
+                                "url": "https://channels.weixin.qq.com/deep?ticket=secret",
+                            }
+                        }
+                    ]
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = import_wx_channel_topic_export(export)
+
+    assert len(result.records) == 1
+    assert result.records[0].title == "深层题目"
+    assert result.records[0].author == "公开作者"
+    assert result.records[0].original_url == "https://channels.weixin.qq.com/deep"
+
+
+def test_cli_output_failure_has_stable_path_free_error(tmp_path: Path) -> None:
+    output_directory = tmp_path / "existing-directory"
+    output_directory.mkdir()
+    process = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "app.services.wx_channel_topic_import",
+            str(FIXTURES / "links.txt"),
+            "--output",
+            str(output_directory),
+        ],
+        cwd=Path(__file__).parents[2],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert process.returncode == 3
+    assert process.stderr == "error: output write failed\n"
+    assert "Traceback" not in process.stderr
+    assert str(tmp_path) not in process.stderr

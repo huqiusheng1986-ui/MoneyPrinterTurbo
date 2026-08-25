@@ -13,12 +13,14 @@ import csv
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+import ipaddress
 import json
 import math
 from pathlib import Path
 import re
+import sys
 from typing import Any, Iterable, Mapping
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit
 
 
 _SCHEMA = "wx-channel-topic-import-v1"
@@ -38,12 +40,29 @@ _ROW_KEYS = frozenset(
         "author_name",
     }
 )
-_NESTED_LIST_KEYS = ("videos", "records", "items", "data", "list", "rows")
-_SENSITIVE_QUERY_KEY = re.compile(
-    r"(?:token|secret|signature|sign|key|auth|cookie|session|credential|password)",
-    re.IGNORECASE,
+_ENGAGEMENT_KEYS = frozenset(
+    {
+        "likecount",
+        "likes",
+        "likenum",
+        "commentcount",
+        "comments",
+        "commentnum",
+        "favoritecount",
+        "collectcount",
+        "favorites",
+        "sharecount",
+        "shares",
+        "forwardcount",
+        "viewcount",
+        "playcount",
+        "views",
+    }
 )
-_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+_TIME_KEYS = frozenset(
+    {"createdat", "publishtime", "timestamp", "time"}
+)
+_MAX_JSON_NESTING = 64
 
 
 class WxChannelTopicImportError(ValueError):
@@ -113,7 +132,10 @@ def import_wx_channel_topic_export(path: str | Path) -> WxChannelTopicImport:
     """
     source = _validate_export_path(Path(path))
     raw_rows, read_issues = _read_rows(source)
-    source_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
+    try:
+        source_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
+    except OSError:
+        raise WxChannelTopicImportError("export cannot be read") from None
     records: dict[tuple[str, ...], _MutableRecord] = {}
     issues = list(read_issues)
     for row_number, raw in raw_rows:
@@ -123,7 +145,7 @@ def import_wx_channel_topic_export(path: str | Path) -> WxChannelTopicImport:
             issues.append(ImportIssue(row_number, error.code))
             continue
         record.row_numbers.append(row_number)
-        key = _dedupe_key(record, identifier)
+        key = _dedupe_key(record, identifier, row_number)
         existing = records.get(key)
         records[key] = record if existing is None else existing.merge(record)
     return WxChannelTopicImport(
@@ -176,34 +198,53 @@ def _read_rows(path: Path) -> tuple[list[tuple[int, Any]], tuple[ImportIssue, ..
 
 
 def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
-    """Yield likely video objects despite harmless wrapper nesting."""
+    """Yield record-shaped JSON objects through arbitrary bounded nesting."""
     row_number = 0
-    queue: list[tuple[Any, bool]] = [(payload, False)]
-    while queue:
-        value, is_row_candidate = queue.pop(0)
+    visited: set[int] = set()
+
+    def walk(
+        value: Any, *, is_row_candidate: bool, depth: int
+    ) -> Iterable[Any]:
+        if depth > _MAX_JSON_NESTING:
+            if is_row_candidate:
+                yield None
+            return
         if isinstance(value, list):
-            queue[0:0] = [(item, True) for item in value]
-            continue
+            if id(value) in visited:
+                return
+            visited.add(id(value))
+            for item in value:
+                yield from walk(item, is_row_candidate=True, depth=depth + 1)
+            return
         if not isinstance(value, Mapping):
             if is_row_candidate:
-                row_number += 1
-                yield row_number, value
-            continue
+                yield value
+            return
+        if id(value) in visited:
+            return
+        visited.add(id(value))
         normalized_keys = {_field_name(key) for key in value}
-        if normalized_keys & _ROW_KEYS:
-            row_number += 1
-            yield row_number, value
-            continue
-        nested_values: list[Any] = []
-        for key in _NESTED_LIST_KEYS:
-            nested = _lookup(value, key)
-            if isinstance(nested, (list, Mapping)):
-                nested_values.append(nested)
+        if normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS):
+            yield value
+            return
+        nested_values = [
+            nested
+            for nested in value.values()
+            if isinstance(nested, (list, Mapping))
+        ]
         if nested_values:
-            queue.extend((nested, is_row_candidate) for nested in nested_values)
+            for nested in nested_values:
+                yield from walk(
+                    nested,
+                    is_row_candidate=is_row_candidate,
+                    depth=depth + 1,
+                )
         elif is_row_candidate:
-            row_number += 1
-            yield row_number, value
+            yield value
+
+    for value in walk(payload, is_row_candidate=False, depth=0):
+        row_number += 1
+        yield row_number, value
 
 
 @dataclass(slots=True)
@@ -369,34 +410,61 @@ def _safe_url(value: Any) -> str | None:
         return None
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         return None
-    if parsed.username or parsed.password or parsed.hostname.casefold() in _LOCAL_HOSTS:
+    if parsed.username or parsed.password or not _is_public_host(parsed.hostname):
         return None
-    query = urlencode(
-        [pair for pair in parse_qsl(parsed.query, keep_blank_values=True) if not _SENSITIVE_QUERY_KEY.search(pair[0])],
-        doseq=True,
-    )
-    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, query, ""))
+    # wx_channel exports can carry ephemeral signed download credentials under
+    # many names.  Keep only the stable public URL path; preserving any query
+    # parameter is an unnecessary disclosure risk.
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
 
 
-def _dedupe_key(record: _MutableRecord, identifier: str | None) -> tuple[str, ...]:
+def _is_public_host(hostname: str) -> bool:
+    host = hostname.rstrip(".").casefold()
+    if (
+        not host
+        or host == "localhost"
+        or host.endswith((".localhost", ".local", ".internal", ".lan", ".home"))
+    ):
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        # A single-label host is normally a local resolver name.  Do not rely
+        # on DNS (or make a network request) to determine whether it is public.
+        return "." in host
+    return address.is_global
+
+
+def _dedupe_key(
+    record: _MutableRecord, identifier: str | None, row_number: int
+) -> tuple[str, ...]:
     if identifier:
         return ("id", identifier.casefold())
     if record.original_url:
         return ("url", record.original_url.casefold())
-    return (
-        "metadata",
+    metadata_key = (
         _normalized(record.title),
         _normalized(record.author),
         record.published_at or "",
     )
+    if any(metadata_key):
+        return ("metadata", *metadata_key)
+    # Engagement alone identifies neither a video nor an account.  Retaining
+    # such rows separately prevents accidental data loss during import.
+    return ("row", str(row_number))
 
 
 def _normalized(value: str | None) -> str:
     return "" if value is None else "".join(value.casefold().split())
 
 
+class _SafeArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        self.exit(2, "error: invalid command\n")
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
+    parser = _SafeArgumentParser(
         description="Import a local wx_channel JSON, CSV, or TXT export without network access."
     )
     parser.add_argument("export", type=Path, help="local export file")
@@ -404,13 +472,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         result = import_wx_channel_topic_export(args.export)
-    except WxChannelTopicImportError as error:
-        parser.error(str(error))
-    payload = result.to_json()
-    if args.output:
-        args.output.write_text(payload + "\n", encoding="utf-8")
-    else:
+        payload = result.to_json()
+    except Exception:
+        sys.stderr.write("error: invalid export\n")
+        return 2
+    if not args.output:
         print(payload)
+        return 0
+    try:
+        args.output.write_text(payload + "\n", encoding="utf-8")
+    except (OSError, UnicodeError):
+        sys.stderr.write("error: output write failed\n")
+        return 3
     return 0
 
 
