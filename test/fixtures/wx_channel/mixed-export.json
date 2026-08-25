@@ -1,0 +1,26 @@
+{
+  "data": {
+    "videos": [
+      {
+        "id": "wx-001",
+        "title": "晚饭后散步的三个观察",
+        "author": {"nickname": "生活观察员"},
+        "createdAt": 1724476800,
+        "likeCount": "1.2w",
+        "commentCount": 38,
+        "url": "https://channels.weixin.qq.com/pages/example?token=private&scene=1",
+        "key": "must-not-emit"
+      },
+      {
+        "id": "wx-001",
+        "title": "晚饭后散步的三个观察",
+        "author": {"nickname": "生活观察员"},
+        "createdAt": 1724476800,
+        "likeCount": 12300,
+        "url": "https://channels.weixin.qq.com/pages/example?token=other&scene=1"
+      },
+      "not an object",
+      {"unexpected": ["shape"]}
+    ]
+  }
+}
