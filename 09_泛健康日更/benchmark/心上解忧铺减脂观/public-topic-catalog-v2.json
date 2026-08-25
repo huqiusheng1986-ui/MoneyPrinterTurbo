@@ -1,0 +1,26 @@
+{
+  "schema": "benchmark-complete-topic-catalog-v1",
+  "target_account": "心上解忧铺减脂观",
+  "advertised_total": 77,
+  "advertised_total_evidence": {"kind": "account_page_claim", "observed_at": "2026-08-25T00:00:00+08:00"},
+  "collected_count": 15,
+  "is_complete": false,
+  "topics": [
+    {"source_topic_id": "topic-seed-01", "raw_title": "减肥的黄金40天要来了！为什么三伏天是减脂的黄金期？", "normalized_title": "减肥的黄金40天要来了!为什么三伏天是减脂的黄金期?", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-02", "raw_title": "减肥减到多少算成功？看这4个指标就够了", "normalized_title": "减肥减到多少算成功?看这4个指标就够了", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-03", "raw_title": "体脂率科学下降的正确顺序？", "normalized_title": "体脂率科学下降的正确顺序?", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-04", "raw_title": "减肥必看，4个容易长胖的时间点！", "normalized_title": "减肥必看,4个容易长胖的时间点!", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-05", "raw_title": "偶尔摆烂，才是长期减脂的关键！", "normalized_title": "偶尔摆烂,才是长期减脂的关键!", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-06", "raw_title": "决定减肥前最应该做的是什么？", "normalized_title": "决定减肥前最应该做的是什么?", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-07", "raw_title": "减肥时比起掉秤，那些微小的坚持更应该被看见！", "normalized_title": "减肥时比起掉秤,那些微小的坚持更应该被看见!", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-08", "raw_title": "少吃也瘦不下来？", "normalized_title": "少吃也瘦不下来?", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-09", "raw_title": "减肥体重下降变慢时，才是你真正变瘦的开始！", "normalized_title": "减肥体重下降变慢时,才是你真正变瘦的开始!", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-10", "raw_title": "减肥一定是要饿，怎样的饿才是正确的？", "normalized_title": "减肥一定是要饿,怎样的饿才是正确的?", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-11", "raw_title": "减肥的几个真相！", "normalized_title": "减肥的几个真相!", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-12", "raw_title": "十个易胖的小习惯", "normalized_title": "十个易胖的小习惯", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-13", "raw_title": "减肥时是体重秤的变化重要，还是围度变化重要？", "normalized_title": "减肥时是体重秤的变化重要,还是围度变化重要?", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-14", "raw_title": "减肥时想要减掉2斤的纯脂肪到底需要多长时间？", "normalized_title": "减肥时想要减掉2斤的纯脂肪到底需要多长时间?", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]},
+    {"source_topic_id": "topic-seed-15", "raw_title": "减重时多久不吃东西才会开始消耗脂肪？", "normalized_title": "减重时多久不吃东西才会开始消耗脂肪?", "observation_kind": "seed_observation", "source_evidence": [{"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}]}
+  ],
+  "duplicate_audit": []
+}
