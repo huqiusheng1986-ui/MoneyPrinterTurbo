@@ -1,0 +1,54 @@
+{
+  "schema": "benchmark-card-timing-v1",
+  "total_duration_seconds": 49,
+  "cards": [
+    {
+      "sequence": 1,
+      "file": "cards/card-01.png",
+      "start_seconds": 0.0,
+      "end_seconds": 8.167,
+      "duration_seconds": 8.167,
+      "transition": "cut"
+    },
+    {
+      "sequence": 2,
+      "file": "cards/card-02.png",
+      "start_seconds": 8.167,
+      "end_seconds": 16.333,
+      "duration_seconds": 8.166,
+      "transition": "fade"
+    },
+    {
+      "sequence": 3,
+      "file": "cards/card-03.png",
+      "start_seconds": 16.333,
+      "end_seconds": 24.5,
+      "duration_seconds": 8.167,
+      "transition": "slow_scale"
+    },
+    {
+      "sequence": 4,
+      "file": "cards/card-04.png",
+      "start_seconds": 24.5,
+      "end_seconds": 32.667,
+      "duration_seconds": 8.167,
+      "transition": "cut"
+    },
+    {
+      "sequence": 5,
+      "file": "cards/card-05.png",
+      "start_seconds": 32.667,
+      "end_seconds": 40.833,
+      "duration_seconds": 8.166,
+      "transition": "fade"
+    },
+    {
+      "sequence": 6,
+      "file": "cards/card-06.png",
+      "start_seconds": 40.833,
+      "end_seconds": 49.0,
+      "duration_seconds": 8.167,
+      "transition": "slow_scale"
+    }
+  ]
+}

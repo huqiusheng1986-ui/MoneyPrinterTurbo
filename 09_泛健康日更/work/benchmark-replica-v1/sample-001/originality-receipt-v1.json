@@ -3,7 +3,7 @@
   "algorithm_version": "2",
   "approved": true,
   "benchmark_text_count": 3,
-  "canonical_rewrite_brief_sha256": "ed6d7b30d84c6231be49f22647b3f3fa09e715e9c4a54fad3a3499a6d96b4a5b",
+  "canonical_rewrite_brief_sha256": "a0cc1f1c7f9e5a87e95ae8f52258176e5e9dd6c3614486bbbf1211ce786734c4",
   "checked_by": "codex-originality-precheck",
   "normalized_comparison_text_sha256s": [
     "51be94d646c56e55d062dc0943c28fee5af1101fa216c3769413f6cace519ad5",

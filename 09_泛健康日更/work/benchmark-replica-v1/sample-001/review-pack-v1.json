@@ -1,49 +1,141 @@
 {
   "artifacts": [
     {
-      "bytes": 3611,
+      "bytes": 4514,
       "path": "medical-evidence-receipt-v1.json",
-      "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14"
+      "sha256": "4da0e213ce5215336b8b126f5f93c95b429fedf37cf4832dd101c875515f9d01"
     },
     {
       "bytes": 973,
       "path": "originality-receipt-v1.json",
+      "sha256": "4800487b5a945a2dee427ff98cb657e45e2e3d44de04081319dea288caec3e0b"
+    },
+    {
+      "bytes": 3611,
+      "path": "prior-state/medical-evidence-receipt-v1.json",
+      "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14"
+    },
+    {
+      "bytes": 973,
+      "path": "prior-state/originality-receipt-v1.json",
       "sha256": "d4521dd1ecd010f1b0d40383b12640ffa91325d6026999703d6b547152510e08"
     },
     {
+      "bytes": 227,
+      "path": "prior-state/review-pack-manifest-v1.json",
+      "sha256": "46e1aca0ebeba27aba5ac08d21e6ea5fa1271eec27c02b3e0bc07ddbded9193a"
+    },
+    {
+      "bytes": 2129,
+      "path": "prior-state/review-pack-v1.json",
+      "sha256": "f3b35f6ecfdb7bd37bfdb9c78fc66c05fd1c036554fc63379b489216eb56a7cd"
+    },
+    {
       "bytes": 4195,
-      "path": "rewrite-brief-v1.json",
+      "path": "prior-state/rewrite-brief-v1.json",
       "sha256": "f6e490b4f4c5f0ebc1ca20e53884486d056ebfba878c6d581f2d000c644297b1"
+    },
+    {
+      "bytes": 928,
+      "path": "prior-state/selection-receipt-v1.json",
+      "sha256": "603c84c14f86cbc7627a6567f401b1960328396bd4f9d8de177150539e1cdfa5"
+    },
+    {
+      "bytes": 99054,
+      "path": "render/cards/card-01.png",
+      "sha256": "e0a3b45e10e588b7bcafffc95fd57d806d9d98d9e0658febc0773a4e969f6756"
+    },
+    {
+      "bytes": 129216,
+      "path": "render/cards/card-02.png",
+      "sha256": "f490edfb08f6da2e10cd1f47e3831dac4b71f70773948d5838954652e302a814"
+    },
+    {
+      "bytes": 113392,
+      "path": "render/cards/card-03.png",
+      "sha256": "a31aca412a7e9f5b8fe3de965e97a08c0405b7d00941278fe18fbc70989f0867"
+    },
+    {
+      "bytes": 98601,
+      "path": "render/cards/card-04.png",
+      "sha256": "8d2e771235740abfbe15e2e62b48437baf265be8dc383da4df4a08b3056cd651"
+    },
+    {
+      "bytes": 110397,
+      "path": "render/cards/card-05.png",
+      "sha256": "ce4210909ba8b9ce06488e0b0bab62c21716827c4a5c70aa5bf462adb2ea1020"
+    },
+    {
+      "bytes": 110929,
+      "path": "render/cards/card-06.png",
+      "sha256": "48a0e1b7ed20121957506c4897626897f2d977add4a3a0e318651c24585fa037"
+    },
+    {
+      "bytes": 2857326,
+      "path": "render/draft.mp4",
+      "sha256": "8027d7b9173eecb5fd209b39c2dd3d68476b1ab1fe63fa97820efc33be071bb9"
+    },
+    {
+      "bytes": 2768,
+      "path": "render/render-receipt-v1.json",
+      "sha256": "92ee1fe70c30840eebe87ffe98b7bb9b312a880b9d31d465d924c3540f3df706"
+    },
+    {
+      "bytes": 1225,
+      "path": "render/timing-v1.json",
+      "sha256": "065342b95385bd88c6074b611c3a4602ee4f2ffeb615341e27c894374a8fed71"
+    },
+    {
+      "bytes": 5109,
+      "path": "rewrite-brief-v1.json",
+      "sha256": "a026881933c6c4178747dbd0dbb6d6af64183d2a24a28b2d5ed4fed78b79fe58"
     },
     {
       "bytes": 928,
       "path": "selection-receipt-v1.json",
       "sha256": "603c84c14f86cbc7627a6567f401b1960328396bd4f9d8de177150539e1cdfa5"
+    },
+    {
+      "bytes": 1774,
+      "path": "transition-history-v1.json",
+      "sha256": "26db0c8feb1aa391e1def37df3ca48cc74835d6ebc6d0f2672e034dab3820388"
     }
   ],
   "automatic_publishing": false,
   "card_count": 6,
-  "draft": null,
+  "draft": {
+    "bytes": 2857326,
+    "duration_seconds": 49.0,
+    "fps": 24.0,
+    "height": 1920,
+    "path": "render/draft.mp4",
+    "sha256": "8027d7b9173eecb5fd209b39c2dd3d68476b1ab1fe63fa97820efc33be071bb9",
+    "width": 1080
+  },
   "failures": [],
   "medical_evidence_receipt": {
-    "bytes": 3611,
+    "bytes": 4514,
     "path": "medical-evidence-receipt-v1.json",
-    "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14",
-    "status": "pending_human_review"
+    "sha256": "4da0e213ce5215336b8b126f5f93c95b429fedf37cf4832dd101c875515f9d01",
+    "status": "approved"
   },
   "originality_receipt": {
     "approved": true,
     "bytes": 973,
     "path": "originality-receipt-v1.json",
-    "sha256": "d4521dd1ecd010f1b0d40383b12640ffa91325d6026999703d6b547152510e08"
+    "sha256": "4800487b5a945a2dee427ff98cb657e45e2e3d44de04081319dea288caec3e0b"
   },
   "public_title": "秤上的突然变化先别急着下结论",
   "publication_capability": "not_implemented",
-  "render_receipt": null,
-  "request_sha256": "e95fb3ba6228cefc00d9f29d8d5e0e3344dd4ce73a902181305d183130fa5fc7",
-  "review_lifecycle": "pending_created",
+  "render_receipt": {
+    "bytes": 2768,
+    "path": "render/render-receipt-v1.json",
+    "sha256": "92ee1fe70c30840eebe87ffe98b7bb9b312a880b9d31d465d924c3540f3df706"
+  },
+  "request_sha256": "70885a4161fdc07a7eca349cd2b8bb4e1105137cad9369b577a0cea324f9ed9e",
+  "review_lifecycle": "pending_upgrade",
   "review_tasks": [
-    "human_medical_review",
+    "final_editorial_review",
     "rights_and_originality_review",
     "manual_publish_decision_outside_this_pipeline"
   ],
@@ -58,6 +150,11 @@
     "source_label": "微信视频号公开账号页面",
     "title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！"
   },
-  "status": "pending_human_review",
-  "transition_history": null
+  "status": "draft_ready_for_human_review",
+  "transition_history": {
+    "bytes": 1774,
+    "path": "transition-history-v1.json",
+    "sha256": "26db0c8feb1aa391e1def37df3ca48cc74835d6ebc6d0f2672e034dab3820388",
+    "transition_count": 1
+  }
 }
