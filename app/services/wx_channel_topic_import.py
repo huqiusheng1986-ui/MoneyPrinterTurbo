@@ -429,10 +429,48 @@ def _is_public_host(hostname: str) -> bool:
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
+        address = _legacy_ipv4_address(host)
+        if address is not None:
+            return address.is_global
         # A single-label host is normally a local resolver name.  Do not rely
         # on DNS (or make a network request) to determine whether it is public.
         return "." in host
     return address.is_global
+
+
+def _legacy_ipv4_address(host: str) -> ipaddress.IPv4Address | None:
+    """Recognize obsolete numeric IPv4 spellings before treating them as DNS."""
+    pieces = host.split(".")
+    if not 1 <= len(pieces) <= 4:
+        return None
+    values: list[int] = []
+    try:
+        for piece in pieces:
+            if not piece:
+                return None
+            base = 16 if piece.casefold().startswith("0x") else 8 if piece.startswith("0") and len(piece) > 1 else 10
+            values.append(int(piece, base))
+    except ValueError:
+        return None
+    try:
+        if len(values) == 1:
+            encoded = values[0]
+        elif len(values) == 2 and values[0] <= 0xFF and values[1] <= 0xFFFFFF:
+            encoded = (values[0] << 24) | values[1]
+        elif (
+            len(values) == 3
+            and values[0] <= 0xFF
+            and values[1] <= 0xFF
+            and values[2] <= 0xFFFF
+        ):
+            encoded = (values[0] << 24) | (values[1] << 16) | values[2]
+        elif len(values) == 4 and all(value <= 0xFF for value in values):
+            encoded = sum(value << (8 * (3 - index)) for index, value in enumerate(values))
+        else:
+            return None
+        return ipaddress.IPv4Address(encoded)
+    except ipaddress.AddressValueError:
+        return None
 
 
 def _dedupe_key(
