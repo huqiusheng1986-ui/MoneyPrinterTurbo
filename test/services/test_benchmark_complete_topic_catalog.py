@@ -521,6 +521,88 @@ def test_yellow_gate_stays_blocked_with_any_self_asserted_registry_or_approval(
     )
 
 
+@pytest.mark.parametrize(
+    "source_title",
+    [
+        "这是一个需要完整复制的原始减脂标题内容",
+        "这份内容需要完整复制原始减脂标题结构",
+    ],
+)
+@pytest.mark.parametrize("replacement_interval", range(3, 7))
+@pytest.mark.parametrize("starts_with_replacement", [False, True])
+def test_rewrite_rejects_near_full_copy_with_regular_replacements(
+    tmp_path: Path,
+    source_title: str,
+    replacement_interval: int,
+    starts_with_replacement: bool,
+) -> None:
+    """Catches periodic substitutions that retain the source wording skeleton."""
+    payload = json.loads(SEED.read_text(encoding="utf-8"))
+    payload["topics"][0]["raw_title"] = source_title
+    payload["topics"][0]["normalized_title"] = source_title
+    catalog_path = tmp_path / "replacement-copy-source.json"
+    catalog_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    catalog = load_complete_topic_catalog(catalog_path)
+    replacement_offset = 0 if starts_with_replacement else replacement_interval - 1
+    copied = "".join(
+        "新" if index % replacement_interval == replacement_offset else character
+        for index, character in enumerate(source_title)
+    )
+    rewrite = _valid_rewrite_payload(catalog.topics[0].source_topic_id)
+    rewrite["rewritten_title"] = copied
+
+    with pytest.raises(CatalogExchangeError, match="rewritten title"):
+        validate_original_adjacent_rewrite(rewrite, catalog=catalog)
+
+
+@pytest.mark.parametrize(
+    ("source_topic_id", "source_text"),
+    [
+        ("topic-seed-11", "减肥的几个真相"),
+        ("topic-seed-12", "十个易胖的小习惯"),
+    ],
+)
+@pytest.mark.parametrize("replacement_interval", range(3, 7))
+def test_rewrite_rejects_short_copy_with_regular_replacements(
+    source_topic_id: str, source_text: str, replacement_interval: int
+) -> None:
+    """Catches periodic substitutions bypassing the short-title thresholds."""
+    catalog = load_complete_topic_catalog(SEED)
+    copied = "".join(
+        "新" if (index + 1) % replacement_interval == 0 else character
+        for index, character in enumerate(source_text)
+    )
+    rewrite = _valid_rewrite_payload(source_topic_id)
+    rewrite["rewritten_title"] = copied
+
+    with pytest.raises(CatalogExchangeError, match="rewritten title"):
+        validate_original_adjacent_rewrite(rewrite, catalog=catalog)
+
+
+@pytest.mark.parametrize(
+    ("source_topic_id", "source_text"),
+    [
+        ("topic-seed-11", "减肥的几个真相"),
+        ("topic-seed-12", "十个易胖的小习惯"),
+    ],
+)
+@pytest.mark.parametrize("insertion_interval", range(2, 7))
+def test_rewrite_rejects_short_copy_with_regular_insertions(
+    source_topic_id: str, source_text: str, insertion_interval: int
+) -> None:
+    """Catches dense filler insertions bypassing the short-title thresholds."""
+    catalog = load_complete_topic_catalog(SEED)
+    copied = "".join(
+        character + ("新" if (index + 1) % insertion_interval == 0 else "")
+        for index, character in enumerate(source_text)
+    )
+    rewrite = _valid_rewrite_payload(source_topic_id)
+    rewrite["rewritten_title"] = copied
+
+    with pytest.raises(CatalogExchangeError, match="rewritten title"):
+        validate_original_adjacent_rewrite(rewrite, catalog=catalog)
+
+
 @pytest.mark.parametrize("insertion_interval", range(2, 7))
 def test_rewrite_rejects_near_full_copy_with_regular_insertions(
     tmp_path: Path, insertion_interval: int
@@ -544,7 +626,16 @@ def test_rewrite_rejects_near_full_copy_with_regular_insertions(
         validate_original_adjacent_rewrite(rewrite, catalog=catalog)
 
 
-def test_rewrite_allows_a_genuinely_different_long_title_on_a_related_theme() -> None:
+@pytest.mark.parametrize(
+    "rewritten_title",
+    [
+        "久坐上班族的周度记录法：用睡眠、精力和腰围复盘生活节奏",
+        "久坐上班族如何用睡眠精力腰围复盘一周生活",
+    ],
+)
+def test_rewrite_allows_a_genuinely_different_long_title_on_a_related_theme(
+    rewritten_title: str,
+) -> None:
     """Catches treating any long title on the same broad theme as a near-copy."""
     catalog = load_complete_topic_catalog(SEED)
     source = next(
@@ -553,11 +644,11 @@ def test_rewrite_allows_a_genuinely_different_long_title_on_a_related_theme() ->
         if topic.raw_title == "减肥时比起掉秤，那些微小的坚持更应该被看见！"
     )
     rewrite = _valid_rewrite_payload(source.source_topic_id)
-    rewrite["rewritten_title"] = "久坐上班族的周度记录法：用睡眠、精力和腰围复盘生活节奏"
+    rewrite["rewritten_title"] = rewritten_title
 
     record = validate_original_adjacent_rewrite(rewrite, catalog=catalog)
 
-    assert record.rewritten_title == rewrite["rewritten_title"]
+    assert record.rewritten_title == rewritten_title
 
 
 def test_rewrite_rejects_an_eight_character_source_title_after_normalization() -> None:

@@ -740,11 +740,18 @@ def _reuses_source_copy(source_title: str, production_fields: tuple[str, ...]) -
             continue
         sequence_ratio = SequenceMatcher(a=source, b=candidate, autojunk=False).ratio()
         ngram_coverage = _source_ngram_coverage(source, candidate, size=3)
-        subsequence_coverage = _source_subsequence_coverage(source, candidate)
+        lcs_source_coverage = _source_subsequence_coverage(source, candidate)
+        length_similarity = min(len(source), len(candidate)) / max(
+            len(source), len(candidate)
+        )
+        # Padding cannot hide 75% source coverage.  For near-equal-length long
+        # titles, 60% ordered coverage also preserves too much of the same skeleton;
+        # short titles use the separately calibrated branch above.
         if (
             sequence_ratio >= 0.84
             or ngram_coverage >= 0.78
-            or subsequence_coverage >= 0.85
+            or lcs_source_coverage >= 0.75
+            or (length_similarity >= 0.90 and lcs_source_coverage >= 0.60)
         ):
             return True
         if sequence_ratio >= 0.45 and ngram_coverage >= 0.45:
@@ -756,6 +763,18 @@ def _is_short_title_near_copy(source: str, candidate: str) -> bool:
     """Reject near copies of short titles without treating a distinct angle as copied."""
     if not candidate:
         return False
+    lcs_source_coverage = _source_subsequence_coverage(source, candidate)
+    length_similarity = min(len(source), len(candidate)) / max(
+        len(source), len(candidate)
+    )
+    # Seven characters provide enough signal for asymmetric source coverage.
+    # Short titles use a higher near-length boundary than long titles because
+    # common characters otherwise account for a larger share of the score.
+    if len(source) >= 7 and (
+        lcs_source_coverage >= 0.75
+        or (length_similarity >= 0.90 and lcs_source_coverage >= 0.65)
+    ):
+        return True
     sequence_ratio = SequenceMatcher(a=source, b=candidate, autojunk=False).ratio()
     character_overlap = _source_character_overlap(source, candidate)
     token_size = 2 if len(source) >= 4 else 1
@@ -781,7 +800,7 @@ def _source_character_overlap(source: str, candidate: str) -> float:
 
 
 def _source_subsequence_coverage(source: str, candidate: str) -> float:
-    """Return the share of source characters retained in their original order."""
+    """Return source coverage by the longest common character subsequence."""
     previous = [0] * (len(candidate) + 1)
     for source_character in source:
         current = [0]

@@ -2,7 +2,7 @@
 
 ## Status
 
-Completed after four independent-review remediation rounds. The seed is explicitly incomplete: it contains 15 observed titles, while `advertised_total=77` is retained only with `account_page_claim` evidence.
+Completed after five independent-review remediation rounds. The seed is explicitly incomplete: it contains 15 observed titles, while `advertised_total=77` is retained only with `account_page_claim` evidence.
 
 ## Files
 
@@ -21,18 +21,18 @@ Completed after four independent-review remediation rounds. The seed is explicit
 - Validates original-adjacent rewrite records against the loaded catalog. Each needs an existing source ID, a non-copy title, substantive rewrite angle/rationale, structured audience/problem, outline, and treatment differences, and the seven explicit prohibited similarities: scripts, structure, wording, thumbnails, characters, brand identity, and media. The production gate requires this bound rewrite record.
 - Approval IDs and any local approval records are audit-only. The gate does not read a project-owned reviewer registry, ordinary SHA-256 checksum, name, or fingerprint to authorize yellow content: none establishes an external trust root. Yellow returns `yellow_external_verifiable_signature_integration_required` regardless of caller input or self-asserted local artifacts. Enabling it requires a separately integrated external signature-verification trust root; this work deliberately does not implement a fake signature scheme.
 - Risk scanning applies NFKC then retains only ASCII alphanumerics and Han text, eliminating emoji, symbols, zero-width/control characters, punctuation, and spacing before matching. The gate scans the source plus every produced rewrite field and uses the highest resulting risk.
-- Rewrite anti-copying now rejects normalized title equality unconditionally and combines normalized full-sequence similarity, character/token overlap for short titles, source n-gram coverage, source-as-subsequence coverage, and multi-field structural-reuse thresholds. The asymmetric subsequence metric rejects long near-copies that retain at least 85% of source characters in order even when filler breaks contiguous matching; interval 2 through 6 insertion attacks are covered, while concretely different short- and long-title angles remain allowed.
+- Rewrite anti-copying rejects normalized title equality unconditionally and combines normalized full-sequence similarity, character/token overlap, source n-gram coverage, longest-common-subsequence (LCS) source coverage, length similarity, and multi-field structural-reuse thresholds. Long titles are rejected at 75% LCS source coverage regardless of padding, or at 60% when candidate and source lengths are at least 90% similar. Seven-to-eleven-character titles use calibrated 75%/65% boundaries. Fixed-interval replacements 3 through 6 across 18/19-character sources and two offsets, insertions 2 through 6, and the corresponding 7/8-character short-title variants are covered, while exact originals are rejected and concretely different short and long angles remain allowed.
 - Provides `python -m app.services.benchmark_complete_topic_catalog validate CATALOG`, `seed --output OUTPUT`, and `from-import EXPORT --target-account ACCOUNT [--advertised-total N] --output OUTPUT`.
 
 ## Tests
 
-- `uv run pytest test/services/test_benchmark_complete_topic_catalog.py test/services/test_wx_channel_topic_import.py test/services/test_benchmark_topic_catalog.py -q` — 112 passed.
+- `uv run pytest test/services/test_benchmark_complete_topic_catalog.py test/services/test_wx_channel_topic_import.py test/services/test_benchmark_topic_catalog.py -q` — 147 passed.
 - `uv run ruff check app/services/benchmark_complete_topic_catalog.py test/services/test_benchmark_complete_topic_catalog.py` — passed.
 - `git diff --check` — passed.
 
 ## Commit
 
-Initial implementation: `acd3541bf418e6e9961fbc3dd6043d838e7dc8d2`; review remediations are committed separately. Fix round 4 is the commit containing this report.
+Initial implementation: `acd3541bf418e6e9961fbc3dd6043d838e7dc8d2`; review remediations are committed separately. Fix round 5 is the commit containing this report.
 
 ## Self-review
 
@@ -41,7 +41,7 @@ Initial implementation: `acd3541bf418e6e9961fbc3dd6043d838e7dc8d2`; review remed
 - Confirmed the yellow gate remains blocked for caller-filled values and self-asserted local registry/approval artifacts, even where those contain names or recomputable SHA-256 values. There is no code path by which project-controlled approval data can unlock yellow.
 - Confirmed punctuation, combining-mark, invisible-character, symbol, and emoji evasions remain red/yellow, and that red/yellow wording in any actual rewrite field takes priority over a green source.
 - Confirmed a rewrite cannot be detached from the loaded source catalog, generic one-character structured difference declarations are rejected, and direct or inserted-character copies of the 8-character seed title are rejected while a specific different rewrite remains valid.
-- Confirmed long-title filler insertion at every 2, 3, 4, 5, and 6 source characters is rejected by source-as-subsequence coverage, while a related long topic with a new audience, observation method, and wording remains valid.
+- Confirmed long-title fixed replacements at intervals 3, 4, 5, and 6 are rejected for two source lengths and both first-character and nth-character offsets; long-title insertions at intervals 2 through 6 remain rejected. The same matrices cover the 7/8-character short-title branch, while related rewrites with new audiences, observation methods, and wording remain valid at both different and equal lengths.
 - Per the task constraint, no network calls, wx_channel execution, certificate/proxy/login action, download, or publishing action was added or invoked.
 
 ## Concerns
