@@ -1,0 +1,148 @@
+{
+  "delivery": {
+    "audio_time_stretching_used": false,
+    "leading_silence_seconds": 0.45,
+    "method": "semantic sections with dynamic native synthesis",
+    "sections": [
+      {
+        "approved_cue_sequences": [
+          1,
+          2
+        ],
+        "approved_text_sha256": "49721b7c697063ca8ce49b0325656070350599de03c30a91e185026102286920",
+        "duration_seconds": 5.472,
+        "pause_after_seconds": 0.32,
+        "pitch_hz": -1,
+        "rate_percent": 4,
+        "section_id": "hook"
+      },
+      {
+        "approved_cue_sequences": [
+          3
+        ],
+        "approved_text_sha256": "474663aa128b83b52de292d12a5b5dcd196f59edabb50f1ce469ccc1569f90c1",
+        "duration_seconds": 3.6,
+        "pause_after_seconds": 0.45,
+        "pitch_hz": -1,
+        "rate_percent": -2,
+        "section_id": "reframe"
+      },
+      {
+        "approved_cue_sequences": [
+          4,
+          5,
+          6
+        ],
+        "approved_text_sha256": "041d6e2e7bbb17539ac7ea8eb93a584026202ca8f0bb0cd41862c30dc662fa75",
+        "duration_seconds": 7.104,
+        "pause_after_seconds": 0.38,
+        "pitch_hz": -1,
+        "rate_percent": 3,
+        "section_id": "causes"
+      },
+      {
+        "approved_cue_sequences": [
+          7
+        ],
+        "approved_text_sha256": "de4b3c65c75d9973e026ae6cebec3819c3803f109e5530716ebc367d8a382008",
+        "duration_seconds": 3.144,
+        "pause_after_seconds": 0.5,
+        "pitch_hz": -2,
+        "rate_percent": -5,
+        "section_id": "action"
+      },
+      {
+        "approved_cue_sequences": [
+          8,
+          9
+        ],
+        "approved_text_sha256": "0fd9f26332748987211a2e45a751d6f3446995e22594ec2ff295dd0b6c5318a8",
+        "duration_seconds": 5.736,
+        "pause_after_seconds": 0.42,
+        "pitch_hz": -1,
+        "rate_percent": 0,
+        "section_id": "observe"
+      },
+      {
+        "approved_cue_sequences": [
+          10
+        ],
+        "approved_text_sha256": "0a1cbc3a60b04c00c2493bae5b4b3dbb813ca0a1bcdf90ee89a570304c5f4fda",
+        "duration_seconds": 3.504,
+        "pause_after_seconds": 0.55,
+        "pitch_hz": -2,
+        "rate_percent": -7,
+        "section_id": "conclusion"
+      },
+      {
+        "approved_cue_sequences": [
+          11,
+          12
+        ],
+        "approved_text_sha256": "2cc77a19c5c836f91e037c90cc7588b0cb2dfab0d9893c6812158521fd675791",
+        "duration_seconds": 8.76,
+        "pause_after_seconds": 0.8,
+        "pitch_hz": -2,
+        "rate_percent": -12,
+        "section_id": "safety"
+      }
+    ],
+    "subtitle_timing": "generated from real speech boundaries"
+  },
+  "distribution_capability_absent": true,
+  "medical_gate": {
+    "approved_words_changed": false,
+    "classification": "green",
+    "existing_storyboard_safety_footer_is_spoken": true,
+    "reviewer": "胡秋生"
+  },
+  "normalization": {
+    "bytes": 5931442,
+    "channels": 1,
+    "codec": "pcm_s24le",
+    "duration_seconds": 41.189854,
+    "integrated_loudness_lufs": -18.99,
+    "pitch_or_speed_change": false,
+    "sample_rate": 48000,
+    "sha256": "898c551cdc21ea1036df89a360b8836c541fc28f4c237684a3db6b8c3aaf4915",
+    "target_integrated_loudness_lufs": -19.0,
+    "target_true_peak_dbtp": -2.0,
+    "trim_end_seconds": 41.19,
+    "trim_start_seconds": 0.0,
+    "true_peak_dbtp": -2.81
+  },
+  "original_user_voice_sample_modified": false,
+  "render": {
+    "audio_codec": "aac",
+    "bytes": 5034624,
+    "channels": 1,
+    "duration_seconds": 41.208333,
+    "fps": 24.0,
+    "has_audio": true,
+    "height": 1920,
+    "integrated_loudness_lufs": -19.01,
+    "path": "render/draft.mp4",
+    "pixel_format": "yuv420p",
+    "sample_rate": 48000,
+    "sha256": "d0e2bb088912a85fe71b2db1ba3a1bd92b4c06a7b089696cd299aec64f2d0f33",
+    "true_peak_dbtp": -2.82,
+    "video_codec": "h264",
+    "width": 1080
+  },
+  "request_sha256": "743268f9de137d0b2f3a6f8eb34d825643ff27069df3992e248d4cb5e75d16af",
+  "schema": "benchmark-2p5d-neural-voice-audition-v1",
+  "status": "ready_for_human_listening_review",
+  "visual": {
+    "asset_sha256": "8356780d390ce466d7a8a1ab6aedc7fe9c8c178b4d9ccca97de67fab2f8e03a1",
+    "original_project_visual_reused": true,
+    "target_account_media_used": false
+  },
+  "voice": {
+    "disclosure_required": "本视频使用人工智能合成配音。",
+    "name": "zh-CN-XiaoxiaoNeural",
+    "network_transfer": "approved narration text only",
+    "provider": "Microsoft Edge neural speech",
+    "synthetic_voice": true,
+    "target_account_voice_copied_or_cloned": false
+  }
+}

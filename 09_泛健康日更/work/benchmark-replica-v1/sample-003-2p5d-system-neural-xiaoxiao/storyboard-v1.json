@@ -1,0 +1,112 @@
+{
+  "canvas": [
+    1080,
+    1920
+  ],
+  "duration_seconds": 41.19,
+  "fps": 24,
+  "phases": [
+    {
+      "charts": [],
+      "end_seconds": 2.831,
+      "headline": "饭后犯困",
+      "id": "hook",
+      "start_seconds": 0.0,
+      "supporting_text": "别只怪这一顿"
+    },
+    {
+      "charts": [],
+      "end_seconds": 9.825,
+      "headline": "不一定只和这顿饭有关",
+      "id": "multiple_causes",
+      "start_seconds": 2.831,
+      "supporting_text": "把情境一起放进观察里"
+    },
+    {
+      "charts": [
+        {
+          "data_status": "示意记录",
+          "kind": "sleep_bar",
+          "values": [
+            0.62,
+            0.78,
+            0.7
+          ]
+        }
+      ],
+      "end_seconds": 13.303,
+      "headline": "变量① 睡眠",
+      "id": "sleep",
+      "start_seconds": 9.825,
+      "supporting_text": "示意记录"
+    },
+    {
+      "charts": [
+        {
+          "data_status": "示意记录",
+          "kind": "sitting_movement_timeline",
+          "values": [
+            0.78,
+            0.22,
+            0.55
+          ]
+        }
+      ],
+      "end_seconds": 17.342,
+      "headline": "变量② 活动",
+      "id": "activity",
+      "start_seconds": 13.303,
+      "supporting_text": "示意记录"
+    },
+    {
+      "charts": [
+        {
+          "data_status": "示意记录",
+          "kind": "three_track_log",
+          "values": [
+            [
+              0.56,
+              0.7,
+              0.64
+            ],
+            [
+              0.72,
+              0.5,
+              0.66
+            ],
+            [
+              0.42,
+              0.68,
+              0.78
+            ]
+          ]
+        }
+      ],
+      "end_seconds": 27.107,
+      "headline": "连续3天记录",
+      "id": "three_day_log",
+      "start_seconds": 17.342,
+      "supporting_text": "示意记录",
+      "track_labels": [
+        "睡眠",
+        "吃饭",
+        "活动"
+      ]
+    },
+    {
+      "charts": [],
+      "end_seconds": 41.19,
+      "headline": "先观察，再下结论",
+      "id": "conclusion",
+      "start_seconds": 27.107,
+      "supporting_text": "记录帮助整理线索，不用于诊断"
+    }
+  ],
+  "safety_footer": "若白天困倦持续、原因不明或影响生活，请咨询医生或医疗专业人员。",
+  "safety_footer_lines": [
+    "若白天困倦持续、原因不明或影响生活，",
+    "请咨询医生或医疗专业人员。"
+  ],
+  "schema": "benchmark-2p5d-storyboard-v1",
+  "visual_treatment": "授权原创图像仅保留一个源像素层，通过连续语义深度网格让背景、人物餐桌与前景道具以不同速率缓慢视差；网格互斥覆盖且共享边界。玻璃面板、排版与动态图表使用独立程序化 z 速度。"
+}
