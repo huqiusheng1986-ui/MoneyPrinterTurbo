@@ -1,0 +1,50 @@
+{
+  "checks": {
+    "audio_48khz_mono": "passed",
+    "audio_loudness_and_peak": "passed",
+    "canvas_1080x1920": "passed",
+    "charts_labeled_illustrative": "passed",
+    "distribution_capability_absent": "passed",
+    "duration_35_to_70_seconds": "passed",
+    "fps_24": "passed",
+    "h264_yuv420p": "passed",
+    "idempotent_hash_bound_existing_output": "passed",
+    "no_music_declared": "passed",
+    "no_private_wav_in_package": "passed",
+    "safety_footer_near_end": "passed",
+    "subtitle_shift_and_bounds": "passed",
+    "subtitles_burned_readable_safe_region": "passed",
+    "task2_production_gate_green": "passed",
+    "task2_rewrite_validator": "passed",
+    "visual_asset_sha256": "passed",
+    "voice_source_sha256": "passed"
+  },
+  "limitations": [
+    "Chart values are illustrative programmatic records, not measurements.",
+    "Evidence links were supplied by the task brief and not refetched offline."
+  ],
+  "measured": {
+    "chart_label": "示意记录",
+    "draft": {
+      "audio_codec": "aac",
+      "bytes": 4151789,
+      "channels": 1,
+      "duration_seconds": 36.5,
+      "fps": 24.0,
+      "has_audio": true,
+      "height": 1920,
+      "pixel_format": "yuv420p",
+      "sample_rate": 48000,
+      "sha256": "9808f571538c3137fd238cf37cc3179db749bf2a2b41284712ee18306e035084",
+      "video_codec": "h264",
+      "width": 1080
+    },
+    "final_audio": {
+      "integrated_loudness_lufs": -19.15,
+      "true_peak_dbtp": -1.94
+    },
+    "subtitle_count": 10
+  },
+  "schema": "benchmark-2p5d-qa-report-v1",
+  "status": "passed"
+}

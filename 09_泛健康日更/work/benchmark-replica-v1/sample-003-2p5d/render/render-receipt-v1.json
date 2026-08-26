@@ -1,0 +1,43 @@
+{
+  "audio": {
+    "channels": 1,
+    "integrated_loudness_lufs": -19.15,
+    "mode": "direct_user_recording_voice_only",
+    "music_omission_reason": "No music is required for this real-voice sample.",
+    "music_used": false,
+    "sample_rate": 48000,
+    "target_integrated_loudness_lufs": -19.0,
+    "target_true_peak_dbtp": -2.0,
+    "true_peak_dbtp": -1.94
+  },
+  "draft": {
+    "audio_codec": "aac",
+    "bytes": 4151789,
+    "channels": 1,
+    "duration_seconds": 36.5,
+    "fps": 24.0,
+    "has_audio": true,
+    "height": 1920,
+    "pixel_format": "yuv420p",
+    "sample_rate": 48000,
+    "sha256": "9808f571538c3137fd238cf37cc3179db749bf2a2b41284712ee18306e035084",
+    "video_codec": "h264",
+    "width": 1080
+  },
+  "renderer": "deterministic_pillow_layers_plus_local_ffmpeg",
+  "request_sha256": "c38a0ce6fa79637c30cad871977ec2dc3b212f9dff8bf309c4702ddc67762ea8",
+  "schema": "benchmark-2p5d-render-receipt-v1",
+  "status": "render_complete",
+  "visual": {
+    "chart_label": "示意记录",
+    "layer_count": 3,
+    "motion": "independent slow parallax, drift and zoom",
+    "programmatic_charts": [
+      "sleep_bar",
+      "sitting_movement_timeline",
+      "three_track_log"
+    ],
+    "safety_footer_burned_in": true,
+    "subtitles_burned_in": true
+  }
+}

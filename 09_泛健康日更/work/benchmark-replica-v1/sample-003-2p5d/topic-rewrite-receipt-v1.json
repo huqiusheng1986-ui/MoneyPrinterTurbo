@@ -1,0 +1,43 @@
+{
+  "difference_rationale": "从宽泛的减肥决定提示转为饭后犯困的三变量连续观察流程，措辞、结构、证据、视觉和例子均重新创作。",
+  "prohibited_visual_or_content_reuse": [
+    "target script",
+    "target card sequence",
+    "target cover",
+    "target categories",
+    "target account name in the video",
+    "target slogan",
+    "target character",
+    "target paper texture",
+    "target media",
+    "target brand identity"
+  ],
+  "rewrite": {
+    "difference_details": {
+      "new_audience_or_problem": "面向饭后偶尔犯困、容易过早归因某顿饭，但需要先整理生活情境的普通成年人。",
+      "new_outline": "先提出饭后犯困的具体场景，再分别观察睡眠和活动，最后用三天三轨记录后再形成判断。",
+      "new_treatment": "采用原创2.5D餐桌场景、动态睡眠条和活动时间线，仅展示有明确示意标签的程序化记录。"
+    },
+    "prohibited_similarities": [
+      "source scripts",
+      "source structure",
+      "source wording",
+      "source thumbnails",
+      "source characters",
+      "source brand identity",
+      "source media"
+    ],
+    "rewritten_angle": "先不把饭后犯困归因于一顿饭，而是连续几天观察睡眠、用餐情境和活动变化。",
+    "rewritten_title": "饭后犯困，先别只怪这一顿：连续观察3个变量",
+    "source_topic_id": "topic-seed-06",
+    "sufficiently_different_reason": "把宽泛的减肥决定提问改写成狭窄的日常自我观察流程，重新组织措辞、证据、视觉和例子。"
+  },
+  "schema": "benchmark-2p5d-topic-rewrite-receipt-v1",
+  "source": {
+    "account": "心上解忧铺减脂观",
+    "catalog_sha256": "019253114571bcc1023b81ddd4e05baa143237d2a43dc711562bb20a47dcd1c6",
+    "metadata_scope": "public topic title only",
+    "source_title": "决定减肥前最应该做的是什么？",
+    "source_topic_id": "topic-seed-06"
+  }
+}

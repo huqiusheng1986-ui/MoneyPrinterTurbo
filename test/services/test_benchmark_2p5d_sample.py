@@ -1,0 +1,365 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from app.services.benchmark_2p5d_sample import (
+    ASSET_SHA256,
+    SAMPLE_DURATION_SECONDS,
+    VOICE_SHA256,
+    Sample2p5dError,
+    assert_no_publish_contract,
+    build_request_sha256,
+    build_storyboard,
+    build_subtitle_cues,
+    default_rewrite_payload,
+    inspect_render,
+    normalize_narration,
+    render_animation,
+    validate_green_concept,
+    validate_hash_bound_file,
+    verify_existing_package,
+    write_srt,
+)
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CATALOG = (
+    PROJECT_ROOT
+    / "09_泛健康日更"
+    / "benchmark"
+    / "心上解忧铺减脂观"
+    / "public-topic-catalog-v2.json"
+)
+CLI = PROJECT_ROOT / "09_泛健康日更" / "scripts" / "render_benchmark_2p5d_sample.py"
+
+
+def test_hash_gate_rejects_any_voice_or_visual_byte_change(tmp_path: Path) -> None:
+    """Removing byte binding would render with an unauthorized voice or wrong image."""
+    voice = tmp_path / "voice.wav"
+    visual = tmp_path / "visual.png"
+    voice.write_bytes(b"authorized voice fixture")
+    visual.write_bytes(b"authorized visual fixture")
+    voice_hash = hashlib.sha256(voice.read_bytes()).hexdigest()
+    visual_hash = hashlib.sha256(visual.read_bytes()).hexdigest()
+
+    assert validate_hash_bound_file(voice, voice_hash, "voice") == voice_hash
+    assert validate_hash_bound_file(visual, visual_hash, "visual") == visual_hash
+
+    voice.write_bytes(voice.read_bytes() + b"tamper")
+    visual.write_bytes(visual.read_bytes() + b"tamper")
+    with pytest.raises(Sample2p5dError, match="voice SHA-256"):
+        validate_hash_bound_file(voice, voice_hash, "voice")
+    with pytest.raises(Sample2p5dError, match="visual SHA-256"):
+        validate_hash_bound_file(visual, visual_hash, "visual")
+
+    assert len(VOICE_SHA256) == 64
+    assert len(ASSET_SHA256) == 64
+
+
+def test_actual_rewrite_is_bound_to_task2_green_production_gate() -> None:
+    """Bypassing Task 2 could let a copied or medical-risk concept reach rendering."""
+    rewrite = default_rewrite_payload()
+
+    receipt = validate_green_concept(CATALOG, rewrite)
+
+    assert receipt["source_topic_id"] == "topic-seed-06"
+    assert receipt["source_title"] == "决定减肥前最应该做的是什么？"
+    assert receipt["rewritten_title"] == "饭后犯困，先别只怪这一顿：连续观察3个变量"
+    assert receipt["classification"] == "green"
+    assert receipt["production_allowed"] is True
+
+    unsafe = rewrite | {"rewritten_title": "快速减肥后饭后犯困怎么处理"}
+    with pytest.raises(Sample2p5dError, match="green"):
+        validate_green_concept(CATALOG, unsafe)
+
+
+def test_subtitles_shift_by_actual_trim_and_never_overflow_video(
+    tmp_path: Path,
+) -> None:
+    """Forgetting the 4.7 second shift would visibly desynchronize every subtitle."""
+    cues = build_subtitle_cues()
+
+    assert cues[0]["start_seconds"] == pytest.approx(0.47)
+    assert cues[0]["end_seconds"] == pytest.approx(2.89)
+    assert cues[-1]["start_seconds"] == pytest.approx(32.57)
+    assert cues[-1]["end_seconds"] == pytest.approx(36.27)
+    assert all(
+        0 <= cue["start_seconds"] < cue["end_seconds"] <= SAMPLE_DURATION_SECONDS
+        for cue in cues
+    )
+    assert all(len(cue["text"]) <= 18 for cue in cues)
+
+    destination = tmp_path / "subtitles.srt"
+    write_srt(destination, cues)
+    payload = destination.read_text(encoding="utf-8")
+    assert "00:00:00,470 --> 00:00:02,890" in payload
+    assert "可能更容易找出到底是什么原因" in payload
+
+
+def test_storyboard_labels_every_programmatic_chart_as_illustrative() -> None:
+    """Dropping the label could make invented chart values look like clinical data."""
+    storyboard = build_storyboard()
+
+    assert [phase["id"] for phase in storyboard["phases"]] == [
+        "hook",
+        "multiple_causes",
+        "sleep",
+        "activity",
+        "three_day_log",
+        "conclusion",
+    ]
+    assert storyboard["phases"][0]["end_seconds"] <= 2.0
+    charts = [chart for phase in storyboard["phases"] for chart in phase["charts"]]
+    assert charts
+    assert all(chart["data_status"] == "示意记录" for chart in charts)
+    tracks = next(
+        phase for phase in storyboard["phases"] if phase["id"] == "three_day_log"
+    )
+    assert tracks["track_labels"] == ["睡眠", "吃饭", "活动"]
+    assert "专业人员" in storyboard["safety_footer"]
+
+
+def test_no_publish_contract_rejects_interface_or_enabled_flag() -> None:
+    """A review-only sample must never quietly acquire upload or publish behavior."""
+    safe = {
+        "status": "draft_ready_for_human_review",
+        "artifacts": [{"path": "render/draft.mp4"}],
+    }
+    assert_no_publish_contract(safe)
+
+    with pytest.raises(Sample2p5dError, match="publish"):
+        assert_no_publish_contract(safe | {"publish_interface": "/publish"})
+    with pytest.raises(Sample2p5dError, match="publish"):
+        assert_no_publish_contract(safe | {"automatic_publishing": False})
+    with pytest.raises(Sample2p5dError, match="upload"):
+        assert_no_publish_contract(safe | {"cloud_upload": False})
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
+def test_render_inspection_enforces_duration_format_and_audio(tmp_path: Path) -> None:
+    """A hash alone cannot catch the wrong canvas, frame rate, duration, or silent MP4."""
+    draft = tmp_path / "draft.mp4"
+    command = [
+        "ffmpeg",
+        "-y",
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=#243833:s=1080x1920:r=24:d=1",
+        "-f",
+        "lavfi",
+        "-i",
+        "anullsrc=r=48000:cl=mono:d=1",
+        "-shortest",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        str(draft),
+    ]
+    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    assert completed.returncode == 0, completed.stderr
+
+    inspection = inspect_render(draft, expected_duration=1.0)
+
+    assert inspection["width"] == 1080
+    assert inspection["height"] == 1920
+    assert inspection["fps"] == 24.0
+    assert inspection["duration_seconds"] == pytest.approx(1.0, abs=0.05)
+    assert inspection["has_audio"] is True
+    with pytest.raises(Sample2p5dError, match="duration"):
+        inspect_render(draft, expected_duration=2.0)
+
+
+def test_existing_package_is_idempotent_and_tamper_evident(tmp_path: Path) -> None:
+    """A repeated request must not overwrite valid output or accept modified artifacts."""
+    root = tmp_path / "sample"
+    root.mkdir()
+    artifact = root / "storyboard-v1.json"
+    artifact.write_text("{}", encoding="utf-8")
+    request_sha256 = build_request_sha256(
+        voice_sha256="a" * 64,
+        asset_sha256="b" * 64,
+        catalog_sha256="c" * 64,
+        rewrite=default_rewrite_payload(),
+    )
+    manifest = {
+        "schema": "benchmark-2p5d-review-pack-manifest-v1",
+        "status": "render_complete",
+        "request_sha256": request_sha256,
+        "artifacts": [
+            {
+                "path": "storyboard-v1.json",
+                "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
+                "bytes": artifact.stat().st_size,
+            }
+        ],
+    }
+    (root / "review-pack-manifest-v1.json").write_text(
+        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+    )
+
+    before = artifact.stat().st_mtime_ns
+    receipt = verify_existing_package(root, request_sha256)
+    assert receipt["status"] == "render_complete"
+    assert artifact.stat().st_mtime_ns == before
+
+    artifact.write_text('{"tampered": true}', encoding="utf-8")
+    with pytest.raises(Sample2p5dError, match="artifact"):
+        verify_existing_package(root, request_sha256)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
+def test_narration_normalization_preserves_trim_duration_and_audio_shape(
+    tmp_path: Path,
+) -> None:
+    """Using a speed filter or one-pass volume guess would violate the voice contract."""
+    source = tmp_path / "source.wav"
+    normalized = tmp_path / "normalized.wav"
+    generated = subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=44100:duration=2",
+            "-ac",
+            "2",
+            str(source),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert generated.returncode == 0, generated.stderr
+
+    receipt = normalize_narration(
+        source,
+        normalized,
+        trim_start=0.5,
+        trim_end=1.5,
+    )
+
+    assert receipt["duration_seconds"] == pytest.approx(1.0, abs=0.02)
+    assert receipt["sample_rate"] == 48000
+    assert receipt["channels"] == 1
+    assert receipt["integrated_loudness_lufs"] == pytest.approx(-19.0, abs=0.3)
+    assert receipt["true_peak_dbtp"] <= -1.8
+    assert receipt["pitch_or_speed_change"] is False
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
+def test_animation_renderer_creates_dynamic_vertical_h264_with_burned_text(
+    tmp_path: Path,
+) -> None:
+    """A static or silent placeholder must not satisfy the animation render path."""
+    from PIL import Image, ImageDraw
+
+    asset = tmp_path / "asset.png"
+    image = Image.new("RGB", (540, 960), "#f3e5cf")
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((120, 300, 420, 800), fill="#78917c")
+    image.save(asset)
+    audio = tmp_path / "audio.wav"
+    generated = subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=48000:cl=mono:d=1",
+            str(audio),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert generated.returncode == 0, generated.stderr
+    draft = tmp_path / "draft.mp4"
+
+    render_animation(
+        asset,
+        audio,
+        draft,
+        duration_seconds=1.0,
+        fps=24,
+    )
+
+    inspection = inspect_render(draft, expected_duration=1.0)
+    assert inspection["video_codec"] == "h264"
+    assert inspection["pixel_format"] == "yuv420p"
+    frame_hashes = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(draft),
+            "-map",
+            "0:v:0",
+            "-f",
+            "framemd5",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert frame_hashes.returncode == 0, frame_hashes.stderr
+    hashes = {
+        line.rsplit(",", maxsplit=1)[-1].strip()
+        for line in frame_hashes.stdout.splitlines()
+        if line and not line.startswith("#")
+    }
+    assert len(hashes) > 1
+
+
+def test_cli_hash_mismatch_fails_closed_before_creating_output(tmp_path: Path) -> None:
+    """Preflight order must prevent staging or rendering from unbound source bytes."""
+    voice = tmp_path / "wrong.wav"
+    visual = tmp_path / "wrong.png"
+    voice.write_bytes(b"wrong voice")
+    visual.write_bytes(b"wrong visual")
+    output = tmp_path / "sample"
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(CLI),
+            "--catalog",
+            str(CATALOG),
+            "--voice",
+            str(voice),
+            "--asset",
+            str(visual),
+            "--output",
+            str(output),
+        ],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+    assert completed.returncode == 3
+    assert "SHA-256" in json.loads(completed.stdout)["error"]
+    assert not output.exists()
+    assert not list(tmp_path.glob(".sample.staging-*"))

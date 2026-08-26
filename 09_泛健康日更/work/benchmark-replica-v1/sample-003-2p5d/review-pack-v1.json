@@ -1,0 +1,41 @@
+{
+  "contact_sheet": "preview/contact-sheet.png",
+  "draft": {
+    "audio_codec": "aac",
+    "bytes": 4151789,
+    "channels": 1,
+    "duration_seconds": 36.5,
+    "fps": 24.0,
+    "has_audio": true,
+    "height": 1920,
+    "path": "render/draft.mp4",
+    "pixel_format": "yuv420p",
+    "sample_rate": 48000,
+    "sha256": "9808f571538c3137fd238cf37cc3179db749bf2a2b41284712ee18306e035084",
+    "video_codec": "h264",
+    "width": 1080
+  },
+  "evidence": [
+    {
+      "supports": "tiredness can have multiple contributors and persistent unexplained tiredness warrants professional advice",
+      "title": "NHS tiredness and fatigue",
+      "url": "https://www.nhs.uk/symptoms/tiredness-and-fatigue/"
+    },
+    {
+      "supports": "sleep and physical activity are relevant general-wellness context",
+      "title": "CDC taking care overview",
+      "url": "https://www.cdc.gov/howrightnow/taking-care/index.html"
+    }
+  ],
+  "human_review_required": true,
+  "music": {
+    "reason": "No music is required for this real-voice sample.",
+    "used": false
+  },
+  "request_sha256": "c38a0ce6fa79637c30cad871977ec2dc3b212f9dff8bf309c4702ddc67762ea8",
+  "safety_footer": "若白天困倦持续、原因不明或影响生活，请与专业人员讨论。",
+  "schema": "benchmark-2p5d-review-pack-v1",
+  "scope": "general wellness observation; not diagnosis or treatment",
+  "status": "draft_ready_for_human_review",
+  "title": "饭后犯困，先别只怪这一顿：连续观察3个变量"
+}

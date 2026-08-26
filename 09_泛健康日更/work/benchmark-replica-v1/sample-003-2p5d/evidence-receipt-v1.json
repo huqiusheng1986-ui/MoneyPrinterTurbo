@@ -1,0 +1,19 @@
+{
+  "clinical_measurements_used": false,
+  "diagnosis_or_treatment_claims": false,
+  "schema": "benchmark-2p5d-evidence-receipt-v1",
+  "scope": "general wellness observation; not diagnosis or treatment",
+  "sources": [
+    {
+      "supports": "tiredness can have multiple contributors and persistent unexplained tiredness warrants professional advice",
+      "title": "NHS tiredness and fatigue",
+      "url": "https://www.nhs.uk/symptoms/tiredness-and-fatigue/"
+    },
+    {
+      "supports": "sleep and physical activity are relevant general-wellness context",
+      "title": "CDC taking care overview",
+      "url": "https://www.cdc.gov/howrightnow/taking-care/index.html"
+    }
+  ],
+  "verification_status": "links supplied by task brief; not refetched because this task is offline-only"
+}

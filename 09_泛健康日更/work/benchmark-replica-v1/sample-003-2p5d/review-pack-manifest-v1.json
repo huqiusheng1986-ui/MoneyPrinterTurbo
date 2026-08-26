@@ -1,0 +1,72 @@
+{
+  "artifacts": [
+    {
+      "bytes": 813,
+      "path": "evidence-receipt-v1.json",
+      "sha256": "5e3ca354b0b4cbe182b1873223a080af2cc205358573f9815d4b93b4649ce362"
+    },
+    {
+      "bytes": 1332105,
+      "path": "preview/contact-sheet.png",
+      "sha256": "f61600cc11b58daeb4316590e7676703cc294f3de3d217dbb04ada1487b691c8"
+    },
+    {
+      "bytes": 1615,
+      "path": "qa-report-v1.json",
+      "sha256": "d533ee12a2030e17d394b7519c4ba3087adcfa18094d8c08db8d723cc05cf1fb"
+    },
+    {
+      "bytes": 4151789,
+      "path": "render/draft.mp4",
+      "sha256": "9808f571538c3137fd238cf37cc3179db749bf2a2b41284712ee18306e035084"
+    },
+    {
+      "bytes": 1319,
+      "path": "render/render-receipt-v1.json",
+      "sha256": "fe1e7bb4836e62e14cef3258dc6a8737105da5700a13da78f16c713a0535869c"
+    },
+    {
+      "bytes": 1530,
+      "path": "review-pack-v1.json",
+      "sha256": "877e212a7d425f46311bdc0af8b8cd31ddac3df1f8cf4bde478dd21ae6554517"
+    },
+    {
+      "bytes": 445,
+      "path": "risk-gate-receipt-v1.json",
+      "sha256": "d3d93d52ace7e1b382d37db015a4f1501d32cad692161c96ef747ae4d2e30f8e"
+    },
+    {
+      "bytes": 2609,
+      "path": "storyboard-v1.json",
+      "sha256": "e73bc6bf73a8c75747a052b11711a4224ba752a0d0e0a97769a73526d81982af"
+    },
+    {
+      "bytes": 721,
+      "path": "subtitles.srt",
+      "sha256": "ea9386cc386ffb5b4faea1e23797c7e519b11aa95c7c7b07aea0f5943d832620"
+    },
+    {
+      "bytes": 2012,
+      "path": "topic-rewrite-receipt-v1.json",
+      "sha256": "60fffee8e689242969e9daf1cfc8d459ab635cbc7219d636eaf3b4024f041979"
+    },
+    {
+      "bytes": 2847,
+      "path": "transcript-v1.json",
+      "sha256": "7b6a71e7bf133bf7c7e2fc57c348c35e67a031a0e82f7a92d13300a0e11e2d16"
+    },
+    {
+      "bytes": 919,
+      "path": "visual-asset-manifest-v1.json",
+      "sha256": "530610e4c3292cf321ac7606dd7c74be331fe575ebf4b342e069619daf3dd98c"
+    },
+    {
+      "bytes": 1198,
+      "path": "voice-provenance-v1.json",
+      "sha256": "6930e3f8b2140f83682bb2c410ce504efe3deb6f1e3f27a72b3e069ab3bab180"
+    }
+  ],
+  "request_sha256": "c38a0ce6fa79637c30cad871977ec2dc3b212f9dff8bf309c4702ddc67762ea8",
+  "schema": "benchmark-2p5d-review-pack-manifest-v1",
+  "status": "render_complete"
+}

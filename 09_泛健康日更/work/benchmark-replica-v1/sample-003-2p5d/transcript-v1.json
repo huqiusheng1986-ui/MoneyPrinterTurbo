@@ -1,0 +1,90 @@
+{
+  "cues": [
+    {
+      "end_seconds": 2.89,
+      "sequence": 1,
+      "source_end_seconds": 7.59,
+      "source_start_seconds": 5.17,
+      "start_seconds": 0.47,
+      "text": "你有没有这样的一种感觉"
+    },
+    {
+      "end_seconds": 6.67,
+      "sequence": 2,
+      "source_end_seconds": 11.37,
+      "source_start_seconds": 7.59,
+      "start_seconds": 2.89,
+      "text": "吃完饭之后整个人就开始犯困"
+    },
+    {
+      "end_seconds": 11.63,
+      "sequence": 3,
+      "source_end_seconds": 16.33,
+      "source_start_seconds": 12.35,
+      "start_seconds": 7.65,
+      "text": "其实呢不一定是真的饭出了什么问题"
+    },
+    {
+      "end_seconds": 15.59,
+      "sequence": 4,
+      "source_end_seconds": 20.29,
+      "source_start_seconds": 16.33,
+      "start_seconds": 11.63,
+      "text": "有时候呢前一天晚上没睡好"
+    },
+    {
+      "end_seconds": 17.95,
+      "sequence": 5,
+      "source_end_seconds": 22.65,
+      "source_start_seconds": 20.29,
+      "start_seconds": 15.59,
+      "text": "或者上午坐得太久"
+    },
+    {
+      "end_seconds": 21.23,
+      "sequence": 6,
+      "source_end_seconds": 25.93,
+      "source_start_seconds": 23.27,
+      "start_seconds": 18.57,
+      "text": "人也会没什么精神"
+    },
+    {
+      "end_seconds": 25.05,
+      "sequence": 7,
+      "source_end_seconds": 29.75,
+      "source_start_seconds": 27.01,
+      "start_seconds": 22.31,
+      "text": "所以呢先别给自己下结论"
+    },
+    {
+      "end_seconds": 28.61,
+      "sequence": 8,
+      "source_end_seconds": 33.31,
+      "source_start_seconds": 29.75,
+      "start_seconds": 25.05,
+      "text": "连续观察几天，看看睡眠"
+    },
+    {
+      "end_seconds": 31.29,
+      "sequence": 9,
+      "source_end_seconds": 35.99,
+      "source_start_seconds": 33.31,
+      "start_seconds": 28.61,
+      "text": "吃饭和活动有没有变化"
+    },
+    {
+      "end_seconds": 36.27,
+      "sequence": 10,
+      "source_end_seconds": 40.97,
+      "source_start_seconds": 37.27,
+      "start_seconds": 32.57,
+      "text": "可能更容易找出到底是什么原因"
+    }
+  ],
+  "full_text": "你有没有这样的一种感觉。吃完饭之后整个人就开始犯困。其实呢不一定是真的饭出了什么问题。有时候呢前一天晚上没睡好。或者上午坐得太久。人也会没什么精神。所以呢先别给自己下结论。连续观察几天，看看睡眠。吃饭和活动有没有变化。可能更容易找出到底是什么原因。",
+  "language": "zh-CN",
+  "meaning_preserved": true,
+  "schema": "benchmark-2p5d-transcript-v1",
+  "source_timing_basis": "verified local transcript supplied in task brief",
+  "trim_shift_seconds": 4.7
+}

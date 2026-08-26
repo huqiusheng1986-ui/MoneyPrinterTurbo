@@ -1,0 +1,17 @@
+{
+  "bytes": 1510102,
+  "contains_text_logo_or_brand_identity": false,
+  "file": "09_泛健康日更/benchmark/assets/sample-003-2p5d/meal-observation-2p5d-bg-v1.png",
+  "generation_date": "2026-08-26",
+  "generation_date_basis": "project asset delivery date; provider-side timestamp was not available offline",
+  "layer_plan": [
+    "softened full-frame background",
+    "feathered character-and-table midground",
+    "feathered character/table/object foreground"
+  ],
+  "origin_prompt_summary": "暖米色竖屏3D生活方式场景：餐桌前困倦人物，月亮、餐碗、运动鞋三个透明展台，青绿与橙色点缀，上方留白；无文字、Logo或品牌元素。",
+  "provider": "chatgpt_builtin_imagegen",
+  "schema": "benchmark-2p5d-visual-asset-manifest-v1",
+  "sha256": "8356780d390ce466d7a8a1ab6aedc7fe9c8c178b4d9ccca97de67fab2f8e03a1",
+  "target_reference_media_used": false
+}
