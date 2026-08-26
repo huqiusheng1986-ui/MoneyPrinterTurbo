@@ -25,7 +25,7 @@
     "width": 1080
   },
   "renderer": "deterministic_pillow_continuous_depth_mesh_plus_local_ffmpeg",
-  "request_sha256": "d579a6db6c7d39934b9e5cd9fe12696ef636e5fc1bfb57adad826f373bbe7eeb",
+  "request_sha256": "6d57a33ab839e31f7ffd60d2853351c5000dcc9dd32e55bc71296759ff0087ae",
   "schema": "benchmark-2p5d-render-receipt-v1",
   "status": "render_complete",
   "visual": {

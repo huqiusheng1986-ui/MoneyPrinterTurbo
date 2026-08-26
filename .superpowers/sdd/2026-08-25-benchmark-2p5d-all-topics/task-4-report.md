@@ -55,7 +55,7 @@ Completed after two remediation rounds. The scoped re-review confirmed that the 
 
 ## Self-review and concerns
 
-- The source catalog remains an explicitly incomplete seed: 15 collected public-title observations versus an account-page claim of 77. That does not detach this sample—the exact `topic-seed-06` record exists and the bound rewrite passes the production gate—but it is not evidence of a complete account catalog.
+- The source catalog remains explicitly incomplete despite containing all 88 unique public titles observed on 2026-08-26: the search index displayed 88 videos while the account page separately displayed 79 original contents, and UI text/screenshot hashes do not authenticate remote completeness. That does not detach this sample—the exact title-bound `topic-seed-06` record exists and the bound rewrite passes the production gate—but it is not proof of a complete account archive.
 - The NHS and CDC links were supplied by the task brief and retained in the evidence receipt. They were not refetched because the task prohibited network use; the package does not claim a fresh retrieval.
 - The visual manifest records `2026-08-26` as the project asset delivery date. A provider-side generation timestamp was not available offline, and the manifest states that basis instead of presenting it as provider metadata.
 - Obsolete derived packages from the earlier rebuilds, the pre-depth-mesh snapshot, and temporary visual-QA frames were moved to the Windows Recycle Bin rather than permanently erased. They are outside the workspace and recoverable until the Recycle Bin is emptied; they contain obsolete copies or decoded frames of the same approved voice-in-video output, not the source WAV.

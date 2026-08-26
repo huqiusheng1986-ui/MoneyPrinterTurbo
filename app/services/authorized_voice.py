@@ -64,6 +64,7 @@ class ReferencePreflight:
     reference_id: str
     path: Path
     sha256: str
+    voice_manifest_sha256: str
     inspection: AudioInspection
     backup_reason: str | None
 
@@ -128,7 +129,9 @@ def _require_string(value: object, label: str) -> str:
     return value
 
 
-def _require_exact_keys(value: object, keys: frozenset[str], label: str) -> dict[str, Any]:
+def _require_exact_keys(
+    value: object, keys: frozenset[str], label: str
+) -> dict[str, Any]:
     if not isinstance(value, dict) or set(value) != keys:
         raise VoiceAssetError(f"voice manifest {label} fields are invalid")
     return value
@@ -137,13 +140,18 @@ def _require_exact_keys(value: object, keys: frozenset[str], label: str) -> dict
 def _validate_relative_path(value: object, label: str) -> str:
     path = _require_string(value, label)
     candidate = Path(path)
-    if candidate.is_absolute() or any(part in {"", ".", ".."} for part in candidate.parts):
+    if candidate.is_absolute() or any(
+        part in {"", ".", ".."} for part in candidate.parts
+    ):
         raise VoiceAssetError(f"voice manifest {label} must be a safe relative path")
     return path
 
 
 def _validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
-    if set(manifest) != _MANIFEST_FIELDS or manifest.get("schema") != VOICE_MANIFEST_SCHEMA:
+    if (
+        set(manifest) != _MANIFEST_FIELDS
+        or manifest.get("schema") != VOICE_MANIFEST_SCHEMA
+    ):
         raise VoiceAssetError("voice manifest schema or fields are invalid")
 
     rights = _require_exact_keys(
@@ -176,6 +184,7 @@ def _validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
                 "engine",
                 "reference_transcript",
                 "primary",
+                "direct_narration",
                 "canonical_audition_sha256",
                 "backup",
             }
@@ -184,7 +193,10 @@ def _validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
     )
     if selection["engine"] != "IndexTTS-2.5":
         raise VoiceAssetError("voice manifest selected engine is invalid")
-    if selection["reference_transcript"] != "连续观察几天，看看睡眠、吃饭和活动有没有变化。":
+    if (
+        selection["reference_transcript"]
+        != "连续观察几天，看看睡眠、吃饭和活动有没有变化。"
+    ):
         raise VoiceAssetError("voice manifest reference transcript is invalid")
     if not _is_sha256(selection["canonical_audition_sha256"]):
         raise VoiceAssetError("voice manifest canonical audition hash is invalid")
@@ -196,23 +208,42 @@ def _validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
     if primary["id"] != "take05" or not _is_sha256(primary["expected_sha256"]):
         raise VoiceAssetError("voice manifest primary reference is invalid")
     _validate_relative_path(primary["relative_path"], "selection.primary.relative_path")
+    direct_narration = _require_exact_keys(
+        selection["direct_narration"],
+        frozenset({"id", "relative_path", "expected_sha256"}),
+        "selection.direct_narration",
+    )
+    if direct_narration["id"] != "take05-full" or not _is_sha256(
+        direct_narration["expected_sha256"]
+    ):
+        raise VoiceAssetError("voice manifest direct narration is invalid")
+    _validate_relative_path(
+        direct_narration["relative_path"],
+        "selection.direct_narration.relative_path",
+    )
     backup = _require_exact_keys(
         selection["backup"],
         frozenset({"id", "relative_path", "expected_sha256", "allowed_only_for"}),
         "selection.backup",
     )
     if backup["id"] != "take04" or (
-        backup["expected_sha256"] is not None and not _is_sha256(backup["expected_sha256"])
+        backup["expected_sha256"] is not None
+        and not _is_sha256(backup["expected_sha256"])
     ):
         raise VoiceAssetError("voice manifest backup reference is invalid")
     _validate_relative_path(backup["relative_path"], "selection.backup.relative_path")
-    if not isinstance(backup["allowed_only_for"], list) or set(backup["allowed_only_for"]) != _BACKUP_REASONS:
+    if (
+        not isinstance(backup["allowed_only_for"], list)
+        or set(backup["allowed_only_for"]) != _BACKUP_REASONS
+    ):
         raise VoiceAssetError("voice manifest backup policy is invalid")
 
     engine_policy = _require_exact_keys(
         manifest["engine_policy"], frozenset({"allow", "deny"}), "engine_policy"
     )
-    if engine_policy["allow"] != ["IndexTTS-2.5"] or engine_policy["deny"] != ["GPT-SoVITS-v2ProPlus"]:
+    if engine_policy["allow"] != ["IndexTTS-2.5"] or engine_policy["deny"] != [
+        "GPT-SoVITS-v2ProPlus"
+    ]:
         raise VoiceAssetError("voice manifest engine policy is invalid")
     defaults = _require_exact_keys(
         manifest["audio_defaults"],
@@ -260,15 +291,21 @@ def voice_manifest_sha256(path: str | Path) -> str:
     return read_validated_voice_manifest(path).sha256
 
 
-def _configured_root(reference_root: str | Path, project_root: str | Path | None) -> Path:
+def _configured_root(
+    reference_root: str | Path, project_root: str | Path | None
+) -> Path:
     root = Path(reference_root)
     if not root.is_absolute():
         if project_root is None:
-            raise VoiceAssetError("relative reference root requires an explicit project root")
+            raise VoiceAssetError(
+                "relative reference root requires an explicit project root"
+            )
         root = Path(project_root) / root
     try:
         if root.is_symlink() or not root.is_dir():
-            raise VoiceAssetError("configured reference root must be a regular directory")
+            raise VoiceAssetError(
+                "configured reference root must be a regular directory"
+            )
         return root.resolve(strict=True)
     except OSError as exc:
         raise VoiceAssetError("cannot resolve configured reference root") from exc
@@ -318,7 +355,9 @@ def _ffprobe(path: Path) -> Mapping[str, Any]:
     try:
         completed = subprocess.run(command, capture_output=True, text=True, check=False)
     except OSError as exc:
-        raise VoiceAssetError("local ffprobe is unavailable; manual preflight is required") from exc
+        raise VoiceAssetError(
+            "local ffprobe is unavailable; manual preflight is required"
+        ) from exc
     if completed.returncode != 0:
         raise VoiceAssetError("ffprobe could not inspect reference WAV")
     try:
@@ -338,7 +377,9 @@ def _inspect_wav(path: Path, probe: Probe | None) -> AudioInspection:
         if not isinstance(format_info, Mapping) or not isinstance(streams, list):
             raise ValueError("shape")
         format_names = str(format_info["format_name"]).split(",")
-        audio_streams = [stream for stream in streams if stream.get("codec_type") == "audio"]
+        audio_streams = [
+            stream for stream in streams if stream.get("codec_type") == "audio"
+        ]
         if len(audio_streams) != 1 or "wav" not in format_names:
             raise ValueError("not wav")
         stream = audio_streams[0]
@@ -383,6 +424,54 @@ def preflight_reference(
     )
 
 
+def preflight_direct_narration(
+    manifest_path: str | Path,
+    *,
+    narration_path: str | Path,
+    probe: Probe | None = None,
+    project_root: str | Path | None = None,
+) -> ReferencePreflight:
+    """Authorize the exact full take used directly in a sample render.
+
+    The supplied file must be the manifest's ``direct_narration`` child of its
+    containing directory.  It is inspected and hash-bound without upload or
+    voice generation.
+    """
+    validated_manifest = read_validated_voice_manifest(manifest_path)
+    supplied = Path(narration_path)
+    if not supplied.is_absolute():
+        if project_root is None:
+            raise VoiceAssetError(
+                "relative direct narration path requires an explicit project root"
+            )
+        supplied = Path(project_root) / supplied
+    if supplied.is_symlink():
+        raise VoiceAssetError("direct narration path contains a symlink")
+    root = _configured_root(supplied.parent, None)
+    selected = validated_manifest.manifest["selection"]["direct_narration"]
+    authorized_path = _plain_child(root, selected["relative_path"])
+    try:
+        if supplied.resolve(strict=True) != authorized_path:
+            raise VoiceAssetError(
+                "direct narration path does not match the authorized manifest"
+            )
+    except OSError as exc:
+        raise VoiceAssetError("direct narration file cannot be resolved") from exc
+    actual_sha256 = _sha256_file(authorized_path)
+    if actual_sha256 != selected["expected_sha256"]:
+        raise VoiceAssetError(
+            "direct narration SHA-256 does not match the authorized manifest"
+        )
+    return ReferencePreflight(
+        reference_id=selected["id"],
+        path=authorized_path,
+        sha256=actual_sha256,
+        voice_manifest_sha256=validated_manifest.sha256,
+        inspection=_inspect_wav(authorized_path, probe),
+        backup_reason=None,
+    )
+
+
 def _preflight_validated_reference(
     validated_manifest: ValidatedVoiceManifest,
     *,
@@ -401,20 +490,27 @@ def _preflight_validated_reference(
     elif reference_id == "take04":
         selected = manifest["selection"]["backup"]
         if backup_reason not in _BACKUP_REASONS:
-            raise VoiceAssetError("backup reference requires a recorded pronunciation or prosody failure")
+            raise VoiceAssetError(
+                "backup reference requires a recorded pronunciation or prosody failure"
+            )
         if selected["expected_sha256"] is None:
-            raise VoiceAssetError("backup reference is blocked until its expected SHA-256 is recorded")
+            raise VoiceAssetError(
+                "backup reference is blocked until its expected SHA-256 is recorded"
+            )
     else:
         raise VoiceAssetError("reference is not authorized by this manifest")
     root = _configured_root(reference_root, project_root)
     path = _plain_child(root, selected["relative_path"])
     actual_sha256 = _sha256_file(path)
     if actual_sha256 != selected["expected_sha256"]:
-        raise VoiceAssetError("reference SHA-256 does not match the authorized manifest")
+        raise VoiceAssetError(
+            "reference SHA-256 does not match the authorized manifest"
+        )
     return ReferencePreflight(
         reference_id=reference_id,
         path=path,
         sha256=actual_sha256,
+        voice_manifest_sha256=validated_manifest.sha256,
         inspection=_inspect_wav(path, probe),
         backup_reason=backup_reason,
     )
@@ -454,7 +550,9 @@ def build_narration_job(
         or requested_engine not in manifest["engine_policy"]["allow"]
         or requested_engine in manifest["engine_policy"]["deny"]
     ):
-        raise VoiceAssetError("requested engine is denied or not the selected IndexTTS engine")
+        raise VoiceAssetError(
+            "requested engine is denied or not the selected IndexTTS engine"
+        )
     if not isinstance(runtime_available, bool):
         raise VoiceAssetError("runtime availability must be explicit")
     if runtime_available:
@@ -481,11 +579,11 @@ def build_narration_job(
         "backup_reason": reference.backup_reason,
     }
     job_hash = hashlib.sha256(
-        json.dumps(job_binding, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        json.dumps(
+            job_binding, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
     ).hexdigest()
-    unavailable_todo = (
-        "TODO: configure an approved local IndexTTS-2.5 runtime; do not substitute another voice."
-    )
+    unavailable_todo = "TODO: configure an approved local IndexTTS-2.5 runtime; do not substitute another voice."
     return NarrationJob(
         schema=NARRATION_JOB_SCHEMA,
         status="manual_required",
@@ -502,7 +600,9 @@ def build_narration_job(
     )
 
 
-def validate_output_qa(job: NarrationJob, metadata: Mapping[str, Any]) -> dict[str, Any]:
+def validate_output_qa(
+    job: NarrationJob, metadata: Mapping[str, Any]
+) -> dict[str, Any]:
     """Return a source-bound QA receipt after validating production audio targets.
 
     The caller supplies locally measured metadata.  This function intentionally
@@ -535,7 +635,9 @@ def validate_output_qa(job: NarrationJob, metadata: Mapping[str, Any]) -> dict[s
     }
     for key, value in expected.items():
         if metadata[key] != value:
-            raise VoiceAssetError(f"output QA {key} does not match the authorized target")
+            raise VoiceAssetError(
+                f"output QA {key} does not match the authorized target"
+            )
     return {
         "schema": OUTPUT_QA_SCHEMA,
         "status": "qa_metadata_verified",

@@ -18,9 +18,14 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 from app.services.benchmark_complete_topic_catalog import (
     CatalogExchangeError,
+    classify_medical_risk,
     gate_for_production,
     load_complete_topic_catalog,
     validate_original_adjacent_rewrite,
+)
+from app.services.authorized_voice import (
+    VoiceAssetError,
+    preflight_direct_narration,
 )
 
 
@@ -59,6 +64,16 @@ _SOURCE_CUES = (
     (33.31, 35.99, "吃饭和活动有没有变化"),
     (37.27, 40.97, "可能更容易找出到底是什么原因"),
 )
+_RENDERED_FIXED_COPY = {
+    "chart_status": "示意记录",
+    "sleep_day_labels": ["第1天", "第2天", "第3天"],
+    "sleep_comparison_note": "只比较自己的连续变化",
+    "activity_start_label": "上午坐着",
+    "activity_end_label": "起身活动",
+    "activity_note": "把久坐和移动一起记下",
+    "three_track_labels": ["睡眠", "吃饭", "活动"],
+    "watermark": "日常观察 · 非诊断",
+}
 _REQUIRED_ARTIFACTS = frozenset(
     {
         "topic-rewrite-receipt-v1.json",
@@ -135,9 +150,56 @@ def default_rewrite_payload() -> dict[str, object]:
     }
 
 
-def validate_green_concept(
-    catalog_path: str | Path, rewrite_payload: Mapping[str, Any]
+def _collect_text_values(value: object) -> list[str]:
+    texts: list[str] = []
+    if isinstance(value, str):
+        texts.append(value)
+    elif isinstance(value, Mapping):
+        for key in sorted(value, key=lambda item: str(item)):
+            texts.extend(_collect_text_values(value[key]))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            texts.extend(_collect_text_values(item))
+    return texts
+
+
+def build_production_text_inventory(
+    rewrite_payload: Mapping[str, Any],
+    storyboard: Mapping[str, Any],
+    cues: Sequence[Mapping[str, object]],
 ) -> dict[str, object]:
+    """Bind all text that can appear in the produced sample before rendering."""
+    payload = {
+        "schema": "benchmark-2p5d-production-text-v1",
+        "rewrite": dict(rewrite_payload),
+        "storyboard": dict(storyboard),
+        "subtitle_cues": [dict(cue) for cue in cues],
+        "rendered_fixed_copy": _RENDERED_FIXED_COPY,
+    }
+    texts = _collect_text_values(payload)
+    encoded = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return {
+        "schema": payload["schema"],
+        "sha256": hashlib.sha256(encoded).hexdigest(),
+        "text_count": len(texts),
+        "texts": texts,
+    }
+
+
+def validate_green_concept(
+    catalog_path: str | Path,
+    rewrite_payload: Mapping[str, Any],
+    *,
+    storyboard: Mapping[str, Any] | None = None,
+    cues: Sequence[Mapping[str, object]] | None = None,
+) -> dict[str, object]:
+    bound_storyboard = build_storyboard() if storyboard is None else storyboard
+    bound_cues = build_subtitle_cues() if cues is None else cues
+    production_text = build_production_text_inventory(
+        rewrite_payload, bound_storyboard, bound_cues
+    )
     try:
         catalog = load_complete_topic_catalog(Path(catalog_path))
         rewrite = validate_original_adjacent_rewrite(rewrite_payload, catalog=catalog)
@@ -148,6 +210,12 @@ def validate_green_concept(
         raise Sample2p5dError(
             f"Task 2 green gate blocked rendering: {gate.risk}/{gate.reason}"
         )
+    for text in production_text["texts"]:
+        risk = classify_medical_risk(text)
+        if risk != "green":
+            raise Sample2p5dError(
+                f"production text must remain green before rendering: {risk}"
+            )
     source = next(
         topic
         for topic in catalog.topics
@@ -162,6 +230,11 @@ def validate_green_concept(
         "production_allowed": gate.allowed,
         "reason": gate.reason,
         "validator": "app.services.benchmark_complete_topic_catalog.gate_for_production",
+        "production_text_sha256": production_text["sha256"],
+        "production_text_count": production_text["text_count"],
+        "production_text_validator": (
+            "app.services.benchmark_2p5d_sample.build_production_text_inventory"
+        ),
     }
 
 
@@ -408,12 +481,20 @@ def inspect_render(
 def build_request_sha256(
     *,
     voice_sha256: str,
+    voice_manifest_sha256: str,
     asset_sha256: str,
     catalog_sha256: str,
+    production_text_sha256: str,
     rewrite: Mapping[str, Any],
     render_contract: Mapping[str, Any] | None = None,
 ) -> str:
-    for value in (voice_sha256, asset_sha256, catalog_sha256):
+    for value in (
+        voice_sha256,
+        voice_manifest_sha256,
+        asset_sha256,
+        catalog_sha256,
+        production_text_sha256,
+    ):
         if not _is_sha256(value):
             raise Sample2p5dError("request contains an invalid SHA-256")
     if render_contract is None:
@@ -441,8 +522,10 @@ def build_request_sha256(
     payload = {
         "schema": "benchmark-2p5d-render-request-v1",
         "voice_sha256": voice_sha256,
+        "voice_manifest_sha256": voice_manifest_sha256,
         "asset_sha256": asset_sha256,
         "catalog_sha256": catalog_sha256,
+        "production_text_sha256": production_text_sha256,
         "rewrite": dict(rewrite),
         "trim": [TRIM_START_SECONDS, TRIM_END_SECONDS],
         "duration_seconds": SAMPLE_DURATION_SECONDS,
@@ -924,21 +1007,46 @@ def _draw_chart(
     end = float(phase["end_seconds"])
     progress = min(1.0, _progress(time_seconds, start, end) * 1.8)
     _rounded_panel(overlay, (38, 215, 502, 475), fill=(18, 55, 56, 224), radius=24)
-    draw.text((60, 238), "示意记录", font=_font(14, bold=True), fill="#F7D7AC")
+    draw.text(
+        (60, 238),
+        _RENDERED_FIXED_COPY["chart_status"],
+        font=_font(14, bold=True),
+        fill="#F7D7AC",
+    )
     if phase_id == "sleep":
         values = (0.62, 0.78, 0.7)
         for index, value in enumerate(values):
             y = 292 + index * 52
-            draw.text((60, y - 3), f"第{index + 1}天", font=_font(15), fill="#FFF7EB")
+            draw.text(
+                (60, y - 3),
+                _RENDERED_FIXED_COPY["sleep_day_labels"][index],
+                font=_font(15),
+                fill="#FFF7EB",
+            )
             draw.rounded_rectangle((135, y, 455, y + 22), radius=11, fill="#315A57")
             width = round(300 * value * progress)
             draw.rounded_rectangle(
                 (135, y, 135 + width, y + 22), radius=11, fill="#E98052"
             )
-        draw.text((60, 444), "只比较自己的连续变化", font=_font(14), fill="#D8E5DC")
+        draw.text(
+            (60, 444),
+            _RENDERED_FIXED_COPY["sleep_comparison_note"],
+            font=_font(14),
+            fill="#D8E5DC",
+        )
     elif phase_id == "activity":
-        draw.text((60, 286), "上午坐着", font=_font(16), fill="#FFF7EB")
-        draw.text((405, 286), "起身活动", font=_font(16), fill="#FFF7EB")
+        draw.text(
+            (60, 286),
+            _RENDERED_FIXED_COPY["activity_start_label"],
+            font=_font(16),
+            fill="#FFF7EB",
+        )
+        draw.text(
+            (405, 286),
+            _RENDERED_FIXED_COPY["activity_end_label"],
+            font=_font(16),
+            fill="#FFF7EB",
+        )
         x0, x1, y = 64, 466, 340
         draw.line((x0, y, x1, y), fill="#D7E4DA", width=5)
         segments = (
@@ -959,9 +1067,14 @@ def _draw_chart(
                     radius=10,
                     fill=color,
                 )
-        draw.text((60, 395), "把久坐和移动一起记下", font=_font(17), fill="#D8E5DC")
+        draw.text(
+            (60, 395),
+            _RENDERED_FIXED_COPY["activity_note"],
+            font=_font(17),
+            fill="#D8E5DC",
+        )
     else:
-        labels = ("睡眠", "吃饭", "活动")
+        labels = _RENDERED_FIXED_COPY["three_track_labels"]
         colors = ("#7CAC8D", "#F2C879", "#E98052")
         values = ((0.56, 0.7, 0.64), (0.72, 0.5, 0.66), (0.42, 0.68, 0.78))
         for row, (label, color, row_values) in enumerate(
@@ -979,7 +1092,7 @@ def _draw_chart(
         for index in range(3):
             draw.text(
                 (132 + index * 100, 440),
-                f"第{index + 1}天",
+                _RENDERED_FIXED_COPY["sleep_day_labels"][index],
                 font=_font(13),
                 fill="#D8E5DC",
             )
@@ -1074,7 +1187,7 @@ def _draw_typography(
         draw.text((270, 838), text, font=font, fill="#FFFFFF", anchor="mm")
     draw.text(
         (270, 920),
-        "日常观察 · 非诊断",
+        _RENDERED_FIXED_COPY["watermark"],
         font=_font(13),
         fill=(255, 255, 255, 220),
         anchor="mm",
@@ -1121,6 +1234,8 @@ def render_animation(
     *,
     duration_seconds: float = SAMPLE_DURATION_SECONDS,
     fps: int = FPS,
+    storyboard: Mapping[str, object] | None = None,
+    cues: Sequence[Mapping[str, object]] | None = None,
 ) -> None:
     asset = Path(asset_path)
     narration = Path(narration_path)
@@ -1139,8 +1254,8 @@ def render_animation(
         raise Sample2p5dError("animation render request is invalid")
     destination.parent.mkdir(parents=True, exist_ok=True)
     layers = _layer_set(asset)
-    storyboard = build_storyboard()
-    cues = build_subtitle_cues()
+    bound_storyboard = build_storyboard() if storyboard is None else storyboard
+    bound_cues = build_subtitle_cues() if cues is None else cues
     frame_count = round(duration_seconds * fps)
     command = [
         "ffmpeg",
@@ -1209,8 +1324,8 @@ def render_animation(
                 layers,
                 time_seconds=frame_number / fps,
                 duration_seconds=duration_seconds,
-                storyboard=storyboard,
-                cues=cues,
+                storyboard=bound_storyboard,
+                cues=bound_cues,
             )
             process.stdin.write(frame.tobytes())
     except BaseException as exc:
@@ -1429,26 +1544,57 @@ def _verify_full_existing_package(root: Path, request_sha256: str) -> dict[str, 
 def build_sample(
     *,
     catalog_path: str | Path,
+    voice_manifest_path: str | Path,
     voice_path: str | Path,
     asset_path: str | Path,
     output_dir: str | Path,
 ) -> dict[str, object]:
     catalog = Path(catalog_path)
+    voice_manifest = Path(voice_manifest_path)
     voice = Path(voice_path)
     asset = Path(asset_path)
     destination = Path(output_dir).resolve()
 
-    voice_hash = validate_hash_bound_file(voice, VOICE_SHA256, "voice")
+    try:
+        voice_preflight = preflight_direct_narration(
+            voice_manifest,
+            narration_path=voice,
+            project_root=Path.cwd(),
+        )
+    except VoiceAssetError as exc:
+        raise Sample2p5dError(f"voice authorization rejected narration: {exc}") from exc
+    voice_hash = voice_preflight.sha256
+    if voice_hash != VOICE_SHA256:
+        raise Sample2p5dError("voice SHA-256 mismatch")
+    voice_manifest_hash = validate_hash_bound_file(
+        voice_manifest,
+        voice_preflight.voice_manifest_sha256,
+        "voice manifest",
+    )
     asset_hash = validate_hash_bound_file(asset, ASSET_SHA256, "visual")
     catalog_hash = validate_hash_bound_file(catalog, sha256_file(catalog), "catalog")
     rewrite = default_rewrite_payload()
-    gate_receipt = validate_green_concept(catalog, rewrite)
+    storyboard = build_storyboard()
+    cues = build_subtitle_cues()
+    production_text = build_production_text_inventory(rewrite, storyboard, cues)
+    gate_receipt = validate_green_concept(
+        catalog,
+        rewrite,
+        storyboard=storyboard,
+        cues=cues,
+    )
+    if gate_receipt["production_text_sha256"] != production_text["sha256"]:
+        raise Sample2p5dError("production text changed during medical gate validation")
     if sha256_file(catalog) != catalog_hash:
         raise Sample2p5dError("catalog changed during Task 2 gate validation")
+    validate_hash_bound_file(voice, voice_hash, "voice")
+    validate_hash_bound_file(voice_manifest, voice_manifest_hash, "voice manifest")
     request_sha256 = build_request_sha256(
         voice_sha256=voice_hash,
+        voice_manifest_sha256=voice_manifest_hash,
         asset_sha256=asset_hash,
         catalog_sha256=catalog_hash,
+        production_text_sha256=production_text["sha256"],
         rewrite=rewrite,
     )
 
@@ -1507,12 +1653,10 @@ def build_sample(
             "schema": "benchmark-2p5d-direct-voice-provenance-v1",
             "source_filename": voice.name,
             "source_sha256": voice_hash,
-            "selected_take": "take05",
-            "selection_status": "approved_by_user",
-            "selected_on": "2026-08-22",
-            "authorization_basis": (
-                "user-provided recordings for this project's local voice cloning test"
-            ),
+            "selected_take": voice_preflight.reference_id,
+            "authorization_manifest_filename": voice_manifest.name,
+            "authorization_manifest_sha256": voice_manifest_hash,
+            "authorization_manifest_validation": "passed",
             "usage": "direct narration",
             "cloned": False,
             "network_transfer_performed": False,
@@ -1528,7 +1672,6 @@ def build_sample(
         }
         _write_json(staging / "voice-provenance-v1.json", voice_provenance)
 
-        cues = build_subtitle_cues()
         transcript = {
             "schema": "benchmark-2p5d-transcript-v1",
             "language": "zh-CN",
@@ -1580,7 +1723,6 @@ def build_sample(
             ],
         }
         _write_json(staging / "visual-asset-manifest-v1.json", visual_manifest)
-        storyboard = build_storyboard()
         _write_json(staging / "storyboard-v1.json", storyboard)
 
         evidence_receipt = {
@@ -1609,8 +1751,18 @@ def build_sample(
         _write_json(staging / "evidence-receipt-v1.json", evidence_receipt)
 
         validate_hash_bound_file(asset, ASSET_SHA256, "visual")
-        render_animation(asset, narration_path, staging / "render" / "draft.mp4")
+        validate_hash_bound_file(voice, voice_hash, "voice")
+        validate_hash_bound_file(voice_manifest, voice_manifest_hash, "voice manifest")
+        render_animation(
+            asset,
+            narration_path,
+            staging / "render" / "draft.mp4",
+            storyboard=storyboard,
+            cues=cues,
+        )
         validate_hash_bound_file(asset, ASSET_SHA256, "visual")
+        validate_hash_bound_file(voice, voice_hash, "voice")
+        validate_hash_bound_file(voice_manifest, voice_manifest_hash, "voice manifest")
         draft_inspection = inspect_render(staging / "render" / "draft.mp4")
         final_loudness = _measure_media_loudness(staging / "render" / "draft.mp4")
         if abs(final_loudness["integrated_loudness_lufs"] - (-19.0)) > 0.5:
@@ -1673,9 +1825,11 @@ def build_sample(
             "status": "passed",
             "checks": {
                 "voice_source_sha256": "passed",
+                "voice_authorization_manifest_sha256": "passed",
                 "visual_asset_sha256": "passed",
                 "task2_rewrite_validator": "passed",
                 "task2_production_gate_green": "passed",
+                "all_bound_production_text_green": "passed",
                 "canvas_1080x1920": "passed",
                 "fps_24": "passed",
                 "duration_35_to_70_seconds": "passed",
@@ -1702,6 +1856,9 @@ def build_sample(
                 "draft": draft_inspection,
                 "final_audio": final_loudness,
                 "subtitle_count": len(cues),
+                "voice_manifest_sha256": voice_manifest_hash,
+                "production_text_sha256": production_text["sha256"],
+                "production_text_count": production_text["text_count"],
                 "chart_label": "示意记录",
                 "parallax_tracks_at_20_seconds": parallax_tracks_20_seconds,
                 "encoded_critical_frame_qa": encoded_frame_qa,

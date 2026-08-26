@@ -16,7 +16,9 @@ from app.services.wx_channel_topic_import import (
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "wx_channel"
 
 
-def test_import_json_normalizes_nested_export_deduplicates_and_reports_bad_rows() -> None:
+def test_import_json_normalizes_nested_export_deduplicates_and_reports_bad_rows() -> (
+    None
+):
     result = import_wx_channel_topic_export(FIXTURES / "mixed-export.json")
 
     assert len(result.records) == 1
@@ -31,7 +33,9 @@ def test_import_json_normalizes_nested_export_deduplicates_and_reports_bad_rows(
     assert {issue.code for issue in result.issues} == {"row_not_object"}
 
 
-def test_import_csv_keeps_available_fields_and_never_serializes_sensitive_input() -> None:
+def test_import_csv_keeps_available_fields_and_never_serializes_sensitive_input() -> (
+    None
+):
     result = import_wx_channel_topic_export(FIXTURES / "records.csv")
 
     assert len(result.records) == 2
@@ -94,7 +98,9 @@ def test_import_rejects_unsupported_sources(tmp_path: Path, suffix: str) -> None
         import_wx_channel_topic_export(source)
 
 
-def test_cli_writes_normalized_json_without_disclosing_source_path(tmp_path: Path) -> None:
+def test_cli_writes_normalized_json_without_disclosing_source_path(
+    tmp_path: Path,
+) -> None:
     output = tmp_path / "normalized.json"
     process = subprocess.run(
         [
@@ -172,7 +178,9 @@ def test_import_rejects_non_public_network_urls(tmp_path: Path, url: str) -> Non
 
 def test_import_keeps_distinct_engagement_only_rows(tmp_path: Path) -> None:
     export = tmp_path / "engagement-only.json"
-    export.write_text(json.dumps([{"like_count": 1}, {"like_count": 2}]), encoding="utf-8")
+    export.write_text(
+        json.dumps([{"like_count": 1}, {"like_count": 2}]), encoding="utf-8"
+    )
 
     result = import_wx_channel_topic_export(export)
 
@@ -180,13 +188,17 @@ def test_import_keeps_distinct_engagement_only_rows(tmp_path: Path) -> None:
         {"likes": 1},
         {"likes": 2},
     ]
-    assert [dict(record.source_evidence)["row_numbers"] for record in result.records] == [
+    assert [
+        dict(record.source_evidence)["row_numbers"] for record in result.records
+    ] == [
         (1,),
         (2,),
     ]
 
 
-def test_import_finds_record_in_arbitrarily_named_nested_json_wrapper(tmp_path: Path) -> None:
+def test_import_finds_record_in_arbitrarily_named_nested_json_wrapper(
+    tmp_path: Path,
+) -> None:
     export = tmp_path / "arbitrary-nesting.json"
     export.write_text(
         json.dumps(
@@ -302,9 +314,7 @@ def test_import_does_not_promote_comments_below_explicit_data_wrapper(
                 "title": "parent",
                 "url": "https://channels.weixin.qq.com/p",
                 "data": {
-                    "comments": [
-                        {"author": "leaked commenter", "text": "comment text"}
-                    ]
+                    "comments": [{"author": "leaked commenter", "text": "comment text"}]
                 },
             }
         ),
@@ -442,7 +452,9 @@ def test_import_keeps_weak_record_directly_in_arbitrarily_nested_video_collectio
                 "data": {
                     "archive": {
                         "unexpected": {
-                            "videos": [{"title": "深层集合视频", "author": "公开视频作者"}]
+                            "videos": [
+                                {"title": "深层集合视频", "author": "公开视频作者"}
+                            ]
                         }
                     }
                 },
@@ -457,6 +469,31 @@ def test_import_keeps_weak_record_directly_in_arbitrarily_nested_video_collectio
         ("父主题", None),
         ("深层集合视频", "公开视频作者"),
     ]
+
+
+def test_topic_import_rejects_symlinked_export_and_parent_directory(
+    tmp_path: Path,
+) -> None:
+    """Resolving first must not erase evidence that the supplied path used a symlink."""
+    real_directory = tmp_path / "real"
+    real_directory.mkdir()
+    export = real_directory / "topics.json"
+    export.write_text(
+        json.dumps([{"title": "公开选题", "author": "公开作者"}]),
+        encoding="utf-8",
+    )
+    export_link = tmp_path / "topics-link.json"
+    parent_link = tmp_path / "linked-parent"
+    try:
+        export_link.symlink_to(export)
+        parent_link.symlink_to(real_directory, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlink creation is unavailable in this test environment")
+
+    with pytest.raises(WxChannelTopicImportError, match="symlink"):
+        import_wx_channel_topic_export(export_link)
+    with pytest.raises(WxChannelTopicImportError, match="symlink"):
+        import_wx_channel_topic_export(parent_link / export.name)
 
 
 def test_cli_output_failure_has_stable_path_free_error(tmp_path: Path) -> None:

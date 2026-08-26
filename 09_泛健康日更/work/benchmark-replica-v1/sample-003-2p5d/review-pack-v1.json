@@ -45,7 +45,7 @@
     "reason": "No music is required for this real-voice sample.",
     "used": false
   },
-  "request_sha256": "d579a6db6c7d39934b9e5cd9fe12696ef636e5fc1bfb57adad826f373bbe7eeb",
+  "request_sha256": "6d57a33ab839e31f7ffd60d2853351c5000dcc9dd32e55bc71296759ff0087ae",
   "safety_footer": "若白天困倦持续、原因不明或影响生活，请咨询医生或医疗专业人员。",
   "schema": "benchmark-2p5d-review-pack-v1",
   "scope": "general wellness observation; not diagnosis or treatment",

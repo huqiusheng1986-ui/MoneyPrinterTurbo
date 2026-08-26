@@ -1,5 +1,6 @@
 {
   "checks": {
+    "all_bound_production_text_green": "passed",
     "audio_48khz_mono": "passed",
     "audio_loudness_and_peak": "passed",
     "canvas_1080x1920": "passed",
@@ -24,6 +25,7 @@
     "task2_rewrite_validator": "passed",
     "three_distinct_nonzero_image_depth_transforms": "passed",
     "visual_asset_sha256": "passed",
+    "voice_authorization_manifest_sha256": "passed",
     "voice_source_sha256": "passed"
   },
   "limitations": [
@@ -88,7 +90,10 @@
         "z_speed": 0.58
       }
     },
-    "subtitle_count": 10
+    "production_text_count": 69,
+    "production_text_sha256": "b42d1253650df767e1a6ebb65024cbfe33ccbdb1f80cbdea07a47a09f1ea40aa",
+    "subtitle_count": 10,
+    "voice_manifest_sha256": "74c4070aa779226ccf09a678fc44d12a3e936e07f80fdc8aa3a9484010023614"
   },
   "schema": "benchmark-2p5d-qa-report-v1",
   "status": "passed"

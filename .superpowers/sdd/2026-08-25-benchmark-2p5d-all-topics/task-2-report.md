@@ -2,7 +2,7 @@
 
 ## Status
 
-Completed after five independent-review remediation rounds. The seed is explicitly incomplete: it contains 15 observed titles, while `advertised_total=77` is retained only with `account_page_claim` evidence.
+Completed after five independent-review remediation rounds and the 2026-08-26 public-UI catalog refresh. The seed is explicitly incomplete: it contains 88 unique observed public titles, the search index displayed 88 videos, and the account page separately displayed 79 original contents. These UI claims remain observational rather than authenticated completeness proof.
 
 ## Files
 
@@ -36,7 +36,7 @@ Initial implementation: `acd3541bf418e6e9961fbc3dd6043d838e7dc8d2`; review remed
 
 ## Self-review
 
-- Confirmed all 15 exact brief titles are seed observations and that no seed is called a complete scrape.
+- Confirmed all 88 observed public titles are seed observations and that no seed is called a complete scrape.
 - Confirmed the exchange rejects missing/minimal provenance, reused imported source rows, count mismatches, title normalization mismatch, and unrelated duplicate-audit targets.
 - Confirmed the yellow gate remains blocked for caller-filled values and self-asserted local registry/approval artifacts, even where those contain names or recomputable SHA-256 values. There is no code path by which project-controlled approval data can unlock yellow.
 - Confirmed punctuation, combining-mark, invisible-character, symbol, and emoji evasions remain red/yellow, and that red/yellow wording in any actual rewrite field takes priority over a green source.
@@ -47,5 +47,5 @@ Initial implementation: `acd3541bf418e6e9961fbc3dd6043d838e7dc8d2`; review remed
 ## Concerns
 
 - `uv run pytest -q` cannot collect ten pre-existing `integrations/health_trend_intelligence/tests` modules because this worktree has not installed or added that integration's `src` package to Python's import path (`ModuleNotFoundError: health_trend_intelligence`). The relevant application/service tests pass.
-- The account-page total remains an observation claim, not independent proof. A future local export with 77 unique, evidenced records is required before completeness may be asserted.
+- The 88-video search count and 79-original-content account label remain separate observation claims, not independent proof. A future independently authenticated export with complete unique-record evidence is required before completeness may be asserted.
 - Yellow medical-risk content cannot be produced until an external, independently verifiable signature/trust-root integration is separately authorized and implemented.

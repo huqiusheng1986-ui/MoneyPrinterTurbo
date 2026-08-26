@@ -15,6 +15,11 @@
       "relative_path": "take05-selected.wav",
       "expected_sha256": "f17f95621e63b29b677fe421b02bdfbe0cde9c1ab63b713c710e43443024bc93"
     },
+    "direct_narration": {
+      "id": "take05-full",
+      "relative_path": "take05-full.wav",
+      "expected_sha256": "81aea16e29b90fef6639187fba5b5ee34b1c83782bd49ba4d481d832be592ed1"
+    },
     "canonical_audition_sha256": "01ea14f35cbf7a55e48fc9c8ab9e5dd22fb6939d1adbac0f0f3d6b559f5cf759",
     "backup": {
       "id": "take04",

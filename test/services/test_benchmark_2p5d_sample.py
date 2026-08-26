@@ -16,10 +16,12 @@ from app.services.benchmark_2p5d_sample import (
     SAMPLE_DURATION_SECONDS,
     VOICE_SHA256,
     Sample2p5dError,
+    _verify_full_existing_package,
     _layer_set,
     _render_frame,
     assert_no_publish_contract,
     build_encoded_frame_qa,
+    build_production_text_inventory,
     build_request_sha256,
     build_storyboard,
     build_subtitle_cues,
@@ -41,6 +43,12 @@ CATALOG = (
     / "benchmark"
     / "心上解忧铺减脂观"
     / "public-topic-catalog-v2.json"
+)
+VOICE_MANIFEST = (
+    PROJECT_ROOT / "09_泛健康日更" / "benchmark" / "authorized-voice-manifest-v1.json"
+)
+COMMITTED_SAMPLE = (
+    PROJECT_ROOT / "09_泛健康日更" / "work" / "benchmark-replica-v1" / "sample-003-2p5d"
 )
 CLI = PROJECT_ROOT / "09_泛健康日更" / "scripts" / "render_benchmark_2p5d_sample.py"
 
@@ -83,6 +91,39 @@ def test_actual_rewrite_is_bound_to_task2_green_production_gate() -> None:
     unsafe = rewrite | {"rewritten_title": "快速减肥后饭后犯困怎么处理"}
     with pytest.raises(Sample2p5dError, match="green"):
         validate_green_concept(CATALOG, unsafe)
+
+
+def test_green_gate_covers_every_bound_rendered_text_surface() -> None:
+    """A safe concept must not hide yellow/red copy in storyboard, subtitles, or chart labels."""
+    rewrite = default_rewrite_payload()
+    storyboard = build_storyboard()
+    cues = build_subtitle_cues()
+    inventory = build_production_text_inventory(rewrite, storyboard, cues)
+
+    assert "日常观察 · 非诊断" in inventory["texts"]
+    assert "把久坐和移动一起记下" in inventory["texts"]
+    assert inventory["text_count"] == len(inventory["texts"])
+    assert len(inventory["sha256"]) == 64
+
+    unsafe_storyboard = json.loads(json.dumps(storyboard, ensure_ascii=False))
+    unsafe_storyboard["phases"][0]["supporting_text"] = "七天快速减肥"
+    with pytest.raises(Sample2p5dError, match="production text.*green"):
+        validate_green_concept(
+            CATALOG,
+            rewrite,
+            storyboard=unsafe_storyboard,
+            cues=cues,
+        )
+
+    unsafe_cues = [dict(cue) for cue in cues]
+    unsafe_cues[0]["text"] = "减肥药剂量建议"
+    with pytest.raises(Sample2p5dError, match="production text.*green"):
+        validate_green_concept(
+            CATALOG,
+            rewrite,
+            storyboard=storyboard,
+            cues=unsafe_cues,
+        )
 
 
 def test_subtitles_shift_by_actual_trim_and_never_overflow_video(
@@ -323,8 +364,10 @@ def test_existing_package_is_idempotent_and_tamper_evident(tmp_path: Path) -> No
     artifact.write_text("{}", encoding="utf-8")
     request_sha256 = build_request_sha256(
         voice_sha256="a" * 64,
+        voice_manifest_sha256="d" * 64,
         asset_sha256="b" * 64,
         catalog_sha256="c" * 64,
+        production_text_sha256="e" * 64,
         rewrite=default_rewrite_payload(),
     )
     manifest = {
@@ -357,8 +400,10 @@ def test_request_fingerprint_binds_visual_and_safety_contract() -> None:
     """A renderer/footer change must invalidate an older otherwise-valid package."""
     common = {
         "voice_sha256": "a" * 64,
+        "voice_manifest_sha256": "d" * 64,
         "asset_sha256": "b" * 64,
         "catalog_sha256": "c" * 64,
+        "production_text_sha256": "e" * 64,
         "rewrite": default_rewrite_payload(),
     }
 
@@ -378,6 +423,47 @@ def test_request_fingerprint_binds_visual_and_safety_contract() -> None:
     )
 
     assert original != remediated
+
+
+def test_request_fingerprint_binds_voice_manifest_authorization() -> None:
+    common = {
+        "voice_sha256": "a" * 64,
+        "asset_sha256": "b" * 64,
+        "catalog_sha256": "c" * 64,
+        "production_text_sha256": "e" * 64,
+        "rewrite": default_rewrite_payload(),
+    }
+
+    first = build_request_sha256(
+        **common,
+        voice_manifest_sha256="d" * 64,
+    )
+    second = build_request_sha256(
+        **common,
+        voice_manifest_sha256="f" * 64,
+    )
+
+    assert first != second
+
+
+def test_committed_review_package_matches_current_catalog_and_authorization() -> None:
+    """The checked-in sample must not remain bound to a superseded catalog or voice claim."""
+    rewrite = default_rewrite_payload()
+    storyboard = build_storyboard()
+    cues = build_subtitle_cues()
+    production_text = build_production_text_inventory(rewrite, storyboard, cues)
+    request_sha256 = build_request_sha256(
+        voice_sha256=VOICE_SHA256,
+        voice_manifest_sha256=hashlib.sha256(VOICE_MANIFEST.read_bytes()).hexdigest(),
+        asset_sha256=ASSET_SHA256,
+        catalog_sha256=hashlib.sha256(CATALOG.read_bytes()).hexdigest(),
+        production_text_sha256=production_text["sha256"],
+        rewrite=rewrite,
+    )
+
+    manifest = _verify_full_existing_package(COMMITTED_SAMPLE, request_sha256)
+
+    assert manifest["request_sha256"] == request_sha256
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
@@ -519,6 +605,8 @@ def test_cli_hash_mismatch_fails_closed_before_creating_output(tmp_path: Path) -
             str(CATALOG),
             "--voice",
             str(voice),
+            "--voice-manifest",
+            str(VOICE_MANIFEST),
             "--asset",
             str(visual),
             "--output",
@@ -532,6 +620,6 @@ def test_cli_hash_mismatch_fails_closed_before_creating_output(tmp_path: Path) -
     )
 
     assert completed.returncode == 3
-    assert "SHA-256" in json.loads(completed.stdout)["error"]
+    assert "authorization" in json.loads(completed.stdout)["error"]
     assert not output.exists()
     assert not list(tmp_path.glob(".sample.staging-*"))

@@ -14,6 +14,7 @@ from app.services.authorized_voice import (
     VoiceAssetError,
     build_narration_job,
     load_voice_manifest,
+    preflight_direct_narration,
     preflight_reference,
     validate_output_qa,
 )
@@ -29,8 +30,10 @@ def _write_wav(path: Path) -> None:
 
 def _manifest_for(root: Path, *, backup_hash: str | None = None) -> Path:
     selected = root / "take05-selected.wav"
+    direct = root / "take05-full.wav"
     backup = root / "take04.wav"
     _write_wav(selected)
+    _write_wav(direct)
     _write_wav(backup)
     payload = {
         "schema": "authorized-local-voice-manifest-v1",
@@ -48,6 +51,11 @@ def _manifest_for(root: Path, *, backup_hash: str | None = None) -> Path:
                 "id": "take05",
                 "relative_path": "take05-selected.wav",
                 "expected_sha256": hashlib.sha256(selected.read_bytes()).hexdigest(),
+            },
+            "direct_narration": {
+                "id": "take05-full",
+                "relative_path": "take05-full.wav",
+                "expected_sha256": hashlib.sha256(direct.read_bytes()).hexdigest(),
             },
             "canonical_audition_sha256": "01ea14f35cbf7a55e48fc9c8ab9e5dd22fb6939d1adbac0f0f3d6b559f5cf759",
             "backup": {
@@ -81,7 +89,12 @@ def _probe(_: Path) -> dict[str, object]:
     return {
         "format": {"format_name": "wav", "duration": "0.1"},
         "streams": [
-            {"codec_type": "audio", "codec_name": "pcm_s16le", "sample_rate": "48000", "channels": 1}
+            {
+                "codec_type": "audio",
+                "codec_name": "pcm_s16le",
+                "sample_rate": "48000",
+                "channels": 1,
+            }
         ],
     }
 
@@ -90,21 +103,55 @@ def test_preflight_binds_selected_local_wav_to_manifest_hash(tmp_path: Path) -> 
     """Removing hash/type validation could let a different local recording be cloned."""
     manifest_path = _manifest_for(tmp_path)
 
-    result = preflight_reference(
-        manifest_path, reference_root=tmp_path, probe=_probe
-    )
+    result = preflight_reference(manifest_path, reference_root=tmp_path, probe=_probe)
 
     assert result.reference_id == "take05"
-    assert result.sha256 == hashlib.sha256(
-        (tmp_path / "take05-selected.wav").read_bytes()
-    ).hexdigest()
+    assert (
+        result.sha256
+        == hashlib.sha256((tmp_path / "take05-selected.wav").read_bytes()).hexdigest()
+    )
     assert result.inspection.sample_rate == 48000
     assert result.inspection.channels == 1
     assert result.inspection.codec == "pcm_s16le"
 
 
-@pytest.mark.parametrize("relative_path", ("../take05-selected.wav", "nested/../../take05-selected.wav"))
-def test_preflight_rejects_reference_path_traversal(tmp_path: Path, relative_path: str) -> None:
+def test_direct_narration_preflight_binds_file_and_frozen_manifest(
+    tmp_path: Path,
+) -> None:
+    """The finished sample must not self-assert authorization outside the voice manifest."""
+    manifest_path = _manifest_for(tmp_path)
+    expected_manifest_hash = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+
+    result = preflight_direct_narration(
+        manifest_path,
+        narration_path=tmp_path / "take05-full.wav",
+        probe=_probe,
+    )
+
+    assert result.reference_id == "take05-full"
+    assert result.voice_manifest_sha256 == expected_manifest_hash
+    assert (
+        result.sha256
+        == hashlib.sha256((tmp_path / "take05-full.wav").read_bytes()).hexdigest()
+    )
+
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    payload["selection"]["direct_narration"]["expected_sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(VoiceAssetError, match="SHA-256"):
+        preflight_direct_narration(
+            manifest_path,
+            narration_path=tmp_path / "take05-full.wav",
+            probe=_probe,
+        )
+
+
+@pytest.mark.parametrize(
+    "relative_path", ("../take05-selected.wav", "nested/../../take05-selected.wav")
+)
+def test_preflight_rejects_reference_path_traversal(
+    tmp_path: Path, relative_path: str
+) -> None:
     """Removing root containment would expose arbitrary files to a cloning runtime."""
     manifest_path = _manifest_for(tmp_path)
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -164,7 +211,10 @@ def test_narration_job_never_substitutes_when_approved_runtime_is_unavailable(
     assert job.status == "manual_required"
     assert job.blocked is True
     assert job.engine == "IndexTTS-2.5"
-    assert job.script_sha256 == hashlib.sha256("连续观察记录。".encode("utf-8")).hexdigest()
+    assert (
+        job.script_sha256
+        == hashlib.sha256("连续观察记录。".encode("utf-8")).hexdigest()
+    )
     assert len(job.voice_manifest_sha256) == 64
     assert "do not substitute" in job.todo
 
@@ -267,7 +317,9 @@ def test_backup_requires_a_recorded_pronunciation_or_prosody_reason_and_hash(
     assert result.backup_reason == "line-specific prosody failure"
 
 
-def test_output_qa_requires_default_audio_targets_and_job_provenance(tmp_path: Path) -> None:
+def test_output_qa_requires_default_audio_targets_and_job_provenance(
+    tmp_path: Path,
+) -> None:
     """A QA receipt with another script, sample rate, or source hash must not verify."""
     manifest_path = _manifest_for(tmp_path)
     job = build_narration_job(
@@ -311,6 +363,13 @@ def test_project_manifest_records_only_authorized_facts_and_no_reference_path() 
     assert manifest["selection"]["primary"]["expected_sha256"] == (
         "f17f95621e63b29b677fe421b02bdfbe0cde9c1ab63b713c710e43443024bc93"
     )
+    assert manifest["selection"]["direct_narration"] == {
+        "id": "take05-full",
+        "relative_path": "take05-full.wav",
+        "expected_sha256": (
+            "81aea16e29b90fef6639187fba5b5ee34b1c83782bd49ba4d481d832be592ed1"
+        ),
+    }
     assert manifest["engine_policy"]["deny"] == ["GPT-SoVITS-v2ProPlus"]
     assert "wechat" not in manifest_path.read_text(encoding="utf-8").lower()
 

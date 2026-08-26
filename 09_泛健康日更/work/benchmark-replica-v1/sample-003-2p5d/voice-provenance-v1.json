@@ -1,5 +1,7 @@
 {
-  "authorization_basis": "user-provided recordings for this project's local voice cloning test",
+  "authorization_manifest_filename": "authorized-voice-manifest-v1.json",
+  "authorization_manifest_sha256": "74c4070aa779226ccf09a678fc44d12a3e936e07f80fdc8aa3a9484010023614",
+  "authorization_manifest_validation": "passed",
   "cloned": false,
   "intermediate_committed": false,
   "intermediate_retained_in_package": false,
@@ -21,9 +23,7 @@
     "true_peak_dbtp": -2.0
   },
   "schema": "benchmark-2p5d-direct-voice-provenance-v1",
-  "selected_on": "2026-08-22",
-  "selected_take": "take05",
-  "selection_status": "approved_by_user",
+  "selected_take": "take05-full",
   "source_filename": "take05-full.wav",
   "source_sha256": "81aea16e29b90fef6639187fba5b5ee34b1c83782bd49ba4d481d832be592ed1",
   "trim": {

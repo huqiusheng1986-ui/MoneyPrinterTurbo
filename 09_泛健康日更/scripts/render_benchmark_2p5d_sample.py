@@ -26,6 +26,7 @@ def _parser() -> argparse.ArgumentParser:
         description="离线生成哈希绑定的2.5D泛健康真人声音审核样片"
     )
     parser.add_argument("--catalog", required=True)
+    parser.add_argument("--voice-manifest", required=True)
     parser.add_argument("--voice", required=True)
     parser.add_argument("--asset", required=True)
     parser.add_argument("--output", required=True)
@@ -37,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         args = _parser().parse_args(argv)
         response = build_sample(
             catalog_path=Path(args.catalog),
+            voice_manifest_path=Path(args.voice_manifest),
             voice_path=Path(args.voice),
             asset_path=Path(args.asset),
             output_dir=Path(args.output),

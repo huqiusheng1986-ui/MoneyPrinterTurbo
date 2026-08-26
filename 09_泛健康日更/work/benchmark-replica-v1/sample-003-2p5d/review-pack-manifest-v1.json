@@ -16,9 +16,9 @@
       "sha256": "b9e0e6a9ccd3dbcb72e1ce8c1d88a21dd4af8290d957e5d9f5f8932779ca130a"
     },
     {
-      "bytes": 3105,
+      "bytes": 3440,
       "path": "qa-report-v1.json",
-      "sha256": "5bee4ca76ee90dccdba9432d444342b15f75092144bbbb56b9ce5d529e3d7dc0"
+      "sha256": "5eb16202bfde7e8ea31dd061d8577592f47abb0c11c354efcf4b0344279009d0"
     },
     {
       "bytes": 4696034,
@@ -28,17 +28,17 @@
     {
       "bytes": 1813,
       "path": "render/render-receipt-v1.json",
-      "sha256": "d3a79a506d849adb87ab5f377d83a4d695f2b3c520f3a41d5709f2c1586549d5"
+      "sha256": "adefc08be033065144e9993b2d70298337c168865ae8d9b40e65dd566e9a86ca"
     },
     {
       "bytes": 2254,
       "path": "review-pack-v1.json",
-      "sha256": "7af36a2b08681971197b432c55b2d1b70536b4096f534d5e7980867be3188241"
+      "sha256": "1f3bf19e57ff54d5ced7b1a8ff1a2b2aac9143a31cd7aea319ac98cd81a0c464"
     },
     {
-      "bytes": 445,
+      "bytes": 676,
       "path": "risk-gate-receipt-v1.json",
-      "sha256": "d3d93d52ace7e1b382d37db015a4f1501d32cad692161c96ef747ae4d2e30f8e"
+      "sha256": "13220ab85abb7febe2d5e7682961e5266793c252ae96aecb58e11eb605f73830"
     },
     {
       "bytes": 2885,
@@ -53,7 +53,7 @@
     {
       "bytes": 2012,
       "path": "topic-rewrite-receipt-v1.json",
-      "sha256": "60fffee8e689242969e9daf1cfc8d459ab635cbc7219d636eaf3b4024f041979"
+      "sha256": "12fe2f673c3bac632fc2f5781965b49350b2d1e3c009ca57a33feeeb4bcff550"
     },
     {
       "bytes": 2847,
@@ -66,12 +66,12 @@
       "sha256": "f3703135e81e05c4b3376482db58d39b7f2258fa22a8e2b7c6fcf0b0b14e0ed2"
     },
     {
-      "bytes": 1198,
+      "bytes": 1259,
       "path": "voice-provenance-v1.json",
-      "sha256": "6930e3f8b2140f83682bb2c410ce504efe3deb6f1e3f27a72b3e069ab3bab180"
+      "sha256": "9660e0b3edb8157ee18d982aa183ef092bcb33cf1520e2ca25a9988e2f231f73"
     }
   ],
-  "request_sha256": "d579a6db6c7d39934b9e5cd9fe12696ef636e5fc1bfb57adad826f373bbe7eeb",
+  "request_sha256": "6d57a33ab839e31f7ffd60d2853351c5000dcc9dd32e55bc71296759ff0087ae",
   "schema": "benchmark-2p5d-review-pack-manifest-v1",
   "status": "render_complete"
 }

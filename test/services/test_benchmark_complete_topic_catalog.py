@@ -44,7 +44,9 @@ def test_seed_is_an_incomplete_observation_of_all_currently_indexed_titles() -> 
     assert all(topic.source_evidence for topic in catalog.topics)
 
 
-def test_public_ui_observation_builds_the_88_title_catalog_without_overclaiming() -> None:
+def test_public_ui_observation_builds_the_88_title_catalog_without_overclaiming() -> (
+    None
+):
     """Catches dropping public titles or calling hash-only UI evidence cryptographic proof."""
     observation = json.loads(UI_OBSERVATION.read_text(encoding="utf-8"))
 
@@ -66,6 +68,30 @@ def test_public_ui_observation_builds_the_88_title_catalog_without_overclaiming(
         topic.source_evidence[0]["source_file"] == UI_OBSERVATION.name
         for topic in catalog.topics
     )
+
+
+def test_public_ui_topic_ids_follow_normalized_titles_not_row_positions(
+    tmp_path: Path,
+) -> None:
+    """Inserting or reordering UI rows must not silently reassign a legacy topic ID."""
+    payload = json.loads(UI_OBSERVATION.read_text(encoding="utf-8"))
+    original = build_catalog_from_public_ui_observation(UI_OBSERVATION)
+    payload["topics"] = list(reversed(payload["topics"]))
+    for row_number, topic in enumerate(payload["topics"], start=1):
+        topic["row_number"] = row_number
+    reordered_path = tmp_path / "reordered-ui-observation.json"
+    reordered_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    reordered = build_catalog_from_public_ui_observation(reordered_path)
+    original_ids = {
+        topic.normalized_title: topic.source_topic_id for topic in original.topics
+    }
+    reordered_ids = {
+        topic.normalized_title: topic.source_topic_id for topic in reordered.topics
+    }
+
+    assert reordered_ids == original_ids
+    assert reordered_ids["决定减肥前最应该做的是什么?"] == "topic-seed-06"
 
 
 @pytest.mark.parametrize(
@@ -709,7 +735,9 @@ def test_rewrite_allows_a_genuinely_different_long_title_on_a_related_theme(
 def test_rewrite_rejects_a_short_source_title_after_normalization() -> None:
     """Catches exact short-title copies hidden behind ordinary spacing."""
     catalog = load_complete_topic_catalog(SEED)
-    source = next(topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？")
+    source = next(
+        topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？"
+    )
     rewrite = _valid_rewrite_payload(source.source_topic_id)
     rewrite["rewritten_title"] = " 少吃 也 瘦不 下来？ "
 
@@ -720,7 +748,9 @@ def test_rewrite_rejects_a_short_source_title_after_normalization() -> None:
 def test_rewrite_rejects_short_title_copy_with_an_inserted_character() -> None:
     """Catches a near-copy of a short title that adds one harmless character."""
     catalog = load_complete_topic_catalog(SEED)
-    source = next(topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？")
+    source = next(
+        topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？"
+    )
     rewrite = _valid_rewrite_payload(source.source_topic_id)
     rewrite["rewritten_title"] = "少吃也总瘦不下来？"
 
@@ -731,7 +761,9 @@ def test_rewrite_rejects_short_title_copy_with_an_inserted_character() -> None:
 def test_rewrite_allows_a_specific_noncopying_angle_for_a_short_source_title() -> None:
     """Catches short-title anti-copying rules rejecting a genuinely different angle."""
     catalog = load_complete_topic_catalog(SEED)
-    source = next(topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？")
+    source = next(
+        topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？"
+    )
     rewrite = _valid_rewrite_payload(source.source_topic_id)
     rewrite["rewritten_title"] = "加班族晚餐记录的三步法"
 

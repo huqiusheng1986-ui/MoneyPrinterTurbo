@@ -84,23 +84,6 @@ _UI_PAGE_EVIDENCE_FIELDS = frozenset(
     {"label", "unique_total", "screenshot_sha256", "text_sha256"}
 )
 _UI_TOPIC_FIELDS = frozenset({"row_number", "raw_title"})
-_SEED_TOPIC_IDS_BY_UI_ROW = {
-    1: "topic-seed-01",
-    2: "topic-seed-02",
-    3: "topic-seed-03",
-    6: "topic-seed-04",
-    7: "topic-seed-05",
-    8: "topic-seed-06",
-    9: "topic-seed-07",
-    10: "topic-seed-08",
-    11: "topic-seed-09",
-    12: "topic-seed-10",
-    13: "topic-seed-11",
-    14: "topic-seed-12",
-    15: "topic-seed-13",
-    16: "topic-seed-14",
-    17: "topic-seed-15",
-}
 _REWRITE_FIELDS = frozenset(
     {
         "source_topic_id",
@@ -242,6 +225,31 @@ def normalize_topic_title(value: str) -> str:
     if not normalized:
         raise CatalogExchangeError("title")
     return normalized
+
+
+_LEGACY_TOPIC_IDS_BY_NORMALIZED_TITLE = {
+    normalize_topic_title(title): topic_id
+    for title, topic_id in (
+        ("减肥的黄金40天要来了！为什么三伏天是减脂的黄金期？", "topic-seed-01"),
+        (
+            "减肥减到多少算成功？看这4个指标就够了，这4个指标的变化，才是你真正的健康减肥成功！",
+            "topic-seed-02",
+        ),
+        ("体脂率科学下降的正确顺序？", "topic-seed-03"),
+        ("减肥必看，4个容易长胖的时间点！", "topic-seed-04"),
+        ("偶尔摆烂，才是长期减脂的关键！", "topic-seed-05"),
+        ("决定减肥前最应该做的是什么？", "topic-seed-06"),
+        ("减肥时比起掉秤，那些微小的坚持更应该被看见！", "topic-seed-07"),
+        ("少吃也瘦不下来？", "topic-seed-08"),
+        ("减肥体重下降变慢时，才是你真正变瘦的开始！", "topic-seed-09"),
+        ("减肥一定是要饿，怎样的饿才是正确的？", "topic-seed-10"),
+        ("减肥的几个真相！", "topic-seed-11"),
+        ("十个易胖的小习惯，你踩中了几个？", "topic-seed-12"),
+        ("减肥时是体重秤的变化重要，还是围度的变化重要？", "topic-seed-13"),
+        ("减肥时想要减掉2斤的纯脂肪到底需要多长的时间？", "topic-seed-14"),
+        ("减重时多久不吃东西才会开始消耗脂肪？", "topic-seed-15"),
+    )
+}
 
 
 def classify_medical_risk(title: str) -> RiskLevel:
@@ -458,8 +466,8 @@ def build_catalog_from_public_ui_observation(path: Path) -> CompleteTopicCatalog
         )
         topics.append(
             CatalogTopic(
-                source_topic_id=_SEED_TOPIC_IDS_BY_UI_ROW.get(
-                    expected_row, f"topic-ui-{expected_row:03d}"
+                source_topic_id=_LEGACY_TOPIC_IDS_BY_NORMALIZED_TITLE.get(
+                    normalized_title, _topic_id(normalized_title)
                 ),
                 raw_title=raw_title,
                 normalized_title=normalized_title,

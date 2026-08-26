@@ -59,9 +59,7 @@ _ENGAGEMENT_KEYS = frozenset(
         "views",
     }
 )
-_TIME_KEYS = frozenset(
-    {"createdat", "publishtime", "timestamp", "time"}
-)
+_TIME_KEYS = frozenset({"createdat", "publishtime", "timestamp", "time"})
 _CONTENT_KEYS = frozenset(
     {
         "videoid",
@@ -173,6 +171,8 @@ def import_wx_channel_topic_export(path: str | Path) -> WxChannelTopicImport:
 def _validate_export_path(path: Path) -> Path:
     if path.suffix.lower() not in _SUPPORTED_SUFFIXES:
         raise WxChannelTopicImportError("export must use JSON, CSV, or TXT")
+    if _has_symlink_component(path):
+        raise WxChannelTopicImportError("export path must not contain a symlink")
     try:
         source = path.resolve(strict=True)
     except OSError as error:
@@ -180,6 +180,18 @@ def _validate_export_path(path: Path) -> Path:
     if not source.is_file() or source.is_symlink():
         raise WxChannelTopicImportError("export must be a regular local file")
     return source
+
+
+def _has_symlink_component(path: Path) -> bool:
+    """Inspect the caller-supplied path before resolution erases link evidence."""
+    candidate = path if path.is_absolute() else Path.cwd() / path
+    while True:
+        if candidate.is_symlink():
+            return True
+        parent = candidate.parent
+        if parent == candidate:
+            return False
+        candidate = parent
 
 
 def _read_rows(path: Path) -> tuple[list[tuple[int, Any]], tuple[ImportIssue, ...]]:
@@ -258,16 +270,14 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
             explicit_video_collection and _has_safe_weak_video_identity(value)
         )
         can_be_record = (
-            direct_export_entry
-            or has_strong_identity
-            or has_safe_collection_identity
+            direct_export_entry or has_strong_identity or has_safe_collection_identity
         )
-        is_content_record = bool(normalized_keys & _CONTENT_KEYS) and (
-            can_be_record
+        is_content_record = bool(normalized_keys & _CONTENT_KEYS) and (can_be_record)
+        is_leaf_metadata_record = (
+            not nested_values
+            and bool(normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS))
+            and can_be_record
         )
-        is_leaf_metadata_record = not nested_values and bool(
-            normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS)
-        ) and can_be_record
         is_malformed_row = (
             is_row_candidate
             and bool(normalized_keys & (_ROW_KEYS | _ENGAGEMENT_KEYS | _TIME_KEYS))
@@ -292,11 +302,7 @@ def _json_rows(payload: Any) -> Iterable[tuple[int, Any]]:
                     ),
                     depth=depth + 1,
                 )
-        elif (
-            is_row_candidate
-            and not emits_row
-            and can_be_record
-        ):
+        elif is_row_candidate and not emits_row and can_be_record:
             yield value
 
     for value in walk(
@@ -391,7 +397,17 @@ def _normalize_row(
         raise _RowError("row_not_object")
     title = _text(_lookup(raw, "title", "desc", "description"))
     author = _author(raw)
-    published_at = _published_at(_lookup(raw, "created_at", "createdat", "publish_time", "publishtime", "timestamp", "time"))
+    published_at = _published_at(
+        _lookup(
+            raw,
+            "created_at",
+            "createdat",
+            "publish_time",
+            "publishtime",
+            "timestamp",
+            "time",
+        )
+    )
     original_url = _safe_url(_lookup(raw, "share_url", "shareurl", "url", "link"))
     identifier = _text(_lookup(raw, "video_id", "videoid", "id"))
     engagement = _engagement(raw)
@@ -461,9 +477,27 @@ def _published_at(value: Any) -> str | None:
 def _engagement(raw: Mapping[str, Any]) -> dict[str, int | float]:
     fields = {
         "likes": ("like_count", "likecount", "likes", "like_num", "likenum"),
-        "comments": ("comment_count", "commentcount", "comments", "comment_num", "commentnum"),
-        "favorites": ("favorite_count", "favoritecount", "collect_count", "collectcount", "favorites"),
-        "shares": ("share_count", "sharecount", "shares", "forward_count", "forwardcount"),
+        "comments": (
+            "comment_count",
+            "commentcount",
+            "comments",
+            "comment_num",
+            "commentnum",
+        ),
+        "favorites": (
+            "favorite_count",
+            "favoritecount",
+            "collect_count",
+            "collectcount",
+            "favorites",
+        ),
+        "shares": (
+            "share_count",
+            "sharecount",
+            "shares",
+            "forward_count",
+            "forwardcount",
+        ),
         "views": ("view_count", "viewcount", "play_count", "playcount", "views"),
     }
     result: dict[str, int | float] = {}
@@ -542,7 +576,13 @@ def _legacy_ipv4_address(host: str) -> ipaddress.IPv4Address | None:
         for piece in pieces:
             if not piece:
                 return None
-            base = 16 if piece.casefold().startswith("0x") else 8 if piece.startswith("0") and len(piece) > 1 else 10
+            base = (
+                16
+                if piece.casefold().startswith("0x")
+                else 8
+                if piece.startswith("0") and len(piece) > 1
+                else 10
+            )
             values.append(int(piece, base))
     except ValueError:
         return None
@@ -559,7 +599,9 @@ def _legacy_ipv4_address(host: str) -> ipaddress.IPv4Address | None:
         ):
             encoded = (values[0] << 24) | (values[1] << 16) | values[2]
         elif len(values) == 4 and all(value <= 0xFF for value in values):
-            encoded = sum(value << (8 * (3 - index)) for index, value in enumerate(values))
+            encoded = sum(
+                value << (8 * (3 - index)) for index, value in enumerate(values)
+            )
         else:
             return None
         return ipaddress.IPv4Address(encoded)
@@ -600,7 +642,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Import a local wx_channel JSON, CSV, or TXT export without network access."
     )
     parser.add_argument("export", type=Path, help="local export file")
-    parser.add_argument("--output", type=Path, help="write normalized JSON to this file")
+    parser.add_argument(
+        "--output", type=Path, help="write normalized JSON to this file"
+    )
     args = parser.parse_args(argv)
     try:
         result = import_wx_channel_topic_export(args.export)
