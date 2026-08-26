@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from datetime import datetime
 from difflib import SequenceMatcher
 import hashlib
 import json
@@ -29,40 +28,9 @@ from app.services.wx_channel_topic_import import (
 
 SCHEMA = "benchmark-complete-topic-catalog-v1"
 BENCHMARK_DIRECTORY = (
-    Path(__file__).parents[2]
-    / "09_泛健康日更"
-    / "benchmark"
-    / "心上解忧铺减脂观"
+    Path(__file__).parents[2] / "09_泛健康日更" / "benchmark" / "心上解忧铺减脂观"
 )
 SEED_PATH = BENCHMARK_DIRECTORY / "public-topic-catalog-v2.json"
-TRUSTED_MEDICAL_REVIEWERS_PATH = (
-    BENCHMARK_DIRECTORY / "trusted-medical-reviewers-v1.json"
-)
-MEDICAL_APPROVALS_DIRECTORY = BENCHMARK_DIRECTORY / "medical-approvals"
-_TRUSTED_REVIEWER_SCHEMA = "benchmark-trusted-medical-reviewers-v1"
-_APPROVAL_RECORD_SCHEMA = "benchmark-medical-approval-record-v1"
-_TRUSTED_REVIEWER_FIELDS = frozenset(
-    {
-        "reviewer_identity",
-        "reviewer_name",
-        "reviewer_role",
-        "approval_key_fingerprint",
-    }
-)
-_APPROVAL_RECORD_FIELDS = frozenset({"schema", "approval", "record_sha256"})
-_APPROVAL_FIELDS = frozenset(
-    {
-        "approval_id",
-        "outcome",
-        "reviewer_identity",
-        "reviewer_name",
-        "reviewer_role",
-        "reviewer_key_fingerprint",
-        "reviewed_at",
-        "review_subject_sha256",
-        "source_topic_id",
-    }
-)
 _CATALOG_FIELDS = frozenset(
     {
         "schema",
@@ -88,7 +56,14 @@ _AUDIT_FIELDS = frozenset(
     {"raw_title", "normalized_title", "merged_into_topic_id", "source_evidence"}
 )
 _EVIDENCE_FIELDS = frozenset(
-    {"kind", "source_file", "source_sha256", "export_format", "row_numbers", "observed_at"}
+    {
+        "kind",
+        "source_file",
+        "source_sha256",
+        "export_format",
+        "row_numbers",
+        "observed_at",
+    }
 )
 _REWRITE_FIELDS = frozenset(
     {
@@ -248,7 +223,7 @@ def gate_for_production(
     rewrite: OriginalAdjacentRewrite,
     approval_id: str | None = None,
 ) -> ProductionGate:
-    """Fail closed production gate bound to a validated rewrite and source topic."""
+    """Fail closed gate; local approval references are audit-only and never unlock yellow."""
     catalog = _validate_catalog_instance(catalog)
     validated_rewrite = validate_original_adjacent_rewrite(
         rewrite.to_dict() if isinstance(rewrite, OriginalAdjacentRewrite) else rewrite,
@@ -260,11 +235,14 @@ def gate_for_production(
         return ProductionGate(False, risk, "red_medical_risk")
     if risk == "green":
         return ProductionGate(True, risk, "green_no_medical_approval_required")
-    if not _has_trusted_persisted_medical_approval(
-        catalog, validated_rewrite, approval_id
-    ):
-        return ProductionGate(False, risk, "yellow_trusted_medical_approval_required")
-    return ProductionGate(True, risk, "yellow_trusted_medical_approval")
+    # A local name, registry, fingerprint, or ordinary checksum has no independently
+    # verifiable trust root.  Keep an optional approval ID only as an audit reference
+    # for API compatibility; an external signature-verification integration is needed
+    # before yellow content can ever be authorized.
+    _ = approval_id
+    return ProductionGate(
+        False, risk, "yellow_external_verifiable_signature_integration_required"
+    )
 
 
 def classify_production_risk(
@@ -293,7 +271,7 @@ def classify_production_risk(
 def compute_medical_approval_subject_sha256(
     catalog: CompleteTopicCatalog, rewrite: OriginalAdjacentRewrite
 ) -> str:
-    """Hash the exact source topic and rewrite an approval is allowed to unlock."""
+    """Hash an exact source/rewrite subject for audit; it grants no authorization."""
     catalog = _validate_catalog_instance(catalog)
     validated_rewrite = validate_original_adjacent_rewrite(
         rewrite.to_dict() if isinstance(rewrite, OriginalAdjacentRewrite) else rewrite,
@@ -310,7 +288,9 @@ def compute_medical_approval_subject_sha256(
         },
         "rewrite": validated_rewrite.to_dict(),
     }
-    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    encoded = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
@@ -372,7 +352,9 @@ def load_complete_topic_catalog(path: Path) -> CompleteTopicCatalog:
         raise CatalogExchangeError("catalog schema")
     if payload["schema"] != SCHEMA:
         raise CatalogExchangeError("catalog schema")
-    topics = tuple(_parse_topic(value) for value in _require_list(payload["topics"], "topics"))
+    topics = tuple(
+        _parse_topic(value) for value in _require_list(payload["topics"], "topics")
+    )
     audit = tuple(
         _parse_duplicate_audit(value)
         for value in _require_list(payload["duplicate_audit"], "duplicate audit")
@@ -408,7 +390,9 @@ def validate_original_adjacent_rewrite(
         value["sufficiently_different_reason"], "difference reason"
     )
     difference_details = _parse_difference_details(value["difference_details"])
-    if _reuses_source_copy(
+    if normalize_topic_title(
+        rewritten_title
+    ) == source_topic.normalized_title or _reuses_source_copy(
         source_topic.raw_title,
         (
             rewritten_title,
@@ -418,7 +402,9 @@ def validate_original_adjacent_rewrite(
         ),
     ):
         raise CatalogExchangeError("rewritten title")
-    prohibited = _require_list(value["prohibited_similarities"], "prohibited similarities")
+    prohibited = _require_list(
+        value["prohibited_similarities"], "prohibited similarities"
+    )
     if not all(isinstance(item, str) for item in prohibited):
         raise CatalogExchangeError("prohibited similarities")
     if set(prohibited) != _PROHIBITED_SIMILARITIES:
@@ -447,7 +433,9 @@ def _make_catalog(
         raise CatalogExchangeError("complete")
     normalized_titles = [topic.normalized_title for topic in topics]
     topic_ids = [topic.source_topic_id for topic in topics]
-    if len(normalized_titles) != len(set(normalized_titles)) or len(topic_ids) != len(set(topic_ids)):
+    if len(normalized_titles) != len(set(normalized_titles)) or len(topic_ids) != len(
+        set(topic_ids)
+    ):
         raise CatalogExchangeError("duplicate topic")
     for topic in topics:
         _validate_topic(topic)
@@ -455,7 +443,10 @@ def _make_catalog(
     for item in duplicate_audit:
         _validate_audit(item, topics_by_id)
     collected_count = len(topics)
-    if supplied_collected_count is not None and supplied_collected_count != collected_count:
+    if (
+        supplied_collected_count is not None
+        and supplied_collected_count != collected_count
+    ):
         raise CatalogExchangeError("collected count")
     if advertised_total is None:
         if advertised_total_evidence is not None:
@@ -492,7 +483,10 @@ def _make_catalog(
 def _parse_topic(value: object) -> CatalogTopic:
     if not isinstance(value, dict) or set(value) != _TOPIC_FIELDS:
         raise CatalogExchangeError("topic schema")
-    evidence = tuple(_parse_evidence(item) for item in _require_list(value["source_evidence"], "evidence"))
+    evidence = tuple(
+        _parse_evidence(item)
+        for item in _require_list(value["source_evidence"], "evidence")
+    )
     topic = CatalogTopic(
         source_topic_id=_require_text(value["source_topic_id"], "source topic id"),
         raw_title=_require_text(value["raw_title"], "raw title"),
@@ -510,7 +504,9 @@ def _parse_duplicate_audit(value: object) -> DuplicateAudit:
     return DuplicateAudit(
         raw_title=_require_text(value["raw_title"], "raw title"),
         normalized_title=_require_text(value["normalized_title"], "normalized title"),
-        merged_into_topic_id=_require_text(value["merged_into_topic_id"], "merged topic id"),
+        merged_into_topic_id=_require_text(
+            value["merged_into_topic_id"], "merged topic id"
+        ),
         source_evidence=tuple(
             _parse_evidence(item)
             for item in _require_list(value["source_evidence"], "evidence")
@@ -519,7 +515,11 @@ def _parse_duplicate_audit(value: object) -> DuplicateAudit:
 
 
 def _parse_evidence(value: object) -> dict[str, object]:
-    if not isinstance(value, dict) or set(value) - _EVIDENCE_FIELDS or "kind" not in value:
+    if (
+        not isinstance(value, dict)
+        or set(value) - _EVIDENCE_FIELDS
+        or "kind" not in value
+    ):
         raise CatalogExchangeError("evidence")
     parsed: dict[str, object] = {"kind": _require_text(value["kind"], "evidence")}
     for key in ("source_file", "source_sha256", "export_format", "observed_at"):
@@ -541,7 +541,11 @@ def _parse_evidence(value: object) -> dict[str, object]:
             raise CatalogExchangeError("evidence")
     elif parsed["kind"] != "account_page_claim":
         raise CatalogExchangeError("evidence")
-    if any(contains_media_location(item) for item in parsed.values() if isinstance(item, str)):
+    if any(
+        contains_media_location(item)
+        for item in parsed.values()
+        if isinstance(item, str)
+    ):
         raise CatalogExchangeError("evidence")
     return parsed
 
@@ -555,13 +559,16 @@ def _validate_topic(topic: CatalogTopic) -> None:
         raise CatalogExchangeError("source topic id")
     if not topic.source_evidence:
         raise CatalogExchangeError("evidence")
-    if topic.observation_kind == "imported_record" and not _has_verifiable_local_import_evidence(
-        topic.source_evidence
+    if (
+        topic.observation_kind == "imported_record"
+        and not _has_verifiable_local_import_evidence(topic.source_evidence)
     ):
         raise CatalogExchangeError("evidence")
 
 
-def _validate_audit(item: DuplicateAudit, topics_by_id: Mapping[str, CatalogTopic]) -> None:
+def _validate_audit(
+    item: DuplicateAudit, topics_by_id: Mapping[str, CatalogTopic]
+) -> None:
     if item.normalized_title != normalize_topic_title(item.raw_title):
         raise CatalogExchangeError("duplicate audit")
     target = topics_by_id.get(item.merged_into_topic_id)
@@ -573,7 +580,9 @@ def _validate_audit(item: DuplicateAudit, topics_by_id: Mapping[str, CatalogTopi
         raise CatalogExchangeError("duplicate audit")
 
 
-def _import_evidence(source_file: str, evidence: Mapping[str, object]) -> dict[str, object]:
+def _import_evidence(
+    source_file: str, evidence: Mapping[str, object]
+) -> dict[str, object]:
     value: dict[str, object] = {
         "kind": "local_wx_channel_import",
         "source_file": _require_text(source_file, "source file"),
@@ -587,7 +596,9 @@ def _import_evidence(source_file: str, evidence: Mapping[str, object]) -> dict[s
 
 
 def _topic_id(normalized_title: str) -> str:
-    digest = hashlib.sha256(f"public-topic-v1:{normalized_title}".encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(
+        f"public-topic-v1:{normalized_title}".encode("utf-8")
+    ).hexdigest()
     return f"topic-{digest[:24]}"
 
 
@@ -631,7 +642,7 @@ def _validate_local_import_evidence(evidence: Mapping[str, object]) -> None:
 
 
 def _has_verifiable_local_import_evidence(
-    evidence: tuple[dict[str, object], ...]
+    evidence: tuple[dict[str, object], ...],
 ) -> bool:
     try:
         if not evidence:
@@ -700,13 +711,6 @@ def _require_substantive_text(value: object, field: str) -> str:
     return text
 
 
-def _require_reviewer_name(value: object) -> str:
-    name = _require_text(value, "approval")
-    if len(normalize_topic_title(name)) < 2:
-        raise CatalogExchangeError("approval")
-    return name
-
-
 def _longest_common_substring(left: str, right: str) -> int:
     previous = [0] * (len(right) + 1)
     longest = 0
@@ -722,8 +726,13 @@ def _longest_common_substring(left: str, right: str) -> int:
 
 def _reuses_source_copy(source_title: str, production_fields: tuple[str, ...]) -> bool:
     source = _risk_shadow(source_title)
-    if len(source) < 12:
+    if not source:
         return False
+    if len(source) < 12:
+        return any(
+            _is_short_title_near_copy(source, _risk_shadow(field))
+            for field in production_fields
+        )
     structural_matches = 0
     for field in production_fields:
         candidate = _risk_shadow(field)
@@ -738,138 +747,44 @@ def _reuses_source_copy(source_title: str, production_fields: tuple[str, ...]) -
     return structural_matches >= 2
 
 
+def _is_short_title_near_copy(source: str, candidate: str) -> bool:
+    """Reject near copies of short titles without treating a distinct angle as copied."""
+    if not candidate:
+        return False
+    sequence_ratio = SequenceMatcher(a=source, b=candidate, autojunk=False).ratio()
+    character_overlap = _source_character_overlap(source, candidate)
+    token_size = 2 if len(source) >= 4 else 1
+    token_coverage = _source_ngram_coverage(source, candidate, size=token_size)
+    if len(source) < 8:
+        sequence_threshold = 0.86
+        character_threshold = 0.90
+    else:
+        sequence_threshold = 0.82
+        character_threshold = 0.80
+    return (
+        sequence_ratio >= sequence_threshold
+        and character_overlap >= character_threshold
+    ) or (token_coverage >= 0.80 and character_overlap >= 0.88)
+
+
+def _source_character_overlap(source: str, candidate: str) -> float:
+    """Return the multiset share of source characters retained by a candidate."""
+    return sum(
+        min(source.count(character), candidate.count(character))
+        for character in set(source)
+    ) / len(source)
+
+
 def _source_ngram_coverage(source: str, candidate: str, *, size: int) -> float:
     if len(source) < size:
         return 0.0
-    source_ngrams = {source[index : index + size] for index in range(len(source) - size + 1)}
+    source_ngrams = {
+        source[index : index + size] for index in range(len(source) - size + 1)
+    }
     candidate_ngrams = {
         candidate[index : index + size] for index in range(len(candidate) - size + 1)
     }
     return len(source_ngrams & candidate_ngrams) / len(source_ngrams)
-
-
-def _has_trusted_persisted_medical_approval(
-    catalog: CompleteTopicCatalog,
-    rewrite: OriginalAdjacentRewrite,
-    approval_id: object,
-) -> bool:
-    if not isinstance(approval_id, str) or re.fullmatch(
-        r"approval-[A-Za-z0-9_-]{6,128}", approval_id
-    ) is None:
-        return False
-    try:
-        approval_path = MEDICAL_APPROVALS_DIRECTORY / f"{approval_id}.json"
-        record = _load_json_object(approval_path, "approval")
-        approval = _parse_persisted_approval(record)
-        reviewers = _load_trusted_medical_reviewers()
-        reviewer = reviewers.get(approval["reviewer_identity"])
-        if reviewer is None:
-            return False
-        if (
-            approval["approval_id"] != approval_id
-            or approval["outcome"] != "approved"
-            or approval["source_topic_id"] != rewrite.source_topic_id
-            or approval["reviewer_name"] != reviewer["reviewer_name"]
-            or approval["reviewer_role"] != reviewer["reviewer_role"]
-            or approval["reviewer_key_fingerprint"]
-            != reviewer["approval_key_fingerprint"]
-            or approval["review_subject_sha256"].casefold()
-            != compute_medical_approval_subject_sha256(catalog, rewrite)
-        ):
-            return False
-    except (CatalogExchangeError, OSError, UnicodeError, json.JSONDecodeError):
-        return False
-    return True
-
-
-def _load_trusted_medical_reviewers() -> dict[str, dict[str, str]]:
-    payload = _load_json_object(TRUSTED_MEDICAL_REVIEWERS_PATH, "reviewer registry")
-    if (
-        set(payload) != {"schema", "reviewers"}
-        or payload.get("schema") != _TRUSTED_REVIEWER_SCHEMA
-        or not isinstance(payload.get("reviewers"), list)
-    ):
-        raise CatalogExchangeError("reviewer registry")
-    reviewers: dict[str, dict[str, str]] = {}
-    for value in payload["reviewers"]:
-        if not isinstance(value, dict) or set(value) != _TRUSTED_REVIEWER_FIELDS:
-            raise CatalogExchangeError("reviewer registry")
-        reviewer = {
-            key: _require_text(value[key], "reviewer registry")
-            for key in _TRUSTED_REVIEWER_FIELDS
-        }
-        if (
-            re.fullmatch(r"medical-reviewer-[a-z0-9-]{3,64}", reviewer["reviewer_identity"])
-            is None
-            or reviewer["reviewer_role"]
-            not in {"licensed_physician", "registered_dietitian", "medical_reviewer"}
-            or re.fullmatch(r"[0-9a-f]{64}", reviewer["approval_key_fingerprint"].casefold())
-            is None
-            or len(normalize_topic_title(reviewer["reviewer_name"])) < 2
-            or reviewer["reviewer_identity"] in reviewers
-        ):
-            raise CatalogExchangeError("reviewer registry")
-        reviewers[reviewer["reviewer_identity"]] = reviewer
-    return reviewers
-
-
-def _parse_persisted_approval(value: dict[str, object]) -> dict[str, str]:
-    if (
-        set(value) != _APPROVAL_RECORD_FIELDS
-        or value.get("schema") != _APPROVAL_RECORD_SCHEMA
-        or not isinstance(value.get("approval"), dict)
-        or set(value["approval"]) != _APPROVAL_FIELDS
-        or not isinstance(value.get("record_sha256"), str)
-    ):
-        raise CatalogExchangeError("approval")
-    approval = {
-        key: _require_text(raw, "approval")
-        for key, raw in value["approval"].items()
-    }
-    canonical = json.dumps(
-        approval, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
-    if (
-        hashlib.sha256(canonical).hexdigest() != value["record_sha256"].casefold()
-        or re.fullmatch(r"approval-[A-Za-z0-9_-]{6,128}", approval["approval_id"])
-        is None
-        or approval["outcome"] != "approved"
-        or re.fullmatch(
-            r"medical-reviewer-[a-z0-9-]{3,64}", approval["reviewer_identity"]
-        )
-        is None
-        or approval["reviewer_role"]
-        not in {"licensed_physician", "registered_dietitian", "medical_reviewer"}
-        or re.fullmatch(r"[0-9a-f]{64}", approval["reviewer_key_fingerprint"].casefold())
-        is None
-        or not _is_offset_aware_timestamp(approval["reviewed_at"])
-        or re.fullmatch(r"[0-9a-f]{64}", approval["review_subject_sha256"].casefold())
-        is None
-    ):
-        raise CatalogExchangeError("approval")
-    return approval
-
-
-def _load_json_object(path: Path, error: str) -> dict[str, object]:
-    if not isinstance(path, Path) or path.is_symlink() or not path.is_file():
-        raise CatalogExchangeError(error)
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise CatalogExchangeError(error) from exc
-    if not isinstance(value, dict):
-        raise CatalogExchangeError(error)
-    return value
-
-
-def _is_offset_aware_timestamp(value: object) -> bool:
-    if not isinstance(value, str):
-        return False
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
 def _require_text(value: object, field: str) -> str:
@@ -906,7 +821,9 @@ def _validate_collected_count(value: object) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate or copy a local public topic catalog.")
+    parser = argparse.ArgumentParser(
+        description="Validate or copy a local public topic catalog."
+    )
     subcommands = parser.add_subparsers(dest="command", required=True)
     validate = subcommands.add_parser("validate")
     validate.add_argument("catalog", type=Path)
