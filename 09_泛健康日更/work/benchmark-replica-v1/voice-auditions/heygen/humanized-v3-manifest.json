@@ -1,0 +1,79 @@
+{
+  "schema": "mature-knowledge-blogger-voice-audition-v1",
+  "status": "internal_listening_only",
+  "provider": "HeyGen",
+  "account_plan_at_generation": "free",
+  "voice": {
+    "name": "Paul - Soothing",
+    "voice_id": "046dacc3502347eea0c796f97399632e",
+    "library_type": "public",
+    "language_label": "Multilingual",
+    "native_mandarin_confirmed": false,
+    "target_account_voice_cloned": false
+  },
+  "direction": {
+    "role": "mature male knowledge creator",
+    "tone": "relaxed, conversational, credible",
+    "avoid": [
+      "news-anchor cadence",
+      "commercial-announcer cadence",
+      "uniform sentence speed",
+      "target-account voice imitation"
+    ]
+  },
+  "segments": [
+    {
+      "file": "paul-humanized-segments/01.wav",
+      "text": "你是不是也有过这种时候？",
+      "speed": 0.98,
+      "pause_after_seconds": 0.28,
+      "sha256": "284caf46b9ded90bb4cbd166089464542890646712dcf2be1b97870004dd03bf"
+    },
+    {
+      "file": "paul-humanized-segments/02.wav",
+      "text": "中午饭刚吃完，眼皮就开始打架。",
+      "speed": 1.03,
+      "pause_after_seconds": 0.22,
+      "sha256": "dda8e919d5c3d1b25fb62382792b9111cb82180196fe2ef799e6b858b4d0cef6"
+    },
+    {
+      "file": "paul-humanized-segments/03.wav",
+      "text": "很多人第一反应就是：",
+      "speed": 1.0,
+      "pause_after_seconds": 0.1,
+      "sha256": "f1ab02986242cf78a5428fef4d610a9d1fdcf9db760b2aadd8974283cd7acdb7"
+    },
+    {
+      "file": "paul-humanized-segments/04.wav",
+      "text": "是不是这顿饭吃错了？",
+      "speed": 0.92,
+      "pause_after_seconds": 0.36,
+      "sha256": "1ab574728175d3bea6f967f0c72f3bd2d5a09ece1adfb43fca03fc3abb0665da"
+    },
+    {
+      "file": "paul-humanized-segments/05.wav",
+      "text": "先别急。真不一定。",
+      "speed": 0.9,
+      "sha256": "4b017488daed700102c9a37c87232b72316f73fc374c080b97c5c00bc2230f96"
+    }
+  ],
+  "output": {
+    "file": "00-recommended-paul-humanized-v3.mp3",
+    "sha256": "9a1676b05ea76cbcecf3bcb4d0ff796eecc07f55b5d48748cc7900991e99da36",
+    "duration_seconds": 13.129125,
+    "sample_rate": 48000,
+    "channels": 1,
+    "loudness_target_lufs": -16
+  },
+  "rights_gate": {
+    "commercial_use_allowed_for_this_generated_file": false,
+    "reason": "HeyGen account reported Free at generation; official terms restrict Free Plan output to personal, non-commercial and internal evaluation use.",
+    "official_terms": "https://www.heygen.com/terms",
+    "required_before_commercial_video": "activate an eligible paid plan and regenerate the final narration under that plan"
+  },
+  "disclosure": {
+    "ai_generated_voice": true,
+    "platform_disclosure_required": true
+  },
+  "reviewer": "胡秋生"
+}
