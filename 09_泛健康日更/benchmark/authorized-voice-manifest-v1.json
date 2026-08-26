@@ -1,0 +1,44 @@
+{
+  "schema": "authorized-local-voice-manifest-v1",
+  "rights_and_consent": {
+    "authorization_basis": "user-provided recordings for this project's local voice cloning test",
+    "selection_status": "approved_by_user",
+    "selected_on": "2026-08-22",
+    "local_only": true,
+    "cloud_upload_allowed": false
+  },
+  "selection": {
+    "engine": "IndexTTS-2.5",
+    "reference_transcript": "连续观察几天，看看睡眠、吃饭和活动有没有变化。",
+    "primary": {
+      "id": "take05",
+      "relative_path": "take05-selected.wav",
+      "expected_sha256": "f17f95621e63b29b677fe421b02bdfbe0cde9c1ab63b713c710e43443024bc93"
+    },
+    "canonical_audition_sha256": "01ea14f35cbf7a55e48fc9c8ab9e5dd22fb6939d1adbac0f0f3d6b559f5cf759",
+    "backup": {
+      "id": "take04",
+      "relative_path": "take04.wav",
+      "expected_sha256": null,
+      "allowed_only_for": [
+        "line-specific pronunciation failure",
+        "line-specific prosody failure"
+      ]
+    }
+  },
+  "engine_policy": {
+    "allow": [
+      "IndexTTS-2.5"
+    ],
+    "deny": [
+      "GPT-SoVITS-v2ProPlus"
+    ]
+  },
+  "audio_defaults": {
+    "sample_rate": 48000,
+    "channels": 1,
+    "target_integrated_loudness_lufs": -19.0,
+    "target_true_peak_dbtp": -2.0,
+    "duration_factor": 1.0
+  }
+}
