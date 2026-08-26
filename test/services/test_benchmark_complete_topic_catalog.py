@@ -10,6 +10,7 @@ import pytest
 from app.services.benchmark_complete_topic_catalog import (
     CatalogExchangeError,
     build_catalog_from_topic_import,
+    build_catalog_from_public_ui_observation,
     classify_medical_risk,
     gate_for_production,
     load_complete_topic_catalog,
@@ -26,20 +27,73 @@ SEED = (
     / "心上解忧铺减脂观"
     / "public-topic-catalog-v2.json"
 )
+UI_OBSERVATION = SEED.with_name("public-ui-observation-20260826.json")
 
 
-def test_seed_is_an_incomplete_observation_of_the_fifteen_known_titles() -> None:
-    """Catches representing the observed seed as the advertised 77-item catalog."""
+def test_seed_is_an_incomplete_observation_of_all_currently_indexed_titles() -> None:
+    """Catches confusing the 88-video search index with the 79-original label."""
     catalog = load_complete_topic_catalog(SEED)
 
     assert catalog.target_account == "心上解忧铺减脂观"
-    assert catalog.advertised_total == 77
+    assert catalog.advertised_total == 88
     assert catalog.advertised_total_evidence["kind"] == "account_page_claim"
-    assert catalog.collected_count == 15
+    assert catalog.collected_count == 88
     assert catalog.is_complete is False
-    assert len(catalog.topics) == 15
+    assert len(catalog.topics) == 88
     assert all(topic.observation_kind == "seed_observation" for topic in catalog.topics)
     assert all(topic.source_evidence for topic in catalog.topics)
+
+
+def test_public_ui_observation_builds_the_88_title_catalog_without_overclaiming() -> None:
+    """Catches dropping public titles or calling hash-only UI evidence cryptographic proof."""
+    observation = json.loads(UI_OBSERVATION.read_text(encoding="utf-8"))
+
+    catalog = build_catalog_from_public_ui_observation(UI_OBSERVATION)
+
+    assert observation["account_claims"] == {
+        "search_index_video_count": 88,
+        "account_original_content_count": 79,
+    }
+    assert observation["bottom_reached"] is True
+    assert catalog.advertised_total == 88
+    assert catalog.collected_count == 88
+    assert catalog.is_complete is False
+    assert len({topic.normalized_title for topic in catalog.topics}) == 88
+    assert catalog.topics[7].source_topic_id == "topic-seed-06"
+    assert catalog.topics[-1].raw_title == "天天喊着减肥，你真的是在减肥吗？"
+    assert catalog.to_dict() == load_complete_topic_catalog(SEED).to_dict()
+    assert all(
+        topic.source_evidence[0]["source_file"] == UI_OBSERVATION.name
+        for topic in catalog.topics
+    )
+
+
+@pytest.mark.parametrize(
+    ("mutation", "error"),
+    [
+        (lambda payload: payload.update(bottom_reached=False), "UI observation"),
+        (
+            lambda payload: payload["topics"].pop(),
+            "UI observation",
+        ),
+        (
+            lambda payload: payload["topics"][1].update(
+                raw_title=payload["topics"][0]["raw_title"]
+            ),
+            "UI observation",
+        ),
+    ],
+)
+def test_public_ui_observation_fails_closed_on_incomplete_or_duplicate_evidence(
+    tmp_path: Path, mutation: object, error: str
+) -> None:
+    payload = json.loads(UI_OBSERVATION.read_text(encoding="utf-8"))
+    mutation(payload)  # type: ignore[operator]
+    path = tmp_path / "unsafe-ui-observation.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    with pytest.raises(CatalogExchangeError, match=error):
+        build_catalog_from_public_ui_observation(path)
 
 
 def test_import_build_preserves_raw_title_and_records_normalized_duplicates() -> None:
@@ -90,6 +144,7 @@ def test_complete_claim_requires_imported_records_not_seed_observations(
 ) -> None:
     """Catches converting all seed observations into proof that a catalog is complete."""
     payload = json.loads(SEED.read_text(encoding="utf-8"))
+    payload["topics"] = payload["topics"][:15]
     payload["advertised_total"] = 15
     payload["collected_count"] = 15
     payload["is_complete"] = True
@@ -559,7 +614,7 @@ def test_rewrite_rejects_near_full_copy_with_regular_replacements(
     ("source_topic_id", "source_text"),
     [
         ("topic-seed-11", "减肥的几个真相"),
-        ("topic-seed-12", "十个易胖的小习惯"),
+        ("topic-seed-08", "少吃也瘦不下来"),
     ],
 )
 @pytest.mark.parametrize("replacement_interval", range(3, 7))
@@ -583,7 +638,7 @@ def test_rewrite_rejects_short_copy_with_regular_replacements(
     ("source_topic_id", "source_text"),
     [
         ("topic-seed-11", "减肥的几个真相"),
-        ("topic-seed-12", "十个易胖的小习惯"),
+        ("topic-seed-08", "少吃也瘦不下来"),
     ],
 )
 @pytest.mark.parametrize("insertion_interval", range(2, 7))
@@ -651,14 +706,12 @@ def test_rewrite_allows_a_genuinely_different_long_title_on_a_related_theme(
     assert record.rewritten_title == rewritten_title
 
 
-def test_rewrite_rejects_an_eight_character_source_title_after_normalization() -> None:
+def test_rewrite_rejects_a_short_source_title_after_normalization() -> None:
     """Catches exact short-title copies hidden behind ordinary spacing."""
     catalog = load_complete_topic_catalog(SEED)
-    source = next(
-        topic for topic in catalog.topics if topic.raw_title == "十个易胖的小习惯"
-    )
+    source = next(topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？")
     rewrite = _valid_rewrite_payload(source.source_topic_id)
-    rewrite["rewritten_title"] = " 十个 易胖 的 小习惯 "
+    rewrite["rewritten_title"] = " 少吃 也 瘦不 下来？ "
 
     with pytest.raises(CatalogExchangeError, match="rewritten title"):
         validate_original_adjacent_rewrite(rewrite, catalog=catalog)
@@ -667,11 +720,9 @@ def test_rewrite_rejects_an_eight_character_source_title_after_normalization() -
 def test_rewrite_rejects_short_title_copy_with_an_inserted_character() -> None:
     """Catches a near-copy of a short title that adds one harmless character."""
     catalog = load_complete_topic_catalog(SEED)
-    source = next(
-        topic for topic in catalog.topics if topic.raw_title == "十个易胖的小习惯"
-    )
+    source = next(topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？")
     rewrite = _valid_rewrite_payload(source.source_topic_id)
-    rewrite["rewritten_title"] = "十个易胖的坏小习惯"
+    rewrite["rewritten_title"] = "少吃也总瘦不下来？"
 
     with pytest.raises(CatalogExchangeError, match="rewritten title"):
         validate_original_adjacent_rewrite(rewrite, catalog=catalog)
@@ -680,9 +731,7 @@ def test_rewrite_rejects_short_title_copy_with_an_inserted_character() -> None:
 def test_rewrite_allows_a_specific_noncopying_angle_for_a_short_source_title() -> None:
     """Catches short-title anti-copying rules rejecting a genuinely different angle."""
     catalog = load_complete_topic_catalog(SEED)
-    source = next(
-        topic for topic in catalog.topics if topic.raw_title == "十个易胖的小习惯"
-    )
+    source = next(topic for topic in catalog.topics if topic.raw_title == "少吃也瘦不下来？")
     rewrite = _valid_rewrite_payload(source.source_topic_id)
     rewrite["rewritten_title"] = "加班族晚餐记录的三步法"
 

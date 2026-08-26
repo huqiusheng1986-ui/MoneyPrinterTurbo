@@ -65,6 +65,42 @@ _EVIDENCE_FIELDS = frozenset(
         "observed_at",
     }
 )
+_UI_OBSERVATION_FIELDS = frozenset(
+    {
+        "schema",
+        "target_account",
+        "observed_at",
+        "collection_method",
+        "account_claims",
+        "bottom_reached",
+        "page_evidence",
+        "topics",
+    }
+)
+_UI_ACCOUNT_CLAIMS_FIELDS = frozenset(
+    {"search_index_video_count", "account_original_content_count"}
+)
+_UI_PAGE_EVIDENCE_FIELDS = frozenset(
+    {"label", "unique_total", "screenshot_sha256", "text_sha256"}
+)
+_UI_TOPIC_FIELDS = frozenset({"row_number", "raw_title"})
+_SEED_TOPIC_IDS_BY_UI_ROW = {
+    1: "topic-seed-01",
+    2: "topic-seed-02",
+    3: "topic-seed-03",
+    6: "topic-seed-04",
+    7: "topic-seed-05",
+    8: "topic-seed-06",
+    9: "topic-seed-07",
+    10: "topic-seed-08",
+    11: "topic-seed-09",
+    12: "topic-seed-10",
+    13: "topic-seed-11",
+    14: "topic-seed-12",
+    15: "topic-seed-13",
+    16: "topic-seed-14",
+    17: "topic-seed-15",
+}
 _REWRITE_FIELDS = frozenset(
     {
         "source_topic_id",
@@ -338,6 +374,111 @@ def build_catalog_from_topic_import(
         tuple(audit),
         advertised_total_evidence=(
             None if advertised is None else {"kind": "account_page_claim"}
+        ),
+    )
+
+
+def build_catalog_from_public_ui_observation(path: Path) -> CompleteTopicCatalog:
+    """Build a conservative catalog from an audited public account-page observation.
+
+    UI text and screenshot hashes document what was observed, but hashes alone do
+    not authenticate the remote page.  The resulting catalog therefore remains
+    ``is_complete=False`` even when its 88 titles match the public search count.
+    """
+    try:
+        encoded = path.read_bytes()
+        payload = json.loads(encoded.decode("utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise CatalogExchangeError("UI observation") from error
+    if not isinstance(payload, dict) or set(payload) != _UI_OBSERVATION_FIELDS:
+        raise CatalogExchangeError("UI observation")
+    if payload["schema"] != "benchmark-public-ui-observation-v1":
+        raise CatalogExchangeError("UI observation")
+    account = _require_text(payload["target_account"], "UI observation")
+    observed_at = _require_text(payload["observed_at"], "UI observation")
+    _require_text(payload["collection_method"], "UI observation")
+    if payload["bottom_reached"] is not True:
+        raise CatalogExchangeError("UI observation")
+
+    claims = payload["account_claims"]
+    if not isinstance(claims, dict) or set(claims) != _UI_ACCOUNT_CLAIMS_FIELDS:
+        raise CatalogExchangeError("UI observation")
+    indexed_total = _validate_ui_count(claims["search_index_video_count"])
+    original_total = _validate_ui_count(claims["account_original_content_count"])
+    if indexed_total == 0 or original_total > indexed_total:
+        raise CatalogExchangeError("UI observation")
+
+    page_evidence = _require_list(payload["page_evidence"], "UI observation")
+    if not page_evidence:
+        raise CatalogExchangeError("UI observation")
+    labels: set[str] = set()
+    unique_totals: list[int] = []
+    for item in page_evidence:
+        if not isinstance(item, dict) or set(item) != _UI_PAGE_EVIDENCE_FIELDS:
+            raise CatalogExchangeError("UI observation")
+        label = _require_text(item["label"], "UI observation")
+        if label in labels:
+            raise CatalogExchangeError("UI observation")
+        labels.add(label)
+        unique_totals.append(_validate_ui_count(item["unique_total"]))
+        _require_sha256(item["screenshot_sha256"], "UI observation")
+        _require_sha256(item["text_sha256"], "UI observation")
+    if (
+        unique_totals != sorted(unique_totals)
+        or unique_totals[-1] != indexed_total
+        or page_evidence[-1]["label"] != "account-bottom"
+    ):
+        raise CatalogExchangeError("UI observation")
+
+    source_sha256 = hashlib.sha256(encoded).hexdigest()
+    source_file = _require_text(path.name, "UI observation")
+    observed_topics = _require_list(payload["topics"], "UI observation")
+    if len(observed_topics) != indexed_total:
+        raise CatalogExchangeError("UI observation")
+    topics: list[CatalogTopic] = []
+    normalized_titles: set[str] = set()
+    for expected_row, item in enumerate(observed_topics, start=1):
+        if not isinstance(item, dict) or set(item) != _UI_TOPIC_FIELDS:
+            raise CatalogExchangeError("UI observation")
+        if item["row_number"] != expected_row:
+            raise CatalogExchangeError("UI observation")
+        raw_title = _require_text(item["raw_title"], "UI observation")
+        normalized_title = normalize_topic_title(raw_title)
+        if normalized_title in normalized_titles:
+            raise CatalogExchangeError("UI observation")
+        normalized_titles.add(normalized_title)
+        source_evidence = _parse_evidence(
+            {
+                "kind": "seed_observation",
+                "observed_at": observed_at,
+                "source_file": source_file,
+                "source_sha256": source_sha256,
+                "row_numbers": [expected_row],
+            }
+        )
+        topics.append(
+            CatalogTopic(
+                source_topic_id=_SEED_TOPIC_IDS_BY_UI_ROW.get(
+                    expected_row, f"topic-ui-{expected_row:03d}"
+                ),
+                raw_title=raw_title,
+                normalized_title=normalized_title,
+                observation_kind="seed_observation",
+                source_evidence=(source_evidence,),
+            )
+        )
+    return _make_catalog(
+        account,
+        indexed_total,
+        tuple(topics),
+        (),
+        advertised_total_evidence=_parse_evidence(
+            {
+                "kind": "account_page_claim",
+                "observed_at": observed_at,
+                "source_file": source_file,
+                "source_sha256": source_sha256,
+            }
         ),
     )
 
@@ -858,6 +999,19 @@ def _validate_collected_count(value: object) -> int:
     return value
 
 
+def _validate_ui_count(value: object) -> int:
+    if type(value) is not int or value < 0:
+        raise CatalogExchangeError("UI observation")
+    return value
+
+
+def _require_sha256(value: object, field: str) -> str:
+    text = _require_text(value, field).casefold()
+    if re.fullmatch(r"[0-9a-f]{64}", text) is None:
+        raise CatalogExchangeError(field)
+    return text
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Validate or copy a local public topic catalog."
@@ -872,6 +1026,9 @@ def main(argv: list[str] | None = None) -> int:
     from_import.add_argument("--target-account", required=True)
     from_import.add_argument("--advertised-total", type=int)
     from_import.add_argument("--output", type=Path, required=True)
+    from_ui = subcommands.add_parser("from-ui-observation")
+    from_ui.add_argument("observation", type=Path)
+    from_ui.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "from-import":
@@ -880,6 +1037,9 @@ def main(argv: list[str] | None = None) -> int:
                 target_account=args.target_account,
                 advertised_total=args.advertised_total,
             )
+            args.output.write_text(catalog.to_json() + "\n", encoding="utf-8")
+        elif args.command == "from-ui-observation":
+            catalog = build_catalog_from_public_ui_observation(args.observation)
             args.output.write_text(catalog.to_json() + "\n", encoding="utf-8")
         else:
             source = args.catalog if args.command == "validate" else SEED_PATH
