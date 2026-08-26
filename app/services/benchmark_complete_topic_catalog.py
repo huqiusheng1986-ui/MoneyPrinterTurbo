@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 from datetime import datetime
+from difflib import SequenceMatcher
 import hashlib
 import json
 from pathlib import Path
@@ -27,12 +28,40 @@ from app.services.wx_channel_topic_import import (
 
 
 SCHEMA = "benchmark-complete-topic-catalog-v1"
-SEED_PATH = (
+BENCHMARK_DIRECTORY = (
     Path(__file__).parents[2]
     / "09_泛健康日更"
     / "benchmark"
     / "心上解忧铺减脂观"
-    / "public-topic-catalog-v2.json"
+)
+SEED_PATH = BENCHMARK_DIRECTORY / "public-topic-catalog-v2.json"
+TRUSTED_MEDICAL_REVIEWERS_PATH = (
+    BENCHMARK_DIRECTORY / "trusted-medical-reviewers-v1.json"
+)
+MEDICAL_APPROVALS_DIRECTORY = BENCHMARK_DIRECTORY / "medical-approvals"
+_TRUSTED_REVIEWER_SCHEMA = "benchmark-trusted-medical-reviewers-v1"
+_APPROVAL_RECORD_SCHEMA = "benchmark-medical-approval-record-v1"
+_TRUSTED_REVIEWER_FIELDS = frozenset(
+    {
+        "reviewer_identity",
+        "reviewer_name",
+        "reviewer_role",
+        "approval_key_fingerprint",
+    }
+)
+_APPROVAL_RECORD_FIELDS = frozenset({"schema", "approval", "record_sha256"})
+_APPROVAL_FIELDS = frozenset(
+    {
+        "approval_id",
+        "outcome",
+        "reviewer_identity",
+        "reviewer_name",
+        "reviewer_role",
+        "reviewer_key_fingerprint",
+        "reviewed_at",
+        "review_subject_sha256",
+        "source_topic_id",
+    }
 )
 _CATALOG_FIELDS = frozenset(
     {
@@ -168,20 +197,6 @@ class CompleteTopicCatalog:
 
 
 @dataclass(frozen=True, slots=True)
-class MedicalApproval:
-    source_topic_id: str
-    outcome: Literal["approved"]
-    reviewer_name: str
-    reviewer_internal_id: str
-    reviewer_role: Literal[
-        "licensed_physician", "registered_dietitian", "medical_reviewer"
-    ]
-    approval_id: str
-    reviewed_at: str
-    review_subject_sha256: str
-
-
-@dataclass(frozen=True, slots=True)
 class ProductionGate:
     allowed: bool
     risk: RiskLevel
@@ -231,7 +246,7 @@ def classify_medical_risk(title: str) -> RiskLevel:
 def gate_for_production(
     catalog: CompleteTopicCatalog,
     rewrite: OriginalAdjacentRewrite,
-    approval: MedicalApproval | None = None,
+    approval_id: str | None = None,
 ) -> ProductionGate:
     """Fail closed production gate bound to a validated rewrite and source topic."""
     catalog = _validate_catalog_instance(catalog)
@@ -240,14 +255,39 @@ def gate_for_production(
         catalog=catalog,
     )
     topic = _topic_by_id(catalog, validated_rewrite.source_topic_id)
-    risk = classify_medical_risk(topic.raw_title)
+    risk = classify_production_risk(topic, validated_rewrite)
     if risk == "red":
         return ProductionGate(False, risk, "red_medical_risk")
     if risk == "green":
         return ProductionGate(True, risk, "green_no_medical_approval_required")
-    if not _is_valid_medical_approval(catalog, validated_rewrite, approval):
-        return ProductionGate(False, risk, "yellow_structured_medical_approval_required")
-    return ProductionGate(True, risk, "yellow_structured_medical_approval")
+    if not _has_trusted_persisted_medical_approval(
+        catalog, validated_rewrite, approval_id
+    ):
+        return ProductionGate(False, risk, "yellow_trusted_medical_approval_required")
+    return ProductionGate(True, risk, "yellow_trusted_medical_approval")
+
+
+def classify_production_risk(
+    source_topic: CatalogTopic, rewrite: OriginalAdjacentRewrite
+) -> RiskLevel:
+    """Classify source plus every actual production-concept field at highest risk."""
+    if not isinstance(source_topic, CatalogTopic) or not isinstance(
+        rewrite, OriginalAdjacentRewrite
+    ):
+        raise CatalogExchangeError("production concept")
+    fields = (
+        source_topic.raw_title,
+        rewrite.rewritten_title,
+        rewrite.rewritten_angle,
+        rewrite.sufficiently_different_reason,
+        *(value for _, value in rewrite.difference_details),
+    )
+    risks = {classify_medical_risk(field) for field in fields}
+    if "red" in risks:
+        return "red"
+    if "yellow" in risks:
+        return "yellow"
+    return "green"
 
 
 def compute_medical_approval_subject_sha256(
@@ -367,14 +407,17 @@ def validate_original_adjacent_rewrite(
     reason = _require_substantive_text(
         value["sufficiently_different_reason"], "difference reason"
     )
-    source_title = normalize_topic_title(source_topic.raw_title)
-    rewrite_title = normalize_topic_title(rewritten_title)
-    if (
-        rewrite_title == source_title
-        or _longest_common_substring(source_title, rewrite_title) >= 12
+    difference_details = _parse_difference_details(value["difference_details"])
+    if _reuses_source_copy(
+        source_topic.raw_title,
+        (
+            rewritten_title,
+            angle,
+            reason,
+            *difference_details.values(),
+        ),
     ):
         raise CatalogExchangeError("rewritten title")
-    difference_details = _parse_difference_details(value["difference_details"])
     prohibited = _require_list(value["prohibited_similarities"], "prohibited similarities")
     if not all(isinstance(item, str) for item in prohibited):
         raise CatalogExchangeError("prohibited similarities")
@@ -552,25 +595,17 @@ def _risk_shadow(value: str) -> str:
     return "".join(
         character
         for character in unicodedata.normalize("NFKC", value).casefold()
-        if not _is_ignored_for_risk(character)
+        if _is_risk_scan_character(character)
     )
 
 
-def _is_ignored_for_risk(character: str) -> bool:
-    category = unicodedata.category(character)
-    codepoint = ord(character)
+def _is_risk_scan_character(character: str) -> bool:
+    """Keep only ASCII alphanumerics and Han characters after NFKC normalization."""
     return (
-        character.isspace()
-        or category[0] in {"M", "P", "Z"}
-        or category in {"Cc", "Cf"}
-        or codepoint
-        in {0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0}
-        or 0x180B <= codepoint <= 0x180F
-        or 0xFE00 <= codepoint <= 0xFE0F
-        or 0xFFF0 <= codepoint <= 0xFFF8
-        or 0x1BCA0 <= codepoint <= 0x1BCA3
-        or 0x1D173 <= codepoint <= 0x1D17A
-        or 0xE0000 <= codepoint <= 0xE0FFF
+        (character.isascii() and character.isalnum())
+        or 0x3400 <= ord(character) <= 0x4DBF
+        or 0x4E00 <= ord(character) <= 0x9FFF
+        or 0xF900 <= ord(character) <= 0xFAFF
     )
 
 
@@ -685,34 +720,146 @@ def _longest_common_substring(left: str, right: str) -> int:
     return longest
 
 
-def _is_valid_medical_approval(
+def _reuses_source_copy(source_title: str, production_fields: tuple[str, ...]) -> bool:
+    source = _risk_shadow(source_title)
+    if len(source) < 12:
+        return False
+    structural_matches = 0
+    for field in production_fields:
+        candidate = _risk_shadow(field)
+        if not candidate:
+            continue
+        sequence_ratio = SequenceMatcher(a=source, b=candidate, autojunk=False).ratio()
+        coverage = _source_ngram_coverage(source, candidate, size=3)
+        if sequence_ratio >= 0.84 or coverage >= 0.78:
+            return True
+        if sequence_ratio >= 0.45 and coverage >= 0.45:
+            structural_matches += 1
+    return structural_matches >= 2
+
+
+def _source_ngram_coverage(source: str, candidate: str, *, size: int) -> float:
+    if len(source) < size:
+        return 0.0
+    source_ngrams = {source[index : index + size] for index in range(len(source) - size + 1)}
+    candidate_ngrams = {
+        candidate[index : index + size] for index in range(len(candidate) - size + 1)
+    }
+    return len(source_ngrams & candidate_ngrams) / len(source_ngrams)
+
+
+def _has_trusted_persisted_medical_approval(
     catalog: CompleteTopicCatalog,
     rewrite: OriginalAdjacentRewrite,
-    approval: MedicalApproval | None,
+    approval_id: object,
 ) -> bool:
-    if type(approval) is not MedicalApproval:
+    if not isinstance(approval_id, str) or re.fullmatch(
+        r"approval-[A-Za-z0-9_-]{6,128}", approval_id
+    ) is None:
         return False
     try:
+        approval_path = MEDICAL_APPROVALS_DIRECTORY / f"{approval_id}.json"
+        record = _load_json_object(approval_path, "approval")
+        approval = _parse_persisted_approval(record)
+        reviewers = _load_trusted_medical_reviewers()
+        reviewer = reviewers.get(approval["reviewer_identity"])
+        if reviewer is None:
+            return False
         if (
-            approval.outcome != "approved"
-            or approval.source_topic_id != rewrite.source_topic_id
-            or len(_require_reviewer_name(approval.reviewer_name)) < 2
-            or re.fullmatch(r"[A-Z][A-Z0-9_-]{3,63}", approval.reviewer_internal_id)
-            is None
-            or approval.reviewer_role
-            not in {"licensed_physician", "registered_dietitian", "medical_reviewer"}
-            or re.fullmatch(r"approval-[A-Za-z0-9_-]{6,128}", approval.approval_id)
-            is None
-            or not _is_offset_aware_timestamp(approval.reviewed_at)
-            or re.fullmatch(r"[0-9a-f]{64}", approval.review_subject_sha256.casefold())
-            is None
-            or approval.review_subject_sha256.casefold()
+            approval["approval_id"] != approval_id
+            or approval["outcome"] != "approved"
+            or approval["source_topic_id"] != rewrite.source_topic_id
+            or approval["reviewer_name"] != reviewer["reviewer_name"]
+            or approval["reviewer_role"] != reviewer["reviewer_role"]
+            or approval["reviewer_key_fingerprint"]
+            != reviewer["approval_key_fingerprint"]
+            or approval["review_subject_sha256"].casefold()
             != compute_medical_approval_subject_sha256(catalog, rewrite)
         ):
             return False
-    except (AttributeError, CatalogExchangeError):
+    except (CatalogExchangeError, OSError, UnicodeError, json.JSONDecodeError):
         return False
     return True
+
+
+def _load_trusted_medical_reviewers() -> dict[str, dict[str, str]]:
+    payload = _load_json_object(TRUSTED_MEDICAL_REVIEWERS_PATH, "reviewer registry")
+    if (
+        set(payload) != {"schema", "reviewers"}
+        or payload.get("schema") != _TRUSTED_REVIEWER_SCHEMA
+        or not isinstance(payload.get("reviewers"), list)
+    ):
+        raise CatalogExchangeError("reviewer registry")
+    reviewers: dict[str, dict[str, str]] = {}
+    for value in payload["reviewers"]:
+        if not isinstance(value, dict) or set(value) != _TRUSTED_REVIEWER_FIELDS:
+            raise CatalogExchangeError("reviewer registry")
+        reviewer = {
+            key: _require_text(value[key], "reviewer registry")
+            for key in _TRUSTED_REVIEWER_FIELDS
+        }
+        if (
+            re.fullmatch(r"medical-reviewer-[a-z0-9-]{3,64}", reviewer["reviewer_identity"])
+            is None
+            or reviewer["reviewer_role"]
+            not in {"licensed_physician", "registered_dietitian", "medical_reviewer"}
+            or re.fullmatch(r"[0-9a-f]{64}", reviewer["approval_key_fingerprint"].casefold())
+            is None
+            or len(normalize_topic_title(reviewer["reviewer_name"])) < 2
+            or reviewer["reviewer_identity"] in reviewers
+        ):
+            raise CatalogExchangeError("reviewer registry")
+        reviewers[reviewer["reviewer_identity"]] = reviewer
+    return reviewers
+
+
+def _parse_persisted_approval(value: dict[str, object]) -> dict[str, str]:
+    if (
+        set(value) != _APPROVAL_RECORD_FIELDS
+        or value.get("schema") != _APPROVAL_RECORD_SCHEMA
+        or not isinstance(value.get("approval"), dict)
+        or set(value["approval"]) != _APPROVAL_FIELDS
+        or not isinstance(value.get("record_sha256"), str)
+    ):
+        raise CatalogExchangeError("approval")
+    approval = {
+        key: _require_text(raw, "approval")
+        for key, raw in value["approval"].items()
+    }
+    canonical = json.dumps(
+        approval, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    if (
+        hashlib.sha256(canonical).hexdigest() != value["record_sha256"].casefold()
+        or re.fullmatch(r"approval-[A-Za-z0-9_-]{6,128}", approval["approval_id"])
+        is None
+        or approval["outcome"] != "approved"
+        or re.fullmatch(
+            r"medical-reviewer-[a-z0-9-]{3,64}", approval["reviewer_identity"]
+        )
+        is None
+        or approval["reviewer_role"]
+        not in {"licensed_physician", "registered_dietitian", "medical_reviewer"}
+        or re.fullmatch(r"[0-9a-f]{64}", approval["reviewer_key_fingerprint"].casefold())
+        is None
+        or not _is_offset_aware_timestamp(approval["reviewed_at"])
+        or re.fullmatch(r"[0-9a-f]{64}", approval["review_subject_sha256"].casefold())
+        is None
+    ):
+        raise CatalogExchangeError("approval")
+    return approval
+
+
+def _load_json_object(path: Path, error: str) -> dict[str, object]:
+    if not isinstance(path, Path) or path.is_symlink() or not path.is_file():
+        raise CatalogExchangeError(error)
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise CatalogExchangeError(error) from exc
+    if not isinstance(value, dict):
+        raise CatalogExchangeError(error)
+    return value
 
 
 def _is_offset_aware_timestamp(value: object) -> bool:

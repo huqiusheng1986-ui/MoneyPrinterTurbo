@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -7,9 +8,9 @@ import sys
 
 import pytest
 
+import app.services.benchmark_complete_topic_catalog as topic_catalog_module
 from app.services.benchmark_complete_topic_catalog import (
     CatalogExchangeError,
-    MedicalApproval,
     build_catalog_from_topic_import,
     classify_medical_risk,
     compute_medical_approval_subject_sha256,
@@ -413,74 +414,24 @@ def test_rewrite_must_bind_an_existing_topic_and_substantive_differences() -> No
         )
 
 
-def test_production_gate_requires_a_bound_rewrite_and_structured_approval() -> None:
-    """Catches generic reviewer strings or a detached rewrite unlocking yellow production."""
+def test_production_gate_rejects_caller_supplied_nonpersistent_approval() -> None:
+    """Catches any caller-filled object bypassing the persisted trust boundary."""
     catalog = load_complete_topic_catalog(SEED)
     yellow_topic = next(topic for topic in catalog.topics if "黄金" in topic.raw_title)
     rewrite = validate_original_adjacent_rewrite(
         _valid_rewrite_payload(yellow_topic.source_topic_id), catalog=catalog
     )
-    subject_hash = compute_medical_approval_subject_sha256(catalog, rewrite)
-
     assert gate_for_production(catalog, rewrite).allowed is False
     assert gate_for_production(
         catalog,
         rewrite,
-        MedicalApproval(
-            source_topic_id=yellow_topic.source_topic_id,
-            outcome="approved",
-            reviewer_name="王医生",
-            reviewer_internal_id="MED-1042",
-            reviewer_role="licensed_physician",
-            approval_id="approval-20260826-001",
-            reviewed_at="2026-08-26T10:00:00+08:00",
-            review_subject_sha256="0" * 64,
-        ),
+        {"approval_id": "approval-20260826-001"},  # type: ignore[arg-type]
     ).allowed is False
     assert gate_for_production(
         catalog,
         rewrite,
-        MedicalApproval(
-            source_topic_id=yellow_topic.source_topic_id,
-            outcome="approved",
-            reviewer_name="a",
-            reviewer_internal_id="MED-1042",
-            reviewer_role="licensed_physician",
-            approval_id="approval-20260826-001",
-            reviewed_at="2026-08-26T10:00:00+08:00",
-            review_subject_sha256=subject_hash,
-        ),
+        "approval-20260826-001",
     ).allowed is False
-    assert gate_for_production(
-        catalog,
-        rewrite,
-        MedicalApproval(
-            source_topic_id=catalog.topics[1].source_topic_id,
-            outcome="approved",
-            reviewer_name="王医生",
-            reviewer_internal_id="MED-1042",
-            reviewer_role="licensed_physician",
-            approval_id="approval-20260826-001",
-            reviewed_at="2026-08-26T10:00:00+08:00",
-            review_subject_sha256=subject_hash,
-        ),
-    ).allowed is False
-
-    decision = gate_for_production(
-        catalog,
-        rewrite,
-        MedicalApproval(
-            source_topic_id=yellow_topic.source_topic_id,
-            outcome="approved",
-            reviewer_name="王医生",
-            reviewer_internal_id="MED-1042",
-            reviewer_role="licensed_physician",
-            approval_id="approval-20260826-001",
-            reviewed_at="2026-08-26T10:00:00+08:00",
-            review_subject_sha256=subject_hash,
-        ),
-    )
-    assert decision.allowed is True
 
 
 def test_production_gate_allows_a_green_catalog_topic_with_a_bound_rewrite() -> None:
@@ -499,3 +450,152 @@ def test_production_gate_allows_a_green_catalog_topic_with_a_bound_rewrite() -> 
 
     assert decision.allowed is True
     assert decision.reason == "green_no_medical_approval_required"
+
+
+@pytest.mark.parametrize(
+    ("title", "risk"),
+    [
+        ("断🔥食安排", "yellow"),
+        ("司🔥美格鲁肽怎么用", "red"),
+        ("快\u200b速🧨减肥", "yellow"),
+    ],
+)
+def test_medical_risk_discards_unicode_symbols_emoji_and_invisibles(
+    title: str, risk: str
+) -> None:
+    """Catches symbol and emoji insertion bypassing the conservative risk scan."""
+    assert classify_medical_risk(title) == risk
+
+
+def _approval_record(
+    *, subject_hash: str, topic_id: str, approval_id: str = "approval-20260826-001"
+) -> dict[str, object]:
+    approval = {
+        "approval_id": approval_id,
+        "outcome": "approved",
+        "reviewer_identity": "medical-reviewer-001",
+        "reviewer_name": "注册医学审核员",
+        "reviewer_role": "licensed_physician",
+        "reviewer_key_fingerprint": "b" * 64,
+        "reviewed_at": "2026-08-26T10:00:00+08:00",
+        "review_subject_sha256": subject_hash,
+        "source_topic_id": topic_id,
+    }
+    canonical = json.dumps(
+        approval, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return {
+        "schema": "benchmark-medical-approval-record-v1",
+        "approval": approval,
+        "record_sha256": hashlib.sha256(canonical).hexdigest(),
+    }
+
+
+def _trusted_reviewer_registry() -> dict[str, object]:
+    return {
+        "schema": "benchmark-trusted-medical-reviewers-v1",
+        "reviewers": [
+            {
+                "reviewer_identity": "medical-reviewer-001",
+                "reviewer_name": "注册医学审核员",
+                "reviewer_role": "licensed_physician",
+                "approval_key_fingerprint": "b" * 64,
+            }
+        ],
+    }
+
+
+def test_yellow_gate_requires_a_trusted_registry_and_persisted_intact_approval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches caller-supplied approval data unlocking production without trusted files."""
+    catalog = load_complete_topic_catalog(SEED)
+    source = next(topic for topic in catalog.topics if "黄金" in topic.raw_title)
+    rewrite = validate_original_adjacent_rewrite(
+        _valid_rewrite_payload(source.source_topic_id), catalog=catalog
+    )
+    subject_hash = compute_medical_approval_subject_sha256(catalog, rewrite)
+    registry = tmp_path / "trusted-medical-reviewers-v1.json"
+    approvals = tmp_path / "medical-approvals"
+    approvals.mkdir()
+    monkeypatch.setattr(topic_catalog_module, "TRUSTED_MEDICAL_REVIEWERS_PATH", registry)
+    monkeypatch.setattr(topic_catalog_module, "MEDICAL_APPROVALS_DIRECTORY", approvals)
+
+    assert gate_for_production(
+        catalog, rewrite, "approval-20260826-001"
+    ).allowed is False
+    registry.write_text(json.dumps(_trusted_reviewer_registry()), encoding="utf-8")
+    record = _approval_record(
+        subject_hash=subject_hash, topic_id=source.source_topic_id
+    )
+    approval_path = approvals / "approval-20260826-001.json"
+    approval_path.write_text(json.dumps(record), encoding="utf-8")
+
+    assert gate_for_production(
+        catalog, rewrite, "approval-20260826-001"
+    ).allowed is True
+    changed_payload = _valid_rewrite_payload(source.source_topic_id)
+    changed_payload["difference_details"] = {
+        **changed_payload["difference_details"],
+        "new_treatment": "围绕断🔥食安排的观察方式，给出原创的每周反思问题。",
+    }
+    changed_rewrite = validate_original_adjacent_rewrite(
+        changed_payload, catalog=catalog
+    )
+    assert gate_for_production(
+        catalog, changed_rewrite, "approval-20260826-001"
+    ).allowed is False
+    record["approval"]["reviewer_name"] = "胡秋生"  # type: ignore[index]
+    altered_canonical = json.dumps(
+        record["approval"], ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    record["record_sha256"] = hashlib.sha256(altered_canonical).hexdigest()
+    approval_path.write_text(json.dumps(record), encoding="utf-8")
+
+    assert gate_for_production(
+        catalog, rewrite, "approval-20260826-001"
+    ).allowed is False
+
+
+def test_rewrite_rejects_near_full_copy_with_regular_insertions(tmp_path: Path) -> None:
+    """Catches evading a longest-common-substring threshold by inserting every six characters."""
+    source_title = "这是一个需要完整复制的原始减脂标题内容"
+    payload = json.loads(SEED.read_text(encoding="utf-8"))
+    payload["topics"][0]["raw_title"] = source_title
+    payload["topics"][0]["normalized_title"] = source_title
+    catalog_path = tmp_path / "copy-source.json"
+    catalog_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    catalog = load_complete_topic_catalog(catalog_path)
+    copied = "".join(
+        character + ("新" if (index + 1) % 6 == 0 else "")
+        for index, character in enumerate(source_title)
+    )
+    rewrite = _valid_rewrite_payload(catalog.topics[0].source_topic_id)
+    rewrite["rewritten_title"] = copied
+
+    with pytest.raises(CatalogExchangeError, match="rewritten title"):
+        validate_original_adjacent_rewrite(rewrite, catalog=catalog)
+
+
+def test_production_gate_uses_the_highest_risk_in_actual_rewrite_fields() -> None:
+    """Catches a green source authorizing red or yellow production wording after rewrite."""
+    catalog = load_complete_topic_catalog(SEED)
+    source = next(
+        topic
+        for topic in catalog.topics
+        if classify_medical_risk(topic.raw_title) == "green"
+    )
+    red = _valid_rewrite_payload(source.source_topic_id)
+    red["rewritten_title"] = "司🔥美格鲁肽的日常安排"
+    red_rewrite = validate_original_adjacent_rewrite(red, catalog=catalog)
+    yellow = _valid_rewrite_payload(source.source_topic_id)
+    yellow["difference_details"] = {
+        **yellow["difference_details"],
+        "new_treatment": "围绕断🔥食安排的观察方式，给出原创的每周反思问题。",
+    }
+    yellow_rewrite = validate_original_adjacent_rewrite(yellow, catalog=catalog)
+
+    assert gate_for_production(catalog, red_rewrite).risk == "red"
+    assert gate_for_production(catalog, red_rewrite).allowed is False
+    assert gate_for_production(catalog, yellow_rewrite).risk == "yellow"
+    assert gate_for_production(catalog, yellow_rewrite).allowed is False
