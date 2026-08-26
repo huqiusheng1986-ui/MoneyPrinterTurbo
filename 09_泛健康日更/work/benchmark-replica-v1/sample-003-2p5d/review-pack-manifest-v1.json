@@ -6,29 +6,34 @@
       "sha256": "5e3ca354b0b4cbe182b1873223a080af2cc205358573f9815d4b93b4649ce362"
     },
     {
-      "bytes": 1332105,
+      "bytes": 1394026,
       "path": "preview/contact-sheet.png",
-      "sha256": "f61600cc11b58daeb4316590e7676703cc294f3de3d217dbb04ada1487b691c8"
+      "sha256": "1dbe73ee2d8de030ebc7d546ada7db24001cfd2abe6a48483ba0edf926bda0e5"
     },
     {
-      "bytes": 1615,
+      "bytes": 600816,
+      "path": "preview/critical-frame-qa.png",
+      "sha256": "c32cc1498e90cb4e8c14ba278f9a7780ec2003ceb2fd3e9752c9a071ae1fef00"
+    },
+    {
+      "bytes": 2085,
       "path": "qa-report-v1.json",
-      "sha256": "d533ee12a2030e17d394b7519c4ba3087adcfa18094d8c08db8d723cc05cf1fb"
+      "sha256": "85031c3db6b3849b4bc5e5d3383fae5ac70f6967275871bbf87894a54a844919"
     },
     {
-      "bytes": 4151789,
+      "bytes": 2810510,
       "path": "render/draft.mp4",
-      "sha256": "9808f571538c3137fd238cf37cc3179db749bf2a2b41284712ee18306e035084"
+      "sha256": "581f57629a604f2eb6ca82db94cd4164b1e1fda9522bf9ce8a5463920b569aed"
     },
     {
-      "bytes": 1319,
+      "bytes": 1408,
       "path": "render/render-receipt-v1.json",
-      "sha256": "fe1e7bb4836e62e14cef3258dc6a8737105da5700a13da78f16c713a0535869c"
+      "sha256": "cf4845d40038d86f4652c6c97ac45988284acf6901237d9c7d97c718922da696"
     },
     {
-      "bytes": 1530,
+      "bytes": 1875,
       "path": "review-pack-v1.json",
-      "sha256": "877e212a7d425f46311bdc0af8b8cd31ddac3df1f8cf4bde478dd21ae6554517"
+      "sha256": "066f55314177e9eb6566844a6c8151bf2140e2a55dd907082c4b9e5feb0293e6"
     },
     {
       "bytes": 445,
@@ -36,9 +41,9 @@
       "sha256": "d3d93d52ace7e1b382d37db015a4f1501d32cad692161c96ef747ae4d2e30f8e"
     },
     {
-      "bytes": 2609,
+      "bytes": 2777,
       "path": "storyboard-v1.json",
-      "sha256": "e73bc6bf73a8c75747a052b11711a4224ba752a0d0e0a97769a73526d81982af"
+      "sha256": "8d0bd404f8bcea38ee67594ffe2ea01a8b5ad68ae38104a0c27117c13d7d1fb2"
     },
     {
       "bytes": 721,
@@ -56,9 +61,9 @@
       "sha256": "7b6a71e7bf133bf7c7e2fc57c348c35e67a031a0e82f7a92d13300a0e11e2d16"
     },
     {
-      "bytes": 919,
+      "bytes": 1022,
       "path": "visual-asset-manifest-v1.json",
-      "sha256": "530610e4c3292cf321ac7606dd7c74be331fe575ebf4b342e069619daf3dd98c"
+      "sha256": "b7913b89bcd5ffd9ae3e8a79fd8efa00031b9bf6a834f605cc41a45dbd16343f"
     },
     {
       "bytes": 1198,
@@ -66,7 +71,7 @@
       "sha256": "6930e3f8b2140f83682bb2c410ce504efe3deb6f1e3f27a72b3e069ab3bab180"
     }
   ],
-  "request_sha256": "c38a0ce6fa79637c30cad871977ec2dc3b212f9dff8bf309c4702ddc67762ea8",
+  "request_sha256": "2f343798cff37e673a89c633848b13c88ec9d8db932898d524d09b127c57a267",
   "schema": "benchmark-2p5d-review-pack-manifest-v1",
   "status": "render_complete"
 }

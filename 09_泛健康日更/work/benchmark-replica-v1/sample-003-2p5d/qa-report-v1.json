@@ -6,12 +6,14 @@
     "charts_labeled_illustrative": "passed",
     "distribution_capability_absent": "passed",
     "duration_35_to_70_seconds": "passed",
+    "encoded_critical_frames_20_34_2_36_2": "passed",
     "fps_24": "passed",
     "h264_yuv420p": "passed",
     "idempotent_hash_bound_existing_output": "passed",
     "no_music_declared": "passed",
     "no_private_wav_in_package": "passed",
-    "safety_footer_near_end": "passed",
+    "safety_footer_names_doctor_or_medical_professional": "passed",
+    "single_source_pixel_layer_no_subject_table_mattes": "passed",
     "subtitle_shift_and_bounds": "passed",
     "subtitles_burned_readable_safe_region": "passed",
     "task2_production_gate_green": "passed",
@@ -27,7 +29,7 @@
     "chart_label": "示意记录",
     "draft": {
       "audio_codec": "aac",
-      "bytes": 4151789,
+      "bytes": 2810510,
       "channels": 1,
       "duration_seconds": 36.5,
       "fps": 24.0,
@@ -35,8 +37,20 @@
       "height": 1920,
       "pixel_format": "yuv420p",
       "sample_rate": 48000,
-      "sha256": "9808f571538c3137fd238cf37cc3179db749bf2a2b41284712ee18306e035084",
+      "sha256": "581f57629a604f2eb6ca82db94cd4164b1e1fda9522bf9ce8a5463920b569aed",
       "video_codec": "h264",
+      "width": 1080
+    },
+    "encoded_critical_frame_qa": {
+      "bytes": 600816,
+      "height": 640,
+      "sha256": "c32cc1498e90cb4e8c14ba278f9a7780ec2003ceb2fd3e9752c9a071ae1fef00",
+      "source": "decoded_final_mp4",
+      "timestamps_seconds": [
+        20.0,
+        34.2,
+        36.2
+      ],
       "width": 1080
     },
     "final_audio": {

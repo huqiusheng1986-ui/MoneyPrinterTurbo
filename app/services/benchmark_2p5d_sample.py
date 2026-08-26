@@ -10,10 +10,11 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from tempfile import TemporaryDirectory
 from typing import Any, Mapping, Sequence
 import uuid
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 from app.services.benchmark_complete_topic_catalog import (
     CatalogExchangeError,
@@ -67,6 +68,7 @@ _REQUIRED_ARTIFACTS = frozenset(
         "storyboard-v1.json",
         "evidence-receipt-v1.json",
         "preview/contact-sheet.png",
+        "preview/critical-frame-qa.png",
         "render/draft.mp4",
         "render/render-receipt-v1.json",
         "qa-report-v1.json",
@@ -226,7 +228,7 @@ def build_storyboard() -> dict[str, object]:
         "fps": FPS,
         "canvas": list(CANVAS_SIZE),
         "visual_treatment": (
-            "授权原创图像拆分为背景、人物餐桌与前景物件三层，使用不同速率的慢推拉和横向位移形成视差。"
+            "授权原创图像仅保留一个源像素层做安全的全图慢推拉；玻璃面板、排版与动态图表作为独立程序化深度层。"
         ),
         "phases": [
             {
@@ -301,7 +303,11 @@ def build_storyboard() -> dict[str, object]:
                 "charts": [],
             },
         ],
-        "safety_footer": "若白天困倦持续、原因不明或影响生活，请与专业人员讨论。",
+        "safety_footer": "若白天困倦持续、原因不明或影响生活，请咨询医生或医疗专业人员。",
+        "safety_footer_lines": [
+            "若白天困倦持续、原因不明或影响生活，",
+            "请咨询医生或医疗专业人员。",
+        ],
     }
 
 
@@ -403,10 +409,24 @@ def build_request_sha256(
     asset_sha256: str,
     catalog_sha256: str,
     rewrite: Mapping[str, Any],
+    render_contract: Mapping[str, Any] | None = None,
 ) -> str:
     for value in (voice_sha256, asset_sha256, catalog_sha256):
         if not _is_sha256(value):
             raise Sample2p5dError("request contains an invalid SHA-256")
+    if render_contract is None:
+        bound_render_contract: dict[str, Any] = {
+            "schema": "benchmark-2p5d-single-source-render-contract-v2",
+            "source_pixel_layer_count": 1,
+            "duplicated_subject_or_table_mattes": False,
+            "storyboard": build_storyboard(),
+            "subtitle_cues": build_subtitle_cues(),
+            "encoded_critical_frame_timestamps_seconds": [20.0, 34.2, 36.2],
+        }
+    elif not isinstance(render_contract, Mapping) or not render_contract:
+        raise Sample2p5dError("render contract is invalid")
+    else:
+        bound_render_contract = dict(render_contract)
     payload = {
         "schema": "benchmark-2p5d-render-request-v1",
         "voice_sha256": voice_sha256,
@@ -418,6 +438,7 @@ def build_request_sha256(
         "canvas": list(CANVAS_SIZE),
         "fps": FPS,
         "music": None,
+        "render_contract": bound_render_contract,
     }
     encoded = json.dumps(
         payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
@@ -701,7 +722,7 @@ def _cover_image(image: Image.Image, size: tuple[int, int]) -> Image.Image:
     return resized.crop((left, top, left + size[0], top + size[1]))
 
 
-def _layer_set(asset_path: Path) -> tuple[Image.Image, Image.Image, Image.Image]:
+def _layer_set(asset_path: Path) -> tuple[Image.Image]:
     try:
         with Image.open(asset_path) as source:
             fitted = _cover_image(source.convert("RGB"), WORK_CANVAS_SIZE).convert(
@@ -709,44 +730,9 @@ def _layer_set(asset_path: Path) -> tuple[Image.Image, Image.Image, Image.Image]
             )
     except (OSError, ValueError) as exc:
         raise Sample2p5dError("visual asset is not a readable image") from exc
-    base = ImageEnhance.Brightness(fitted.convert("RGB")).enhance(0.78)
-    base = base.filter(ImageFilter.GaussianBlur(radius=1.4)).convert("RGBA")
-    width, height = WORK_CANVAS_SIZE
-    mid_mask = Image.new("L", WORK_CANVAS_SIZE, 0)
-    mid_draw = ImageDraw.Draw(mid_mask)
-    mid_draw.rounded_rectangle(
-        (int(width * 0.12), int(height * 0.18), int(width * 0.9), int(height * 0.86)),
-        radius=65,
-        fill=210,
-    )
-    mid_mask = mid_mask.filter(ImageFilter.GaussianBlur(radius=30))
-    mid = fitted.copy()
-    mid.putalpha(mid_mask)
-
-    front_mask = Image.new("L", WORK_CANVAS_SIZE, 0)
-    front_draw = ImageDraw.Draw(front_mask)
-    front_draw.ellipse(
-        (0, int(height * 0.57), int(width * 0.3), int(height * 0.92)), fill=245
-    )
-    front_draw.ellipse(
-        (int(width * 0.29), int(height * 0.58), int(width * 0.72), height), fill=245
-    )
-    front_draw.ellipse(
-        (int(width * 0.68), int(height * 0.57), width, int(height * 0.92)), fill=245
-    )
-    front_draw.polygon(
-        [
-            (int(width * 0.32), int(height * 0.43)),
-            (int(width * 0.67), int(height * 0.43)),
-            (int(width * 0.76), int(height * 0.82)),
-            (int(width * 0.24), int(height * 0.82)),
-        ],
-        fill=225,
-    )
-    front_mask = front_mask.filter(ImageFilter.GaussianBlur(radius=7))
-    foreground = fitted.copy()
-    foreground.putalpha(front_mask)
-    return base, mid, foreground
+    base = ImageEnhance.Color(fitted.convert("RGB")).enhance(0.96)
+    base = ImageEnhance.Brightness(base).enhance(0.94).convert("RGBA")
+    return (base,)
 
 
 def _transformed_layer(
@@ -919,11 +905,23 @@ def _draw_typography(
         )
     _draw_chart(overlay, phase, time_seconds)
     if phase["id"] == "conclusion" and time_seconds >= 33.0:
-        _rounded_panel(overlay, (36, 635, 504, 730), fill=(18, 55, 56, 225), radius=22)
+        _rounded_panel(overlay, (36, 625, 504, 738), fill=(18, 55, 56, 225), radius=22)
+        footer_font = _font(15)
+        footer_lines = storyboard["safety_footer_lines"]
+        if (
+            not isinstance(footer_lines, list)
+            or len(footer_lines) != 2
+            or any(
+                not isinstance(line, str)
+                or draw.textbbox((0, 0), line, font=footer_font)[2] > 420
+                for line in footer_lines
+            )
+        ):
+            raise Sample2p5dError("safety footer exceeds the safe text region")
         draw.multiline_text(
-            (270, 682),
-            str(storyboard["safety_footer"]),
-            font=_font(15),
+            (270, 681),
+            "\n".join(footer_lines),
+            font=footer_font,
             fill="#FFF7EB",
             anchor="mm",
             align="center",
@@ -956,39 +954,21 @@ def _draw_typography(
 
 
 def _render_frame(
-    layers: tuple[Image.Image, Image.Image, Image.Image],
+    layers: tuple[Image.Image],
     *,
     time_seconds: float,
     duration_seconds: float,
     storyboard: Mapping[str, object],
     cues: Sequence[Mapping[str, object]],
 ) -> Image.Image:
-    base, mid, foreground = layers
+    (base,) = layers
     progress = time_seconds / max(duration_seconds, 0.001)
     drift = math.sin(time_seconds * 0.45)
     frame = _transformed_layer(
         base,
-        scale=1.025 + progress * 0.018,
-        dx=-4 + progress * 8,
-        dy=-3 + drift * 2,
-    )
-    frame = Image.alpha_composite(
-        frame,
-        _transformed_layer(
-            mid,
-            scale=1.01 + progress * 0.026,
-            dx=3 - progress * 7,
-            dy=drift * 3,
-        ),
-    )
-    frame = Image.alpha_composite(
-        frame,
-        _transformed_layer(
-            foreground,
-            scale=1.0 + progress * 0.035,
-            dx=-2 + progress * 5,
-            dy=-drift * 4,
-        ),
+        scale=1.018 + progress * 0.018,
+        dx=-2 + progress * 4,
+        dy=-1 + drift * 1.5,
     )
     return _draw_typography(
         frame,
@@ -1195,6 +1175,79 @@ def _build_contact_sheet(asset_path: Path, destination: Path) -> None:
     sheet.save(destination, format="PNG", optimize=True)
 
 
+def build_encoded_frame_qa(
+    draft_path: str | Path,
+    destination_path: str | Path,
+    *,
+    timestamps: Sequence[float] = (20.0, 34.2, 36.2),
+) -> dict[str, object]:
+    draft = Path(draft_path)
+    destination = Path(destination_path)
+    if (
+        not draft.is_file()
+        or draft.is_symlink()
+        or len(timestamps) != 3
+        or any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(float(value))
+            or value < 0
+            for value in timestamps
+        )
+    ):
+        raise Sample2p5dError("encoded frame QA request is invalid")
+    sheet = Image.new("RGB", (1080, 640), "#173E3D")
+    label_font = _font(14, bold=True)
+    with TemporaryDirectory(prefix="mpt-2p5d-encoded-frame-qa-") as temporary:
+        temporary_root = Path(temporary)
+        for index, value in enumerate(timestamps):
+            frame_path = temporary_root / f"frame-{index + 1}.png"
+            _run_media_command(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-hide_banner",
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-ss",
+                    f"{float(value):.3f}",
+                    "-i",
+                    os.fspath(draft),
+                    "-frames:v",
+                    "1",
+                    "-vf",
+                    "scale=360:640:flags=lanczos",
+                    os.fspath(frame_path),
+                ],
+                "encoded critical-frame extraction",
+            )
+            try:
+                with Image.open(frame_path) as source:
+                    frame = source.convert("RGB")
+            except (OSError, ValueError) as exc:
+                raise Sample2p5dError("encoded critical frame is unreadable") from exc
+            draw = ImageDraw.Draw(frame)
+            draw.rounded_rectangle((10, 10, 112, 46), radius=12, fill="#173E3D")
+            draw.text(
+                (22, 19),
+                f"{float(value):04.1f}s",
+                font=label_font,
+                fill="#FFF7EB",
+            )
+            sheet.paste(frame, (index * 360, 0))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(destination, format="PNG", optimize=True)
+    return {
+        "source": "decoded_final_mp4",
+        "timestamps_seconds": [float(value) for value in timestamps],
+        "width": sheet.width,
+        "height": sheet.height,
+        "sha256": sha256_file(destination),
+        "bytes": destination.stat().st_size,
+    }
+
+
 def _remove_staging(staging: Path, destination: Path) -> None:
     if not staging.exists():
         return
@@ -1367,10 +1420,12 @@ def build_sample(
             ),
             "target_reference_media_used": False,
             "contains_text_logo_or_brand_identity": False,
+            "source_pixel_layer_count": 1,
+            "duplicated_subject_or_table_mattes": False,
             "layer_plan": [
-                "softened full-frame background",
-                "feathered character-and-table midground",
-                "feathered character/table/object foreground",
+                "single-source full-frame Ken Burns",
+                "programmatic translucent information panels",
+                "programmatic animated typography and illustrative charts",
             ],
         }
         _write_json(staging / "visual-asset-manifest-v1.json", visual_manifest)
@@ -1420,8 +1475,9 @@ def build_sample(
             "renderer": "deterministic_pillow_layers_plus_local_ffmpeg",
             "draft": draft_inspection,
             "visual": {
-                "layer_count": 3,
-                "motion": "independent slow parallax, drift and zoom",
+                "source_pixel_layer_count": 1,
+                "duplicated_subject_or_table_mattes": False,
+                "motion": "single-source full-frame Ken Burns with programmatic depth overlays",
                 "programmatic_charts": [
                     "sleep_bar",
                     "sitting_movement_timeline",
@@ -1445,6 +1501,10 @@ def build_sample(
         _write_json(staging / "render" / "render-receipt-v1.json", render_receipt)
         _build_contact_sheet(asset, staging / "preview" / "contact-sheet.png")
         validate_hash_bound_file(asset, ASSET_SHA256, "visual")
+        encoded_frame_qa = build_encoded_frame_qa(
+            staging / "render" / "draft.mp4",
+            staging / "preview" / "critical-frame-qa.png",
+        )
 
         shutil.rmtree(private_dir)
         qa_report = {
@@ -1464,7 +1524,9 @@ def build_sample(
                 "subtitle_shift_and_bounds": "passed",
                 "subtitles_burned_readable_safe_region": "passed",
                 "charts_labeled_illustrative": "passed",
-                "safety_footer_near_end": "passed",
+                "safety_footer_names_doctor_or_medical_professional": "passed",
+                "single_source_pixel_layer_no_subject_table_mattes": "passed",
+                "encoded_critical_frames_20_34_2_36_2": "passed",
                 "no_music_declared": "passed",
                 "distribution_capability_absent": "passed",
                 "no_private_wav_in_package": "passed",
@@ -1475,6 +1537,7 @@ def build_sample(
                 "final_audio": final_loudness,
                 "subtitle_count": len(cues),
                 "chart_label": "示意记录",
+                "encoded_critical_frame_qa": encoded_frame_qa,
             },
             "limitations": [
                 "Chart values are illustrative programmatic records, not measurements.",
@@ -1491,6 +1554,10 @@ def build_sample(
             "scope": "general wellness observation; not diagnosis or treatment",
             "draft": {"path": "render/draft.mp4", **draft_inspection},
             "contact_sheet": "preview/contact-sheet.png",
+            "critical_frame_qa": {
+                "path": "preview/critical-frame-qa.png",
+                **encoded_frame_qa,
+            },
             "evidence": evidence_receipt["sources"],
             "safety_footer": storyboard["safety_footer"],
             "music": {

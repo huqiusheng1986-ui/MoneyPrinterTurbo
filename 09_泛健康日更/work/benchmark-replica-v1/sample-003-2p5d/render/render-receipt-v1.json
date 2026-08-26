@@ -12,7 +12,7 @@
   },
   "draft": {
     "audio_codec": "aac",
-    "bytes": 4151789,
+    "bytes": 2810510,
     "channels": 1,
     "duration_seconds": 36.5,
     "fps": 24.0,
@@ -20,24 +20,25 @@
     "height": 1920,
     "pixel_format": "yuv420p",
     "sample_rate": 48000,
-    "sha256": "9808f571538c3137fd238cf37cc3179db749bf2a2b41284712ee18306e035084",
+    "sha256": "581f57629a604f2eb6ca82db94cd4164b1e1fda9522bf9ce8a5463920b569aed",
     "video_codec": "h264",
     "width": 1080
   },
   "renderer": "deterministic_pillow_layers_plus_local_ffmpeg",
-  "request_sha256": "c38a0ce6fa79637c30cad871977ec2dc3b212f9dff8bf309c4702ddc67762ea8",
+  "request_sha256": "2f343798cff37e673a89c633848b13c88ec9d8db932898d524d09b127c57a267",
   "schema": "benchmark-2p5d-render-receipt-v1",
   "status": "render_complete",
   "visual": {
     "chart_label": "示意记录",
-    "layer_count": 3,
-    "motion": "independent slow parallax, drift and zoom",
+    "duplicated_subject_or_table_mattes": false,
+    "motion": "single-source full-frame Ken Burns with programmatic depth overlays",
     "programmatic_charts": [
       "sleep_bar",
       "sitting_movement_timeline",
       "three_track_log"
     ],
     "safety_footer_burned_in": true,
+    "source_pixel_layer_count": 1,
     "subtitles_burned_in": true
   }
 }

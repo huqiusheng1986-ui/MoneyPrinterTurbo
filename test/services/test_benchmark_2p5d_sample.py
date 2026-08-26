@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 
+from PIL import Image, ImageDraw, ImageFont
 import pytest
 
 from app.services.benchmark_2p5d_sample import (
@@ -14,7 +15,10 @@ from app.services.benchmark_2p5d_sample import (
     SAMPLE_DURATION_SECONDS,
     VOICE_SHA256,
     Sample2p5dError,
+    _layer_set,
+    _render_frame,
     assert_no_publish_contract,
+    build_encoded_frame_qa,
     build_request_sha256,
     build_storyboard,
     build_subtitle_cues,
@@ -123,7 +127,59 @@ def test_storyboard_labels_every_programmatic_chart_as_illustrative() -> None:
         phase for phase in storyboard["phases"] if phase["id"] == "three_day_log"
     )
     assert tracks["track_labels"] == ["睡眠", "吃饭", "活动"]
-    assert "专业人员" in storyboard["safety_footer"]
+
+
+def test_safety_footer_requires_a_doctor_or_medical_professional() -> None:
+    """A generic professional must not satisfy the clinician escalation contract."""
+    footer = build_storyboard()["safety_footer"]
+
+    assert "医生" in footer or "医疗专业人员" in footer
+    assert "请与专业人员讨论" not in footer
+
+
+def test_safety_footer_lines_fit_the_burned_panel_at_render_font_size() -> None:
+    """Adding clinical wording must not push the footer outside its safe panel."""
+    storyboard = build_storyboard()
+    lines = storyboard["safety_footer_lines"]
+    font = ImageFont.truetype(
+        str(PROJECT_ROOT / "resource" / "fonts" / "MicrosoftYaHeiNormal.ttc"),
+        size=15,
+        index=0,
+    )
+    draw = ImageDraw.Draw(Image.new("RGB", (540, 960)))
+
+    assert lines == [
+        "若白天困倦持续、原因不明或影响生活，",
+        "请咨询医生或医疗专业人员。",
+    ]
+    assert all(draw.textbbox((0, 0), line, font=font)[2] <= 420 for line in lines)
+
+
+def test_visual_source_uses_one_pixel_layer_at_review_timestamps(
+    tmp_path: Path,
+) -> None:
+    """Duplicating full-image mattes would reintroduce head and table ghosting."""
+    asset = tmp_path / "semantic-scene.png"
+    image = Image.new("RGB", (540, 960), "#f3e5cf")
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((195, 325, 345, 475), fill="#202020")
+    draw.rectangle((90, 560, 450, 580), fill="#6a482b")
+    image.save(asset)
+
+    layers = _layer_set(asset)
+
+    assert len(layers) == 1
+    storyboard = build_storyboard()
+    cues = build_subtitle_cues()
+    for timestamp in (20.0, 34.2, 36.2):
+        frame = _render_frame(
+            layers,
+            time_seconds=timestamp,
+            duration_seconds=SAMPLE_DURATION_SECONDS,
+            storyboard=storyboard,
+            cues=cues,
+        )
+        assert frame.size == (540, 960)
 
 
 def test_no_publish_contract_rejects_interface_or_enabled_flag() -> None:
@@ -218,6 +274,33 @@ def test_existing_package_is_idempotent_and_tamper_evident(tmp_path: Path) -> No
     artifact.write_text('{"tampered": true}', encoding="utf-8")
     with pytest.raises(Sample2p5dError, match="artifact"):
         verify_existing_package(root, request_sha256)
+
+
+def test_request_fingerprint_binds_visual_and_safety_contract() -> None:
+    """A renderer/footer change must invalidate an older otherwise-valid package."""
+    common = {
+        "voice_sha256": "a" * 64,
+        "asset_sha256": "b" * 64,
+        "catalog_sha256": "c" * 64,
+        "rewrite": default_rewrite_payload(),
+    }
+
+    original = build_request_sha256(
+        **common,
+        render_contract={
+            "source_pixel_layer_count": 3,
+            "safety_footer": "generic professional",
+        },
+    )
+    remediated = build_request_sha256(
+        **common,
+        render_contract={
+            "source_pixel_layer_count": 1,
+            "safety_footer": "doctor or medical professional",
+        },
+    )
+
+    assert original != remediated
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is required")
@@ -329,6 +412,18 @@ def test_animation_renderer_creates_dynamic_vertical_h264_with_burned_text(
         if line and not line.startswith("#")
     }
     assert len(hashes) > 1
+
+    encoded_qa = tmp_path / "encoded-critical-frame-qa.png"
+    receipt = build_encoded_frame_qa(
+        draft,
+        encoded_qa,
+        timestamps=(0.2, 0.5, 0.8),
+    )
+    with Image.open(encoded_qa) as sheet:
+        assert sheet.size == (1080, 640)
+    assert receipt["source"] == "decoded_final_mp4"
+    assert receipt["timestamps_seconds"] == [0.2, 0.5, 0.8]
+    assert receipt["sha256"] == hashlib.sha256(encoded_qa.read_bytes()).hexdigest()
 
 
 def test_cli_hash_mismatch_fails_closed_before_creating_output(tmp_path: Path) -> None:
