@@ -171,3 +171,52 @@ def test_timeline_srt_uses_audio_driven_times_beyond_the_old_video_duration(
     assert "00:00:00,450 --> 00:00:02,800" in payload
     assert "00:00:36,500 --> 00:00:42,000" in payload
     assert payload.count("-->") == 2
+
+
+def test_conversational_rewrite_is_short_spoken_language_with_dynamic_delivery() -> None:
+    """Keeping editorial sentences would preserve the artificial copy-reading cadence."""
+    module = _module()
+
+    sections = module.build_conversational_delivery_sections(build_storyboard())
+    cues = [cue for section in sections for cue in section.cues]
+    full_text = "".join(str(cue["text"]) for cue in cues)
+
+    assert all(len(str(cue["text"])) <= 18 for cue in cues)
+    assert "眼皮就开始打架" in full_text
+    assert "先别急，真不一定" in full_text
+    assert "昨晚没睡踏实" in full_text
+    assert "上午又一直坐着" in full_text
+    assert "睡得怎么样" in full_text and "饭后有没有走动" in full_text
+    assert "不是给自己下诊断" in full_text
+    assert "咨询医生或医疗专业人员" in full_text
+    assert len({section.rate_percent for section in sections}) >= 5
+    assert sections[-1].rate_percent == min(
+        section.rate_percent for section in sections
+    )
+    assert all(section.pitch_hz <= -8 for section in sections)
+    assert all(cue["source"] == "meaning_preserving_conversational_rewrite" for cue in cues)
+
+
+def test_conversational_storyboard_uses_section_boundaries_instead_of_old_cue_indexes() -> None:
+    """Using the original cue indexes would change visuals midway through spoken thoughts."""
+    module = _module()
+    cues = tuple(
+        module.TimelineCue(str(index), index * 2.0, index * 2.0 + 1.5)
+        for index in range(18)
+    )
+
+    retimed = module.retime_storyboard(
+        build_storyboard(),
+        cues,
+        duration_seconds=36.5,
+        phase_end_cue_indexes=(1, 4, 7, 10, 12),
+    )
+
+    assert [phase["end_seconds"] for phase in retimed["phases"]] == [
+        3.5,
+        9.5,
+        15.5,
+        21.5,
+        25.5,
+        36.5,
+    ]

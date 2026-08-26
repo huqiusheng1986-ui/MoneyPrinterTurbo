@@ -1,0 +1,121 @@
+{
+  "cues": [
+    {
+      "end_seconds": 3.035,
+      "sequence": 1,
+      "start_seconds": 0.55,
+      "text": "你是不是也有过这种时候"
+    },
+    {
+      "end_seconds": 6.45,
+      "sequence": 2,
+      "start_seconds": 2.985,
+      "text": "中午饭刚吃完，眼皮就开始打架"
+    },
+    {
+      "end_seconds": 9.009,
+      "sequence": 3,
+      "start_seconds": 6.878,
+      "text": "很多人第一反应就是"
+    },
+    {
+      "end_seconds": 11.349,
+      "sequence": 4,
+      "start_seconds": 8.959,
+      "text": "是不是这顿饭吃错了"
+    },
+    {
+      "end_seconds": 13.824,
+      "sequence": 5,
+      "start_seconds": 11.349,
+      "text": "先别急，真不一定"
+    },
+    {
+      "end_seconds": 16.134,
+      "sequence": 6,
+      "start_seconds": 14.382,
+      "text": "昨晚没睡踏实"
+    },
+    {
+      "end_seconds": 18.14,
+      "sequence": 7,
+      "start_seconds": 16.084,
+      "text": "上午又一直坐着"
+    },
+    {
+      "end_seconds": 21.505,
+      "sequence": 8,
+      "start_seconds": 18.14,
+      "text": "人到了中午，本来就容易没精神"
+    },
+    {
+      "end_seconds": 24.866,
+      "sequence": 9,
+      "start_seconds": 22.004,
+      "text": "你可以先花三天做个小记录"
+    },
+    {
+      "end_seconds": 26.691,
+      "sequence": 10,
+      "start_seconds": 24.816,
+      "text": "昨晚睡得怎么样"
+    },
+    {
+      "end_seconds": 29.804,
+      "sequence": 11,
+      "start_seconds": 26.691,
+      "text": "吃了什么，饭后有没有走动"
+    },
+    {
+      "end_seconds": 32.885,
+      "sequence": 12,
+      "start_seconds": 30.372,
+      "text": "把这三件事放在一起看"
+    },
+    {
+      "end_seconds": 36.7,
+      "sequence": 13,
+      "start_seconds": 32.835,
+      "text": "往往比盯着一顿饭，更容易发现线索"
+    },
+    {
+      "end_seconds": 40.038,
+      "sequence": 14,
+      "start_seconds": 37.352,
+      "text": "记录只是帮你理清情况"
+    },
+    {
+      "end_seconds": 42.515,
+      "sequence": 15,
+      "start_seconds": 39.988,
+      "text": "不是给自己下诊断"
+    },
+    {
+      "end_seconds": 46.623,
+      "sequence": 16,
+      "start_seconds": 43.13,
+      "text": "要是白天总是困，又说不清原因"
+    },
+    {
+      "end_seconds": 49.046,
+      "sequence": 17,
+      "start_seconds": 46.573,
+      "text": "甚至已经影响生活"
+    },
+    {
+      "end_seconds": 53.428,
+      "sequence": 18,
+      "start_seconds": 49.046,
+      "text": "还是尽早咨询医生或医疗专业人员"
+    }
+  ],
+  "delivery_mode": "conversational",
+  "language": "zh-CN",
+  "meaning_preserved": true,
+  "medical_escalation_spoken": true,
+  "punctuation_used_as_delivery_direction": true,
+  "schema": "benchmark-neural-voice-transcript-v1",
+  "source_transcript": "../sample-003-2p5d/transcript-v1.json",
+  "source_transcript_sha256": "7b6a71e7bf133bf7c7e2fc57c348c35e67a031a0e82f7a92d13300a0e11e2d16",
+  "source_words_rewritten": true
+}

@@ -59,6 +59,59 @@ _DELIVERY_PLAN = (
 )
 
 
+_CONVERSATIONAL_PLAN = (
+    (
+        "hook",
+        ("你是不是也有过这种时候", "中午饭刚吃完，眼皮就开始打架"),
+        5,
+        -9,
+        0.28,
+    ),
+    (
+        "reaction",
+        ("很多人第一反应就是", "是不是这顿饭吃错了", "先别急，真不一定"),
+        2,
+        -8,
+        0.40,
+    ),
+    (
+        "context",
+        ("昨晚没睡踏实", "上午又一直坐着", "人到了中午，本来就容易没精神"),
+        4,
+        -8,
+        0.35,
+    ),
+    (
+        "action",
+        ("你可以先花三天做个小记录", "昨晚睡得怎么样", "吃了什么，饭后有没有走动"),
+        0,
+        -9,
+        0.40,
+    ),
+    (
+        "clue",
+        ("把这三件事放在一起看", "往往比盯着一顿饭，更容易发现线索"),
+        -2,
+        -9,
+        0.50,
+    ),
+    (
+        "boundary",
+        ("记录只是帮你理清情况", "不是给自己下诊断"),
+        -5,
+        -10,
+        0.45,
+    ),
+    (
+        "safety",
+        ("要是白天总是困，又说不清原因", "甚至已经影响生活", "还是尽早咨询医生或医疗专业人员"),
+        -9,
+        -10,
+        0.80,
+    ),
+)
+
+
 def build_delivery_sections(
     approved_cues: Sequence[Mapping[str, object]],
     storyboard: Mapping[str, object],
@@ -132,6 +185,41 @@ def build_delivery_sections(
             pause_after_seconds=0.80,
         )
     )
+    return tuple(sections)
+
+
+def build_conversational_delivery_sections(
+    storyboard: Mapping[str, object],
+) -> tuple[DeliverySection, ...]:
+    safety_footer = storyboard.get("safety_footer")
+    if (
+        not isinstance(safety_footer, str)
+        or "医生" not in safety_footer
+        or "医疗专业人员" not in safety_footer
+    ):
+        raise NeuralVoiceAuditionError("storyboard medical escalation is invalid")
+    sections: list[DeliverySection] = []
+    sequence = 1
+    for section_id, texts, rate, pitch, pause in _CONVERSATIONAL_PLAN:
+        cues: list[dict[str, object]] = []
+        for text in texts:
+            cues.append(
+                {
+                    "sequence": sequence,
+                    "text": text,
+                    "source": "meaning_preserving_conversational_rewrite",
+                }
+            )
+            sequence += 1
+        sections.append(
+            DeliverySection(
+                section_id=section_id,
+                cues=tuple(cues),
+                rate_percent=rate,
+                pitch_hz=pitch,
+                pause_after_seconds=pause,
+            )
+        )
     return tuple(sections)
 
 
@@ -280,19 +368,28 @@ def retime_storyboard(
     cues: Sequence[TimelineCue],
     *,
     duration_seconds: float,
+    phase_end_cue_indexes: Sequence[int] = (0, 2, 3, 5, 8),
 ) -> dict[str, object]:
     if (
         len(cues) < 11
         or not math.isfinite(duration_seconds)
         or not 35 <= duration_seconds <= 70
         or cues[-1].end_seconds > duration_seconds
+        or len(phase_end_cue_indexes) != 5
+        or any(
+            isinstance(index, bool)
+            or not isinstance(index, int)
+            or index < 0
+            or index >= len(cues)
+            for index in phase_end_cue_indexes
+        )
+        or list(phase_end_cue_indexes) != sorted(set(phase_end_cue_indexes))
     ):
         raise NeuralVoiceAuditionError("retimed storyboard request is invalid")
     retimed = copy.deepcopy(dict(storyboard))
     phases = retimed.get("phases")
     if not isinstance(phases, list) or len(phases) != 6:
         raise NeuralVoiceAuditionError("storyboard phase contract is invalid")
-    phase_end_cue_indexes = (0, 2, 3, 5, 8)
     boundaries = [0.0]
     boundaries.extend(cues[index].end_seconds for index in phase_end_cue_indexes)
     boundaries.append(float(duration_seconds))

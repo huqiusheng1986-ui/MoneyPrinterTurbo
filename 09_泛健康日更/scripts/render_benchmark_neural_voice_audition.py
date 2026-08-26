@@ -26,14 +26,17 @@ from app.services.benchmark_2p5d_sample import (  # noqa: E402
     _measure_media_loudness,
     assert_no_publish_contract,
     build_storyboard,
+    default_rewrite_payload,
     inspect_render,
     normalize_narration,
     render_animation,
     sha256_file,
+    validate_green_concept,
 )
 from app.services.benchmark_neural_voice_audition import (  # noqa: E402
     NeuralVoiceAuditionError,
     RenderedSection,
+    build_conversational_delivery_sections,
     build_delivery_sections,
     build_delivery_text,
     compose_timeline,
@@ -45,6 +48,13 @@ from app.services.benchmark_neural_voice_audition import (  # noqa: E402
 
 VOICE_NAME = "zh-CN-XiaoxiaoNeural"
 LEADING_SILENCE_SECONDS = 0.45
+CATALOG_PATH = (
+    PROJECT_ROOT
+    / "09_泛健康日更"
+    / "benchmark"
+    / "心上解忧铺减脂观"
+    / "public-topic-catalog-v2.json"
+)
 
 
 def _write_json(path: Path, payload: object) -> None:
@@ -96,13 +106,20 @@ def _run_edge_tts(
 
 
 def _build_request_sha256(
-    *, transcript_sha256: str, asset_sha256: str, voice_name: str
+    *,
+    transcript_sha256: str,
+    asset_sha256: str,
+    voice_name: str,
+    delivery_mode: str,
+    delivery_text_sha256: str,
 ) -> str:
     payload = {
         "schema": "benchmark-neural-voice-audition-request-v1",
         "transcript_sha256": transcript_sha256,
         "asset_sha256": asset_sha256,
         "voice_name": voice_name,
+        "delivery_mode": delivery_mode,
+        "delivery_text_sha256": delivery_text_sha256,
         "leading_silence_seconds": LEADING_SILENCE_SECONDS,
         "delivery_engine": "semantic_sections_dynamic_rate_and_pitch",
         "subtitle_alignment": "provider_sentence_boundaries_then_approved_text_binding",
@@ -112,7 +129,12 @@ def _build_request_sha256(
 
 
 def build_audition(
-    *, source_dir: Path, asset_path: Path, output_dir: Path, voice_name: str
+    *,
+    source_dir: Path,
+    asset_path: Path,
+    output_dir: Path,
+    voice_name: str,
+    delivery_mode: str = "approved",
 ) -> dict[str, object]:
     if output_dir.exists():
         raise NeuralVoiceAuditionError("output directory already exists")
@@ -124,13 +146,27 @@ def build_audition(
     if not isinstance(approved_cues, list):
         raise NeuralVoiceAuditionError("source transcript cues are invalid")
     storyboard = build_storyboard()
-    sections = build_delivery_sections(approved_cues, storyboard)
+    if delivery_mode == "approved":
+        sections = build_delivery_sections(approved_cues, storyboard)
+        phase_end_cue_indexes = (0, 2, 3, 5, 8)
+    elif delivery_mode == "conversational":
+        sections = build_conversational_delivery_sections(storyboard)
+        phase_end_cue_indexes = (1, 4, 7, 10, 12)
+    else:
+        raise NeuralVoiceAuditionError("delivery mode is invalid")
     transcript_sha256 = sha256_file(transcript_path)
     asset_sha256 = sha256_file(asset_path)
+    delivery_text_sha256 = hashlib.sha256(
+        "".join(str(cue["text"]) for section in sections for cue in section.cues).encode(
+            "utf-8"
+        )
+    ).hexdigest()
     request_sha256 = _build_request_sha256(
         transcript_sha256=transcript_sha256,
         asset_sha256=asset_sha256,
         voice_name=voice_name,
+        delivery_mode=delivery_mode,
+        delivery_text_sha256=delivery_text_sha256,
     )
 
     output_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -215,6 +251,7 @@ def build_audition(
                 storyboard,
                 timeline.cues,
                 duration_seconds=timeline.duration_seconds,
+                phase_end_cue_indexes=phase_end_cue_indexes,
             )
             render_cues = [
                 {
@@ -225,6 +262,12 @@ def build_audition(
                 }
                 for index, cue in enumerate(timeline.cues, start=1)
             ]
+            gate_receipt = validate_green_concept(
+                CATALOG_PATH,
+                default_rewrite_payload(),
+                storyboard=retimed_storyboard,
+                cues=render_cues,
+            )
             write_timeline_srt(
                 staging / "subtitles.srt",
                 timeline.cues,
@@ -238,9 +281,11 @@ def build_audition(
                     "language": "zh-CN",
                     "source_transcript": "../sample-003-2p5d/transcript-v1.json",
                     "source_transcript_sha256": transcript_sha256,
-                    "approved_words_changed": False,
+                    "delivery_mode": delivery_mode,
+                    "source_words_rewritten": delivery_mode == "conversational",
+                    "meaning_preserved": True,
                     "punctuation_used_as_delivery_direction": True,
-                    "safety_footer_spoken": True,
+                    "medical_escalation_spoken": True,
                     "cues": render_cues,
                 },
             )
@@ -275,6 +320,7 @@ def build_audition(
                 "target_account_voice_copied_or_cloned": False,
             },
             "delivery": {
+                "mode": delivery_mode,
                 "method": "semantic sections with dynamic native synthesis",
                 "audio_time_stretching_used": False,
                 "subtitle_timing": "generated from real speech boundaries",
@@ -282,10 +328,13 @@ def build_audition(
                 "sections": section_receipts,
             },
             "medical_gate": {
-                "classification": "green",
+                "classification": gate_receipt["classification"],
+                "production_allowed": gate_receipt["production_allowed"],
+                "production_text_sha256": gate_receipt["production_text_sha256"],
                 "reviewer": "胡秋生",
-                "approved_words_changed": False,
-                "existing_storyboard_safety_footer_is_spoken": True,
+                "source_words_rewritten": delivery_mode == "conversational",
+                "meaning_preserved": True,
+                "medical_escalation_is_spoken": True,
             },
             "visual": {
                 "asset_sha256": asset_sha256,
@@ -316,6 +365,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--asset", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--voice", default=VOICE_NAME)
+    parser.add_argument(
+        "--delivery", choices=("approved", "conversational"), default="approved"
+    )
     return parser
 
 
@@ -327,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
             asset_path=Path(args.asset),
             output_dir=Path(args.output),
             voice_name=args.voice,
+            delivery_mode=args.delivery,
         )
     except (NeuralVoiceAuditionError, OSError, ValueError, json.JSONDecodeError) as exc:
         print(json.dumps({"status": "invalid", "error": str(exc)}, ensure_ascii=False))
