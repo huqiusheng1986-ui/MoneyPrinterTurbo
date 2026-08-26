@@ -32,6 +32,8 @@ TRIM_END_SECONDS = 41.2
 CANVAS_SIZE = (1080, 1920)
 FPS = 24
 WORK_CANVAS_SIZE = (540, 960)
+DEPTH_MESH_GRID = (9, 16)
+DEPTH_OVERSCAN_MARGIN = (18, 32)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FONT_REGULAR = PROJECT_ROOT / "resource" / "fonts" / "MicrosoftYaHeiNormal.ttc"
 FONT_BOLD = PROJECT_ROOT / "resource" / "fonts" / "MicrosoftYaHeiBold.ttc"
@@ -228,7 +230,7 @@ def build_storyboard() -> dict[str, object]:
         "fps": FPS,
         "canvas": list(CANVAS_SIZE),
         "visual_treatment": (
-            "授权原创图像仅保留一个源像素层做安全的全图慢推拉；玻璃面板、排版与动态图表作为独立程序化深度层。"
+            "授权原创图像仅保留一个源像素层，通过连续语义深度网格让背景、人物餐桌与前景道具以不同速率缓慢视差；网格互斥覆盖且共享边界。玻璃面板、排版与动态图表使用独立程序化 z 速度。"
         ),
         "phases": [
             {
@@ -416,9 +418,18 @@ def build_request_sha256(
             raise Sample2p5dError("request contains an invalid SHA-256")
     if render_contract is None:
         bound_render_contract: dict[str, Any] = {
-            "schema": "benchmark-2p5d-single-source-render-contract-v2",
+            "schema": "benchmark-2p5d-continuous-depth-mesh-contract-v3",
             "source_pixel_layer_count": 1,
             "duplicated_subject_or_table_mattes": False,
+            "depth_mesh_grid": list(DEPTH_MESH_GRID),
+            "depth_mesh_partition": "mutually_exclusive_full_coverage",
+            "depth_mesh_shared_boundaries": True,
+            "image_depth_tracks": [
+                "background",
+                "subject_table",
+                "foreground_props",
+            ],
+            "programmatic_panel_independent_z_speed": True,
             "storyboard": build_storyboard(),
             "subtitle_cues": build_subtitle_cues(),
             "encoded_critical_frame_timestamps_seconds": [20.0, 34.2, 36.2],
@@ -723,11 +734,13 @@ def _cover_image(image: Image.Image, size: tuple[int, int]) -> Image.Image:
 
 
 def _layer_set(asset_path: Path) -> tuple[Image.Image]:
+    overscan_size = (
+        WORK_CANVAS_SIZE[0] + DEPTH_OVERSCAN_MARGIN[0] * 2,
+        WORK_CANVAS_SIZE[1] + DEPTH_OVERSCAN_MARGIN[1] * 2,
+    )
     try:
         with Image.open(asset_path) as source:
-            fitted = _cover_image(source.convert("RGB"), WORK_CANVAS_SIZE).convert(
-                "RGBA"
-            )
+            fitted = _cover_image(source.convert("RGB"), overscan_size).convert("RGBA")
     except (OSError, ValueError) as exc:
         raise Sample2p5dError("visual asset is not a readable image") from exc
     base = ImageEnhance.Color(fitted.convert("RGB")).enhance(0.96)
@@ -735,19 +748,134 @@ def _layer_set(asset_path: Path) -> tuple[Image.Image]:
     return (base,)
 
 
-def _transformed_layer(
-    layer: Image.Image, *, scale: float, dx: float, dy: float
-) -> Image.Image:
-    width, height = WORK_CANVAS_SIZE
-    scaled = layer.resize(
-        (math.ceil(width * scale), math.ceil(height * scale)),
-        Image.Resampling.BICUBIC,
+def _motion_for_depth(
+    depth: float, *, time_seconds: float, duration_seconds: float
+) -> dict[str, float]:
+    progress = time_seconds / max(duration_seconds, 0.001)
+    orbit = math.sin(time_seconds * 0.19 + 0.4)
+    lift = math.cos(time_seconds * 0.17 + 0.2)
+    horizontal = 4.8 * orbit + 1.5 * (progress - 0.5)
+    scale = (
+        1.012
+        + progress * 0.012
+        + depth * (0.0035 + 0.0015 * math.sin(time_seconds * 0.13 + 0.6))
     )
-    destination = Image.new("RGBA", WORK_CANVAS_SIZE, (0, 0, 0, 0))
-    x = round((width - scaled.width) / 2 + dx)
-    y = round((height - scaled.height) / 2 + dy)
-    destination.alpha_composite(scaled, (x, y))
-    return destination
+    return {
+        "dx": horizontal * depth,
+        "dy": 1.1 * lift * depth,
+        "scale": scale,
+        "z_speed": depth,
+    }
+
+
+def _parallax_motion_tracks(
+    *, time_seconds: float, duration_seconds: float
+) -> dict[str, dict[str, float]]:
+    tracks = {
+        name: _motion_for_depth(
+            depth,
+            time_seconds=time_seconds,
+            duration_seconds=duration_seconds,
+        )
+        for name, depth in (
+            ("background", 0.18),
+            ("subject_table", 0.58),
+            ("foreground_props", 0.92),
+        )
+    }
+    tracks["programmatic_panel"] = {
+        "dx": 1.6 * math.sin(time_seconds * 0.23 + 0.8),
+        "dy": 0.9 * math.cos(time_seconds * 0.21 + 0.5),
+        "scale": 1.0,
+        "z_speed": 1.22,
+    }
+    return tracks
+
+
+def _semantic_depth(x: float, y: float) -> float:
+    width, height = WORK_CANVAS_SIZE
+    nx = x / width
+    ny = y / height
+    vertical = max(0.0, min(1.0, (ny - 0.22) / 0.72))
+    vertical = vertical * vertical * (3.0 - 2.0 * vertical)
+    depth = 0.16 + 0.30 * vertical
+    anchors = (
+        (0.50, 0.56, 0.22, 0.20, 0.62),
+        (0.50, 0.67, 0.34, 0.08, 0.68),
+        (0.16, 0.77, 0.17, 0.13, 0.90),
+        (0.50, 0.82, 0.18, 0.13, 0.95),
+        (0.84, 0.77, 0.17, 0.13, 0.90),
+    )
+    for center_x, center_y, radius_x, radius_y, target_depth in anchors:
+        distance = ((nx - center_x) / radius_x) ** 2 + ((ny - center_y) / radius_y) ** 2
+        influence = math.exp(-2.0 * distance)
+        depth += (target_depth - depth) * influence
+    return max(0.16, min(0.95, depth))
+
+
+def _depth_mesh_plan(
+    *, time_seconds: float, duration_seconds: float
+) -> list[tuple[tuple[int, int, int, int], tuple[float, ...]]]:
+    width, height = WORK_CANVAS_SIZE
+    columns, rows = DEPTH_MESH_GRID
+    x_nodes = [round(index * width / columns) for index in range(columns + 1)]
+    y_nodes = [round(index * height / rows) for index in range(rows + 1)]
+    margin_x, margin_y = DEPTH_OVERSCAN_MARGIN
+    center_x = width / 2
+    center_y = height / 2
+    source_nodes: dict[tuple[int, int], tuple[float, float]] = {}
+    for y in y_nodes:
+        for x in x_nodes:
+            motion = _motion_for_depth(
+                _semantic_depth(x, y),
+                time_seconds=time_seconds,
+                duration_seconds=duration_seconds,
+            )
+            source_nodes[(x, y)] = (
+                margin_x + center_x + (x - center_x) / motion["scale"] - motion["dx"],
+                margin_y + center_y + (y - center_y) / motion["scale"] - motion["dy"],
+            )
+    cells: list[tuple[tuple[int, int, int, int], tuple[float, ...]]] = []
+    for row in range(rows):
+        top, bottom = y_nodes[row], y_nodes[row + 1]
+        for column in range(columns):
+            left, right = x_nodes[column], x_nodes[column + 1]
+            upper_left = source_nodes[(left, top)]
+            lower_left = source_nodes[(left, bottom)]
+            lower_right = source_nodes[(right, bottom)]
+            upper_right = source_nodes[(right, top)]
+            cells.append(
+                (
+                    (left, top, right, bottom),
+                    (
+                        *upper_left,
+                        *lower_left,
+                        *lower_right,
+                        *upper_right,
+                    ),
+                )
+            )
+    return cells
+
+
+def _warp_depth_mesh(
+    layer: Image.Image, *, time_seconds: float, duration_seconds: float
+) -> Image.Image:
+    expected_size = (
+        WORK_CANVAS_SIZE[0] + DEPTH_OVERSCAN_MARGIN[0] * 2,
+        WORK_CANVAS_SIZE[1] + DEPTH_OVERSCAN_MARGIN[1] * 2,
+    )
+    if layer.size != expected_size:
+        raise Sample2p5dError("depth mesh source does not include safe overscan")
+    return layer.transform(
+        WORK_CANVAS_SIZE,
+        Image.Transform.MESH,
+        _depth_mesh_plan(
+            time_seconds=time_seconds,
+            duration_seconds=duration_seconds,
+        ),
+        resample=Image.Resampling.BICUBIC,
+    )
 
 
 def _font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -861,6 +989,7 @@ def _draw_typography(
     frame: Image.Image,
     *,
     time_seconds: float,
+    duration_seconds: float,
     storyboard: Mapping[str, object],
     cues: Sequence[Mapping[str, object]],
 ) -> Image.Image:
@@ -950,7 +1079,16 @@ def _draw_typography(
         fill=(255, 255, 255, 220),
         anchor="mm",
     )
-    return Image.alpha_composite(frame, overlay)
+    panel_motion = _parallax_motion_tracks(
+        time_seconds=time_seconds,
+        duration_seconds=duration_seconds,
+    )["programmatic_panel"]
+    moved_overlay = Image.new("RGBA", WORK_CANVAS_SIZE, (0, 0, 0, 0))
+    moved_overlay.alpha_composite(
+        overlay,
+        (round(panel_motion["dx"]), round(panel_motion["dy"])),
+    )
+    return Image.alpha_composite(frame, moved_overlay)
 
 
 def _render_frame(
@@ -962,17 +1100,15 @@ def _render_frame(
     cues: Sequence[Mapping[str, object]],
 ) -> Image.Image:
     (base,) = layers
-    progress = time_seconds / max(duration_seconds, 0.001)
-    drift = math.sin(time_seconds * 0.45)
-    frame = _transformed_layer(
+    frame = _warp_depth_mesh(
         base,
-        scale=1.018 + progress * 0.018,
-        dx=-2 + progress * 4,
-        dy=-1 + drift * 1.5,
+        time_seconds=time_seconds,
+        duration_seconds=duration_seconds,
     )
     return _draw_typography(
         frame,
         time_seconds=time_seconds,
+        duration_seconds=duration_seconds,
         storyboard=storyboard,
         cues=cues,
     ).convert("RGB")
@@ -1405,6 +1541,10 @@ def build_sample(
         _write_json(staging / "transcript-v1.json", transcript)
         write_srt(staging / "subtitles.srt", cues)
 
+        parallax_tracks_20_seconds = _parallax_motion_tracks(
+            time_seconds=20.0,
+            duration_seconds=SAMPLE_DURATION_SECONDS,
+        )
         visual_manifest = {
             "schema": "benchmark-2p5d-visual-asset-manifest-v1",
             "file": "09_泛健康日更/benchmark/assets/sample-003-2p5d/meal-observation-2p5d-bg-v1.png",
@@ -1422,10 +1562,21 @@ def build_sample(
             "contains_text_logo_or_brand_identity": False,
             "source_pixel_layer_count": 1,
             "duplicated_subject_or_table_mattes": False,
+            "depth_mesh": {
+                "grid": list(DEPTH_MESH_GRID),
+                "destination_partition": "mutually_exclusive_full_coverage",
+                "shared_source_boundaries": True,
+                "source_image_count": 1,
+                "semantic_depth_tracks": [
+                    "background",
+                    "subject_table",
+                    "foreground_props",
+                ],
+            },
             "layer_plan": [
-                "single-source full-frame Ken Burns",
-                "programmatic translucent information panels",
-                "programmatic animated typography and illustrative charts",
+                "single-source continuous semantic depth mesh",
+                "background / subject-table / foreground-prop differential parallax",
+                "programmatic panels, typography and charts at an independent z speed",
             ],
         }
         _write_json(staging / "visual-asset-manifest-v1.json", visual_manifest)
@@ -1472,12 +1623,22 @@ def build_sample(
             "schema": "benchmark-2p5d-render-receipt-v1",
             "status": "render_complete",
             "request_sha256": request_sha256,
-            "renderer": "deterministic_pillow_layers_plus_local_ffmpeg",
+            "renderer": "deterministic_pillow_continuous_depth_mesh_plus_local_ffmpeg",
             "draft": draft_inspection,
             "visual": {
                 "source_pixel_layer_count": 1,
                 "duplicated_subject_or_table_mattes": False,
-                "motion": "single-source full-frame Ken Burns with programmatic depth overlays",
+                "motion": "single-source continuous semantic depth-mesh parallax with independent programmatic z motion",
+                "depth_mesh_grid": list(DEPTH_MESH_GRID),
+                "depth_mesh_partition": "mutually_exclusive_full_coverage",
+                "depth_mesh_shared_boundaries": True,
+                "image_depth_motion_track_count": 3,
+                "image_depth_tracks": [
+                    "background",
+                    "subject_table",
+                    "foreground_props",
+                ],
+                "programmatic_panel_independent_z_speed": True,
                 "programmatic_charts": [
                     "sleep_bar",
                     "sitting_movement_timeline",
@@ -1526,6 +1687,11 @@ def build_sample(
                 "charts_labeled_illustrative": "passed",
                 "safety_footer_names_doctor_or_medical_professional": "passed",
                 "single_source_pixel_layer_no_subject_table_mattes": "passed",
+                "continuous_semantic_depth_mesh_parallax": "passed",
+                "depth_mesh_mutually_exclusive_full_coverage": "passed",
+                "depth_mesh_shared_boundaries_no_seams": "passed",
+                "three_distinct_nonzero_image_depth_transforms": "passed",
+                "programmatic_panel_independent_z_speed": "passed",
                 "encoded_critical_frames_20_34_2_36_2": "passed",
                 "no_music_declared": "passed",
                 "distribution_capability_absent": "passed",
@@ -1537,6 +1703,7 @@ def build_sample(
                 "final_audio": final_loudness,
                 "subtitle_count": len(cues),
                 "chart_label": "示意记录",
+                "parallax_tracks_at_20_seconds": parallax_tracks_20_seconds,
                 "encoded_critical_frame_qa": encoded_frame_qa,
             },
             "limitations": [
@@ -1557,6 +1724,18 @@ def build_sample(
             "critical_frame_qa": {
                 "path": "preview/critical-frame-qa.png",
                 **encoded_frame_qa,
+            },
+            "visual_depth_contract": {
+                "source_image_count": 1,
+                "mesh_grid": list(DEPTH_MESH_GRID),
+                "destination_partition": "mutually_exclusive_full_coverage",
+                "shared_source_boundaries": True,
+                "image_depth_tracks": [
+                    "background",
+                    "subject_table",
+                    "foreground_props",
+                ],
+                "programmatic_panel_independent_z_speed": True,
             },
             "evidence": evidence_receipt["sources"],
             "safety_footer": storyboard["safety_footer"],

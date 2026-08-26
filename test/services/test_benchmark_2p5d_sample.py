@@ -10,6 +10,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 import pytest
 
+import app.services.benchmark_2p5d_sample as sample_module
 from app.services.benchmark_2p5d_sample import (
     ASSET_SHA256,
     SAMPLE_DURATION_SECONDS,
@@ -180,6 +181,82 @@ def test_visual_source_uses_one_pixel_layer_at_review_timestamps(
             cues=cues,
         )
         assert frame.size == (540, 960)
+
+
+def test_depth_mesh_is_a_mutually_exclusive_continuous_canvas_partition() -> None:
+    """Overlapping source-image layers or mesh gaps would restore ghosts/seams."""
+    build_plan = getattr(sample_module, "_depth_mesh_plan", None)
+    assert callable(build_plan), "the flattened renderer has no depth mesh"
+
+    cells = build_plan(
+        time_seconds=20.0,
+        duration_seconds=SAMPLE_DURATION_SECONDS,
+    )
+    width, height = 540, 960
+    coverage = bytearray(width * height)
+    shared_source_nodes: dict[tuple[int, int], tuple[float, float]] = {}
+    for destination, source_quad in cells:
+        left, top, right, bottom = destination
+        assert 0 <= left < right <= width
+        assert 0 <= top < bottom <= height
+        for y in range(top, bottom):
+            row = y * width
+            for x in range(left, right):
+                coverage[row + x] += 1
+        source_corners = (
+            source_quad[0:2],
+            source_quad[2:4],
+            source_quad[4:6],
+            source_quad[6:8],
+        )
+        destination_corners = (
+            (left, top),
+            (left, bottom),
+            (right, bottom),
+            (right, top),
+        )
+        for node, source in zip(destination_corners, source_corners, strict=True):
+            if node in shared_source_nodes:
+                assert source == pytest.approx(shared_source_nodes[node], abs=1e-9)
+            else:
+                shared_source_nodes[node] = source
+
+    assert set(coverage) == {1}
+
+
+def test_image_depths_and_programmatic_panel_have_distinct_nonzero_motion() -> None:
+    """A single global Ken Burns transform is not layered 2.5D parallax."""
+    build_tracks = getattr(sample_module, "_parallax_motion_tracks", None)
+    assert callable(build_tracks), "the flattened renderer has no depth tracks"
+
+    tracks = build_tracks(
+        time_seconds=20.0,
+        duration_seconds=SAMPLE_DURATION_SECONDS,
+    )
+    image_tracks = [
+        tracks["background"],
+        tracks["subject_table"],
+        tracks["foreground_props"],
+    ]
+    image_vectors = {
+        (
+            round(track["dx"], 3),
+            round(track["dy"], 3),
+            round(track["scale"], 5),
+        )
+        for track in image_tracks
+    }
+
+    assert len(image_vectors) == 3
+    assert all(
+        abs(track["dx"]) >= 0.25
+        and abs(track["dy"]) >= 0.05
+        and abs(track["scale"] - 1.0) >= 0.005
+        for track in image_tracks
+    )
+    assert abs(image_tracks[-1]["dx"] - image_tracks[0]["dx"]) >= 2.0
+    panel = tracks["programmatic_panel"]
+    assert panel["z_speed"] not in {track["z_speed"] for track in image_tracks}
 
 
 def test_no_publish_contract_rejects_interface_or_enabled_flag() -> None:

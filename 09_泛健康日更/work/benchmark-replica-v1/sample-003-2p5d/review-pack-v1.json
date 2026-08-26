@@ -1,10 +1,10 @@
 {
   "contact_sheet": "preview/contact-sheet.png",
   "critical_frame_qa": {
-    "bytes": 600816,
+    "bytes": 621268,
     "height": 640,
     "path": "preview/critical-frame-qa.png",
-    "sha256": "c32cc1498e90cb4e8c14ba278f9a7780ec2003ceb2fd3e9752c9a071ae1fef00",
+    "sha256": "b9e0e6a9ccd3dbcb72e1ce8c1d88a21dd4af8290d957e5d9f5f8932779ca130a",
     "source": "decoded_final_mp4",
     "timestamps_seconds": [
       20.0,
@@ -15,7 +15,7 @@
   },
   "draft": {
     "audio_codec": "aac",
-    "bytes": 2810510,
+    "bytes": 4696034,
     "channels": 1,
     "duration_seconds": 36.5,
     "fps": 24.0,
@@ -24,7 +24,7 @@
     "path": "render/draft.mp4",
     "pixel_format": "yuv420p",
     "sample_rate": 48000,
-    "sha256": "581f57629a604f2eb6ca82db94cd4164b1e1fda9522bf9ce8a5463920b569aed",
+    "sha256": "6369a75ba17944ebdbdcd62ee8b7ecb0c0a1bb29af92175a8edeced1355d2cf1",
     "video_codec": "h264",
     "width": 1080
   },
@@ -45,10 +45,25 @@
     "reason": "No music is required for this real-voice sample.",
     "used": false
   },
-  "request_sha256": "2f343798cff37e673a89c633848b13c88ec9d8db932898d524d09b127c57a267",
+  "request_sha256": "d579a6db6c7d39934b9e5cd9fe12696ef636e5fc1bfb57adad826f373bbe7eeb",
   "safety_footer": "若白天困倦持续、原因不明或影响生活，请咨询医生或医疗专业人员。",
   "schema": "benchmark-2p5d-review-pack-v1",
   "scope": "general wellness observation; not diagnosis or treatment",
   "status": "draft_ready_for_human_review",
-  "title": "饭后犯困，先别只怪这一顿：连续观察3个变量"
+  "title": "饭后犯困，先别只怪这一顿：连续观察3个变量",
+  "visual_depth_contract": {
+    "destination_partition": "mutually_exclusive_full_coverage",
+    "image_depth_tracks": [
+      "background",
+      "subject_table",
+      "foreground_props"
+    ],
+    "mesh_grid": [
+      9,
+      16
+    ],
+    "programmatic_panel_independent_z_speed": true,
+    "shared_source_boundaries": true,
+    "source_image_count": 1
+  }
 }

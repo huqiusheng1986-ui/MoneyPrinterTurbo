@@ -1,14 +1,28 @@
 {
   "bytes": 1510102,
   "contains_text_logo_or_brand_identity": false,
+  "depth_mesh": {
+    "destination_partition": "mutually_exclusive_full_coverage",
+    "grid": [
+      9,
+      16
+    ],
+    "semantic_depth_tracks": [
+      "background",
+      "subject_table",
+      "foreground_props"
+    ],
+    "shared_source_boundaries": true,
+    "source_image_count": 1
+  },
   "duplicated_subject_or_table_mattes": false,
   "file": "09_泛健康日更/benchmark/assets/sample-003-2p5d/meal-observation-2p5d-bg-v1.png",
   "generation_date": "2026-08-26",
   "generation_date_basis": "project asset delivery date; provider-side timestamp was not available offline",
   "layer_plan": [
-    "single-source full-frame Ken Burns",
-    "programmatic translucent information panels",
-    "programmatic animated typography and illustrative charts"
+    "single-source continuous semantic depth mesh",
+    "background / subject-table / foreground-prop differential parallax",
+    "programmatic panels, typography and charts at an independent z speed"
   ],
   "origin_prompt_summary": "暖米色竖屏3D生活方式场景：餐桌前困倦人物，月亮、餐碗、运动鞋三个透明展台，青绿与橙色点缀，上方留白；无文字、Logo或品牌元素。",
   "provider": "chatgpt_builtin_imagegen",
