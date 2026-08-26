@@ -1,0 +1,18 @@
+{
+  "engine": "IndexTTS-2.5",
+  "seed": 20260826,
+  "duration_factor": 0.96,
+  "text": "你是不是也有过这种时候？中午饭刚吃完，眼皮就开始打架。很多人第一反应就是，是不是这顿饭吃错了？先别急，真不一定。",
+  "reference": "E:\\MoneyPrinterTurbo-3期\\MoneyPrinterTurbo\\09_泛健康日更\\work\\HC20260821-001\\production\\v01\\03_voice_samples\\05_revisions\\natural-auditions-20260822\\human-reference-20260822\\conversational-takes-20260822\\take05-selected.wav",
+  "output": "E:\\MoneyPrinterTurbo-3期\\MoneyPrinterTurbo\\.worktrees\\benchmark-2p5d-all-topics\\09_泛健康日更\\work\\benchmark-replica-v1\\voice-auditions\\indextts-own-voice\\own-voice-natural-v1.wav",
+  "sha256": "ae2fdf4650885fa1bcc5d6d8880f62ac381da968cb5a80c75129c134aecfc91e",
+  "sample_rate": 22050,
+  "channels": 1,
+  "duration_seconds": 11.674,
+  "peak": 0.159576,
+  "rms": 0.020753,
+  "model_load_seconds": 21.57,
+  "generation_seconds": 15.443,
+  "cuda_peak_mib": 5528.8,
+  "low_vram": true
+}

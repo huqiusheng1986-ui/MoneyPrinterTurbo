@@ -1,0 +1,58 @@
+{
+  "schema": "authorized-own-voice-audition-v1",
+  "status": "ready_for_human_listening_review",
+  "created_on": "2026-08-26",
+  "purpose": "test an authorized personal voice reference with a native Chinese local model after public multilingual voices were rejected",
+  "script": "audition-text.txt",
+  "reference": {
+    "retained_in_this_bundle": false,
+    "sha256": "f17f95621e63b29b677fe421b02bdfbe0cde9c1ab63b713c710e43443024bc93",
+    "duration_seconds": 6.1,
+    "sample_rate": 48000,
+    "channels": 1,
+    "authorization_basis": "the user explicitly authorized using their own voice in this task",
+    "speaker_identity_independently_verified": false
+  },
+  "synthesis": {
+    "engine": "IndexTTS-2.5",
+    "seed": 20260826,
+    "duration_factor": 0.96,
+    "raw_file": "own-voice-natural-v1.wav",
+    "raw_sha256": "ae2fdf4650885fa1bcc5d6d8880f62ac381da968cb5a80c75129c134aecfc91e",
+    "raw_duration_seconds": 11.674
+  },
+  "recommended_audition": {
+    "file": "00-recommended-own-voice-natural-v1.mp3",
+    "sha256": "821f6e9f7c02a1a0c41891fdc8d998b2caaa8618e6c0dfb1e9d3454df664e8ec",
+    "bytes": 234764,
+    "duration_seconds": 11.673875,
+    "sample_rate": 48000,
+    "channels": 1,
+    "integrated_loudness_lufs": -17.3,
+    "processing": [
+      "65 Hz high-pass",
+      "light compression",
+      "speech loudness normalization"
+    ]
+  },
+  "style_boundary": {
+    "target_account_audio_used": false,
+    "target_account_voice_cloned": false,
+    "target_account_voice_identity_imitation_requested": false,
+    "allowed_style_features": [
+      "conversational pacing",
+      "non-uniform pauses",
+      "semantic emphasis",
+      "mature knowledge-creator positioning"
+    ],
+    "target_acoustic_metrics_measured": false,
+    "target_metrics_reason": "no target-account audio is retained in the production workspace"
+  },
+  "rights_and_release_gate": {
+    "ai_generated_voice_disclosure_required": true,
+    "commercial_release_authorized": false,
+    "reason": "human listening approval, speaker identity confirmation and model-license review remain required",
+    "automatic_publish": false
+  },
+  "reviewer": "胡秋生"
+}
