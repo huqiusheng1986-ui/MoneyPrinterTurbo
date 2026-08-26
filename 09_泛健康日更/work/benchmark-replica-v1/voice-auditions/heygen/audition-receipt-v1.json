@@ -1,0 +1,64 @@
+{
+  "schema": "benchmark-mature-male-voice-comparison-v1",
+  "status": "ready_for_human_listening_review",
+  "created_on": "2026-08-26",
+  "purpose": "compare a locally available neural voice adjustment with a HeyGen public voice before any full-video rerender",
+  "account_check": {
+    "provider": "HeyGen",
+    "connected": true,
+    "reported_plan": "free",
+    "paid_subscription_confirmed": false,
+    "speech_generation_succeeded": true
+  },
+  "shared_direction": {
+    "language": "zh-CN",
+    "gender_style": "mature male",
+    "tone": "relaxed, conversational and trustworthy",
+    "avoid": [
+      "news-anchor cadence",
+      "commercial-announcer cadence",
+      "target-account voice cloning"
+    ],
+    "meaning_preserved": true
+  },
+  "auditions": [
+    {
+      "label": "current_pipeline_refinement",
+      "provider": "Microsoft Edge neural speech",
+      "voice": "zh-CN-YunjianNeural",
+      "file": "edge-yunjian-conversational-v2.mp3",
+      "sha256": "f2f4a88ed28086808407a04f7225e501557a67dda64ab7ac4cb693d76209a605",
+      "bytes": 78624,
+      "duration_seconds": 13.104,
+      "sample_rate": 24000,
+      "channels": 1,
+      "rate_percent": -1,
+      "pitch_hz": -9,
+      "script_variant": "continuous conversational phrasing with a light filler word"
+    },
+    {
+      "label": "heygen_public_voice",
+      "provider": "HeyGen",
+      "voice": "Paul - Soothing",
+      "voice_id": "046dacc3502347eea0c796f97399632e",
+      "file": "paul-soothing-conversational-v1.mp3",
+      "sha256": "602ef9ca11db2f1d981eb33316fa1e0abcdab052d5022e41804cd64223dc277e",
+      "bytes": 334604,
+      "duration_seconds": 16.666125,
+      "sample_rate": 48000,
+      "channels": 1,
+      "speed": 0.94,
+      "script_variant": "approved conversational hook without added claims",
+      "provider_raw_file": "paul-soothing-conversational-v1.wav",
+      "provider_raw_sha256": "d6db228b438ddea81cafd1a2629ce61545b82a5c5146449b2c7e65d3e9b3b913"
+    }
+  ],
+  "rights_and_safety": {
+    "target_account_audio_used": false,
+    "target_account_voice_cloned": false,
+    "synthetic_voice_disclosure_required": true,
+    "commercial_publishing_license_independently_verified": false,
+    "full_video_generation_or_publication_authorized": false,
+    "reviewer": "胡秋生"
+  }
+}
