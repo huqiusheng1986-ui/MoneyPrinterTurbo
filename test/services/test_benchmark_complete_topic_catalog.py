@@ -521,8 +521,11 @@ def test_yellow_gate_stays_blocked_with_any_self_asserted_registry_or_approval(
     )
 
 
-def test_rewrite_rejects_near_full_copy_with_regular_insertions(tmp_path: Path) -> None:
-    """Catches evading a longest-common-substring threshold by inserting every six characters."""
+@pytest.mark.parametrize("insertion_interval", range(2, 7))
+def test_rewrite_rejects_near_full_copy_with_regular_insertions(
+    tmp_path: Path, insertion_interval: int
+) -> None:
+    """Catches filler insertions that retain every source character in order."""
     source_title = "这是一个需要完整复制的原始减脂标题内容"
     payload = json.loads(SEED.read_text(encoding="utf-8"))
     payload["topics"][0]["raw_title"] = source_title
@@ -531,7 +534,7 @@ def test_rewrite_rejects_near_full_copy_with_regular_insertions(tmp_path: Path) 
     catalog_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     catalog = load_complete_topic_catalog(catalog_path)
     copied = "".join(
-        character + ("新" if (index + 1) % 6 == 0 else "")
+        character + ("新" if (index + 1) % insertion_interval == 0 else "")
         for index, character in enumerate(source_title)
     )
     rewrite = _valid_rewrite_payload(catalog.topics[0].source_topic_id)
@@ -539,6 +542,22 @@ def test_rewrite_rejects_near_full_copy_with_regular_insertions(tmp_path: Path) 
 
     with pytest.raises(CatalogExchangeError, match="rewritten title"):
         validate_original_adjacent_rewrite(rewrite, catalog=catalog)
+
+
+def test_rewrite_allows_a_genuinely_different_long_title_on_a_related_theme() -> None:
+    """Catches treating any long title on the same broad theme as a near-copy."""
+    catalog = load_complete_topic_catalog(SEED)
+    source = next(
+        topic
+        for topic in catalog.topics
+        if topic.raw_title == "减肥时比起掉秤，那些微小的坚持更应该被看见！"
+    )
+    rewrite = _valid_rewrite_payload(source.source_topic_id)
+    rewrite["rewritten_title"] = "久坐上班族的周度记录法：用睡眠、精力和腰围复盘生活节奏"
+
+    record = validate_original_adjacent_rewrite(rewrite, catalog=catalog)
+
+    assert record.rewritten_title == rewrite["rewritten_title"]
 
 
 def test_rewrite_rejects_an_eight_character_source_title_after_normalization() -> None:

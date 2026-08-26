@@ -739,10 +739,15 @@ def _reuses_source_copy(source_title: str, production_fields: tuple[str, ...]) -
         if not candidate:
             continue
         sequence_ratio = SequenceMatcher(a=source, b=candidate, autojunk=False).ratio()
-        coverage = _source_ngram_coverage(source, candidate, size=3)
-        if sequence_ratio >= 0.84 or coverage >= 0.78:
+        ngram_coverage = _source_ngram_coverage(source, candidate, size=3)
+        subsequence_coverage = _source_subsequence_coverage(source, candidate)
+        if (
+            sequence_ratio >= 0.84
+            or ngram_coverage >= 0.78
+            or subsequence_coverage >= 0.85
+        ):
             return True
-        if sequence_ratio >= 0.45 and coverage >= 0.45:
+        if sequence_ratio >= 0.45 and ngram_coverage >= 0.45:
             structural_matches += 1
     return structural_matches >= 2
 
@@ -773,6 +778,20 @@ def _source_character_overlap(source: str, candidate: str) -> float:
         min(source.count(character), candidate.count(character))
         for character in set(source)
     ) / len(source)
+
+
+def _source_subsequence_coverage(source: str, candidate: str) -> float:
+    """Return the share of source characters retained in their original order."""
+    previous = [0] * (len(candidate) + 1)
+    for source_character in source:
+        current = [0]
+        for index, candidate_character in enumerate(candidate, start=1):
+            if source_character == candidate_character:
+                current.append(previous[index - 1] + 1)
+            else:
+                current.append(max(previous[index], current[-1]))
+        previous = current
+    return previous[-1] / len(source)
 
 
 def _source_ngram_coverage(source: str, candidate: str, *, size: int) -> float:
