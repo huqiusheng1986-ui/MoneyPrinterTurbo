@@ -1,0 +1,62 @@
+{
+  "schema": "benchmark-2p5d-system-voice-audition-v1",
+  "status": "ready_for_human_listening_review",
+  "created_on": "2026-08-26",
+  "voice": {
+    "provider": "Windows System.Speech offline",
+    "name": "Microsoft Huihui Desktop",
+    "culture": "zh-CN",
+    "gender": "female",
+    "synthetic_voice": true,
+    "disclosure_required": "本视频使用系统合成配音。",
+    "network_transfer_performed": false,
+    "rate": 1
+  },
+  "script": {
+    "source": "../sample-003-2p5d/transcript-v1.json",
+    "source_sha256": "7b6a71e7bf133bf7c7e2fc57c348c35e67a031a0e82f7a92d13300a0e11e2d16",
+    "cue_count": 10,
+    "text_changed": false,
+    "alignment": "each synthesized cue was fitted to the existing bound subtitle interval"
+  },
+  "medical_gate": {
+    "classification": "green",
+    "production_allowed": true,
+    "production_text_sha256": "b42d1253650df767e1a6ebb65024cbfe33ccbdb1f80cbdea07a47a09f1ea40aa"
+  },
+  "visual": {
+    "reused_original_project_asset": true,
+    "asset_sha256": "8356780d390ce466d7a8a1ab6aedc7fe9c8c178b4d9ccca97de67fab2f8e03a1",
+    "target_account_media_used": false,
+    "storyboard_changed": false
+  },
+  "render": {
+    "path": "render/draft.mp4",
+    "sha256": "bfbe77d3dc49282da9e619006e4731b8aaf399d41ad4e187e8bb9ca8f04fbc76",
+    "bytes": 4537311,
+    "width": 1080,
+    "height": 1920,
+    "fps": 24,
+    "duration_seconds": 36.5,
+    "video_codec": "h264",
+    "pixel_format": "yuv420p",
+    "audio_codec": "aac",
+    "sample_rate": 48000,
+    "channels": 1,
+    "integrated_loudness_lufs": -19.18,
+    "true_peak_dbtp": -1.9
+  },
+  "qa": {
+    "format_duration_and_loudness": "passed",
+    "subtitle_timing_strategy": "passed_by_per_cue_alignment",
+    "offline_automatic_listening_check": "inconclusive",
+    "offline_recognizer_confidence_range": [
+      0.2,
+      0.53
+    ],
+    "human_listening_review_required": true,
+    "limitation": "Windows Speech Recognizer 8.0 produced several low-confidence homophone substitutions, so pronunciation quality is not automatically certified."
+  },
+  "original_user_voice_sample_modified": false,
+  "distribution_capability_absent": true
+}
