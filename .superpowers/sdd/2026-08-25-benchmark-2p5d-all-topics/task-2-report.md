@@ -2,7 +2,7 @@
 
 ## Status
 
-Completed. The seed is explicitly incomplete: it contains 15 observed titles, while `advertised_total=77` is retained only with `account_page_claim` evidence.
+Completed after independent-review remediation. The seed is explicitly incomplete: it contains 15 observed titles, while `advertised_total=77` is retained only with `account_page_claim` evidence.
 
 ## Files
 
@@ -15,26 +15,28 @@ Completed. The seed is explicitly incomplete: it contains 15 observed titles, wh
 
 - Adds the versioned `benchmark-complete-topic-catalog-v1` exchange. It has only public raw titles, deterministic normalized titles, allow-listed sanitized evidence, count/completeness fields, and duplicate-merge audit entries. The schema has no fields for media, transcripts, scripts, cover images, credentials, account assets, or URLs.
 - Reuses Task 1's local, read-only `import_wx_channel_topic_export()` projection through `build_catalog_from_topic_import()` and `from-import` CLI. It never launches or contacts wx_channel.
-- `collected_count` is validated against the unique retained topics. `is_complete` can only be true when a nonzero exact advertised/collected match consists exclusively of unique `imported_record` topics with local-import evidence. Seed observations can never prove completion.
-- Deterministically classifies drug/dose and guaranteed-effect language as red, and rapid loss, fasting, metabolic-consumption, and seasonal "golden period" claims as yellow. The production gate always blocks red; yellow needs a nonblank named reviewer, matching topic ID, and yellow-specific approval; green proceeds.
-- Validates original-adjacent rewrite records with source ID, new angle/title, difference rationale, and the seven explicit prohibited similarities: scripts, structure, wording, thumbnails, characters, brand identity, and media.
+- `collected_count` is validated against the unique retained topics. `is_complete` additionally requires a nonzero exact advertised/collected match, every topic to be an `imported_record`, complete local-import provenance (`source_file`, SHA-256, export format, and nonempty positive source rows), and no source row reused across claimed topics. Seed observations and minimal evidence can never prove completion.
+- Deterministically classifies drug/dose and guaranteed-effect language as red, and rapid loss, fasting, metabolic-consumption, and seasonal "golden period" claims as yellow after NFKC, whitespace, punctuation, combining-mark, and invisible-character normalization. The production gate always blocks red. Yellow requires an explicit affirmative, source-topic-bound medical approval with real reviewer name, internal ID, role, approval ID, offset-aware timestamp, and a SHA-256 of the exact source topic plus validated rewrite.
+- Duplicate audits must point to an existing target with the same normalized title and carry independently verifiable local-import row provenance.
+- Validates original-adjacent rewrite records against the loaded catalog. Each needs an existing source ID, a non-copy title, substantive rewrite angle/rationale, structured audience/problem, outline, and treatment differences, and the seven explicit prohibited similarities: scripts, structure, wording, thumbnails, characters, brand identity, and media. The production gate requires this bound rewrite record.
 - Provides `python -m app.services.benchmark_complete_topic_catalog validate CATALOG`, `seed --output OUTPUT`, and `from-import EXPORT --target-account ACCOUNT [--advertised-total N] --output OUTPUT`.
 
 ## Tests
 
-- `uv run pytest test/services/test_benchmark_complete_topic_catalog.py test/services/test_wx_channel_topic_import.py test/services/test_benchmark_topic_catalog.py -q` — 85 passed.
+- `uv run pytest test/services/test_benchmark_complete_topic_catalog.py test/services/test_wx_channel_topic_import.py test/services/test_benchmark_topic_catalog.py -q` — 98 passed.
 - `uv run ruff check app/services/benchmark_complete_topic_catalog.py test/services/test_benchmark_complete_topic_catalog.py` — passed.
 - `git diff --check` — passed.
 
 ## Commit
 
-Implementation: `acd3541bf418e6e9961fbc3dd6043d838e7dc8d2`.
+Initial implementation: `acd3541bf418e6e9961fbc3dd6043d838e7dc8d2`; review remediation is committed separately.
 
 ## Self-review
 
 - Confirmed all 15 exact brief titles are seed observations and that no seed is called a complete scrape.
-- Confirmed the exchange rejects missing evidence, count mismatches, unsafe claim evidence, title normalization mismatch, duplicate retained records, and unsupported rewrite similarity lists.
-- Confirmed the gate rejects absent, blank-name, and wrong-topic approvals; the risk cases include drug/dose, guaranteed effect, rapid loss, fasting, metabolic consumption, and a safe green control.
+- Confirmed the exchange rejects missing/minimal provenance, reused imported source rows, count mismatches, title normalization mismatch, and unrelated duplicate-audit targets.
+- Confirmed the gate rejects absent, one-character, wrong-topic, wrong-hash, or malformed approvals; punctuation, combining-mark, and invisible-character evasions remain red/yellow.
+- Confirmed a rewrite cannot be detached from the loaded source catalog and generic one-character structured difference declarations are rejected.
 - Per the task constraint, no network calls, wx_channel execution, certificate/proxy/login action, download, or publishing action was added or invoked.
 
 ## Concerns

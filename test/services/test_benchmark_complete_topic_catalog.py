@@ -12,6 +12,7 @@ from app.services.benchmark_complete_topic_catalog import (
     MedicalApproval,
     build_catalog_from_topic_import,
     classify_medical_risk,
+    compute_medical_approval_subject_sha256,
     gate_for_production,
     load_complete_topic_catalog,
     validate_original_adjacent_rewrite,
@@ -132,59 +133,39 @@ def test_catalog_rejects_a_collected_count_that_does_not_match_unique_topics(
         load_complete_topic_catalog(path)
 
 
-def test_production_gate_blocks_red_and_requires_matching_named_approval_for_yellow() -> None:
-    """Catches producing medically sensitive topics on absent or reusable approval."""
-    assert gate_for_production("吃减肥药的剂量建议").allowed is False
-    yellow_title = "七天快速减重方法"
-    assert gate_for_production(yellow_title).allowed is False
-    assert gate_for_production(
-        yellow_title,
-        MedicalApproval(topic_id="other-topic", reviewer_name="王医生"),
-    ).allowed is False
-    assert gate_for_production(
-        yellow_title,
-        MedicalApproval(topic_id="topic-yellow", reviewer_name=" "),
-        topic_id="topic-yellow",
-    ).allowed is False
-
-    decision = gate_for_production(
-        yellow_title,
-        MedicalApproval(
-            topic_id="topic-yellow", reviewer_name="王医生", approved_risk="yellow"
-        ),
-        topic_id="topic-yellow",
+def test_production_gate_blocks_a_red_catalog_topic_even_with_a_rewrite(
+    tmp_path: Path,
+) -> None:
+    """Catches producing a red source topic through a formally different rewrite."""
+    payload = json.loads(SEED.read_text(encoding="utf-8"))
+    payload["topics"][0]["raw_title"] = "吃减肥药的剂量建议"
+    payload["topics"][0]["normalized_title"] = "吃减肥药的剂量建议"
+    path = tmp_path / "red-catalog.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    catalog = load_complete_topic_catalog(path)
+    rewrite = validate_original_adjacent_rewrite(
+        _valid_rewrite_payload(catalog.topics[0].source_topic_id), catalog=catalog
     )
-    assert decision.allowed is True
-    assert decision.reason == "yellow_named_medical_approval"
-    assert gate_for_production("记录围度变化的日常方法").allowed is True
+
+    decision = gate_for_production(catalog, rewrite)
+
+    assert decision.allowed is False
+    assert decision.reason == "red_medical_risk"
 
 
 def test_original_adjacent_rewrite_requires_difference_and_prohibited_similarities() -> None:
     """Catches accepting a source-adjacent rewrite without an anti-copying record."""
+    catalog = load_complete_topic_catalog(SEED)
+    source = catalog.topics[1]
     record = validate_original_adjacent_rewrite(
-        {
-            "source_topic_id": "topic-1",
-            "rewritten_angle": "以非体重信号的每周自查为中心",
-            "rewritten_title": "一周自查：除了体重还能记录什么",
-            "sufficiently_different_reason": "改为周度自查清单，不沿用原题的论证路径或表达。",
-            "prohibited_similarities": [
-                "source scripts",
-                "source structure",
-                "source wording",
-                "source thumbnails",
-                "source characters",
-                "source brand identity",
-                "source media",
-            ],
-        },
-        source_raw_title="减肥减到多少算成功？看这4个指标就够了",
+        _valid_rewrite_payload(source.source_topic_id), catalog=catalog
     )
 
-    assert record.source_topic_id == "topic-1"
+    assert record.source_topic_id == source.source_topic_id
     with pytest.raises(CatalogExchangeError, match="rewritten title"):
         validate_original_adjacent_rewrite(
-            record.to_dict() | {"rewritten_title": "减肥减到多少算成功？看这4个指标就够了"},
-            source_raw_title="减肥减到多少算成功？看这4个指标就够了",
+            record.to_dict() | {"rewritten_title": source.raw_title},
+            catalog=catalog,
         )
 
 
@@ -241,3 +222,280 @@ def test_catalog_cli_builds_an_incomplete_exchange_from_a_local_import(
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload["collected_count"] == 1
     assert payload["is_complete"] is False
+
+
+def test_complete_claim_rejects_minimal_or_reused_local_import_evidence(
+    tmp_path: Path,
+) -> None:
+    """Catches treating a label or a copied source row as proof of unique public records."""
+    payload = {
+        "schema": "benchmark-complete-topic-catalog-v1",
+        "target_account": "心上解忧铺减脂观",
+        "advertised_total": 2,
+        "advertised_total_evidence": {"kind": "account_page_claim"},
+        "collected_count": 2,
+        "is_complete": True,
+        "topics": [
+            {
+                "source_topic_id": "topic-one",
+                "raw_title": "日常体重记录",
+                "normalized_title": "日常体重记录",
+                "observation_kind": "imported_record",
+                "source_evidence": [{"kind": "local_wx_channel_import"}],
+            },
+            {
+                "source_topic_id": "topic-two",
+                "raw_title": "日常围度记录",
+                "normalized_title": "日常围度记录",
+                "observation_kind": "imported_record",
+                "source_evidence": [{"kind": "local_wx_channel_import"}],
+            },
+        ],
+        "duplicate_audit": [],
+    }
+    path = tmp_path / "minimal-evidence.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    with pytest.raises(CatalogExchangeError, match="evidence"):
+        load_complete_topic_catalog(path)
+
+    source_evidence = {
+        "kind": "local_wx_channel_import",
+        "source_file": "public-export.json",
+        "source_sha256": "a" * 64,
+        "export_format": "json",
+        "row_numbers": [1],
+    }
+    payload["topics"][0]["source_evidence"] = [source_evidence]
+    payload["topics"][1]["source_evidence"] = [source_evidence]
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    with pytest.raises(CatalogExchangeError, match="complete"):
+        load_complete_topic_catalog(path)
+
+
+def test_complete_claim_accepts_unique_full_local_import_provenance(tmp_path: Path) -> None:
+    """Catches a completeness rule so strict that a genuinely audited import cannot finish."""
+    payload = {
+        "schema": "benchmark-complete-topic-catalog-v1",
+        "target_account": "心上解忧铺减脂观",
+        "advertised_total": 2,
+        "advertised_total_evidence": {"kind": "account_page_claim"},
+        "collected_count": 2,
+        "is_complete": True,
+        "topics": [
+            {
+                "source_topic_id": "topic-one",
+                "raw_title": "日常体重记录",
+                "normalized_title": "日常体重记录",
+                "observation_kind": "imported_record",
+                "source_evidence": [
+                    {
+                        "kind": "local_wx_channel_import",
+                        "source_file": "public-export.json",
+                        "source_sha256": "a" * 64,
+                        "export_format": "json",
+                        "row_numbers": [1],
+                    }
+                ],
+            },
+            {
+                "source_topic_id": "topic-two",
+                "raw_title": "日常围度记录",
+                "normalized_title": "日常围度记录",
+                "observation_kind": "imported_record",
+                "source_evidence": [
+                    {
+                        "kind": "local_wx_channel_import",
+                        "source_file": "public-export.json",
+                        "source_sha256": "a" * 64,
+                        "export_format": "json",
+                        "row_numbers": [2],
+                    }
+                ],
+            },
+        ],
+        "duplicate_audit": [],
+    }
+    path = tmp_path / "complete.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    catalog = load_complete_topic_catalog(path)
+
+    assert catalog.is_complete is True
+
+
+@pytest.mark.parametrize(
+    ("title", "risk"),
+    [
+        ("司·美格鲁肽", "red"),
+        ("剂/量怎么用", "red"),
+        ("保—证有效", "red"),
+        ("快-速减肥", "yellow"),
+        ("断·食安排", "yellow"),
+        ("消耗/脂肪", "yellow"),
+        ("基\u0301础代谢", "yellow"),
+    ],
+)
+def test_medical_risk_normalizes_unicode_and_punctuation_evasion(
+    title: str, risk: str
+) -> None:
+    """Catches punctuation or combining marks downgrading unsafe wording to green."""
+    assert classify_medical_risk(title) == risk
+
+
+def test_duplicate_audit_must_match_the_normalized_merge_target(tmp_path: Path) -> None:
+    """Catches an unrelated raw title being falsely recorded as a merge."""
+    payload = json.loads(SEED.read_text(encoding="utf-8"))
+    payload["duplicate_audit"] = [
+        {
+            "raw_title": "完全不相同的题目",
+            "normalized_title": "完全不相同的题目",
+            "merged_into_topic_id": payload["topics"][0]["source_topic_id"],
+            "source_evidence": [
+                {"kind": "seed_observation", "observed_at": "2026-08-25T00:00:00+08:00"}
+            ],
+        }
+    ]
+    path = tmp_path / "unrelated-merge.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    with pytest.raises(CatalogExchangeError, match="duplicate audit"):
+        load_complete_topic_catalog(path)
+
+
+def _valid_rewrite_payload(topic_id: str) -> dict[str, object]:
+    return {
+        "source_topic_id": topic_id,
+        "rewritten_angle": "把问题改为一周内可观察的生活信号",
+        "rewritten_title": "一周自查：体重之外还可以记录什么",
+        "sufficiently_different_reason": "从原题的结果判断改为记录设计，并采用完全新写的日常观察路径。",
+        "difference_details": {
+            "new_audience_or_problem": "面向需要建立日常观察习惯、而非追求短期结果的成年人。",
+            "new_outline": "先解释记录目的，再列出三个非体重信号，最后给出每周复盘问题。",
+            "new_treatment": "使用原创清单和反思提问，不使用来源的叙事、口头禅或镜头组织。",
+        },
+        "prohibited_similarities": [
+            "source scripts",
+            "source structure",
+            "source wording",
+            "source thumbnails",
+            "source characters",
+            "source brand identity",
+            "source media",
+        ],
+    }
+
+
+def test_rewrite_must_bind_an_existing_topic_and_substantive_differences() -> None:
+    """Catches detached IDs and generic anti-copying declarations entering production."""
+    catalog = load_complete_topic_catalog(SEED)
+    payload = _valid_rewrite_payload(catalog.topics[0].source_topic_id)
+
+    record = validate_original_adjacent_rewrite(payload, catalog=catalog)
+    assert record.source_topic_id == catalog.topics[0].source_topic_id
+
+    with pytest.raises(CatalogExchangeError, match="source topic id"):
+        validate_original_adjacent_rewrite(
+            payload | {"source_topic_id": "topic-not-in-catalog"}, catalog=catalog
+        )
+    with pytest.raises(CatalogExchangeError, match="difference"):
+        validate_original_adjacent_rewrite(
+            payload
+            | {
+                "difference_details": {
+                    "new_audience_or_problem": "新",
+                    "new_outline": "新",
+                    "new_treatment": "新",
+                }
+            },
+            catalog=catalog,
+        )
+
+
+def test_production_gate_requires_a_bound_rewrite_and_structured_approval() -> None:
+    """Catches generic reviewer strings or a detached rewrite unlocking yellow production."""
+    catalog = load_complete_topic_catalog(SEED)
+    yellow_topic = next(topic for topic in catalog.topics if "黄金" in topic.raw_title)
+    rewrite = validate_original_adjacent_rewrite(
+        _valid_rewrite_payload(yellow_topic.source_topic_id), catalog=catalog
+    )
+    subject_hash = compute_medical_approval_subject_sha256(catalog, rewrite)
+
+    assert gate_for_production(catalog, rewrite).allowed is False
+    assert gate_for_production(
+        catalog,
+        rewrite,
+        MedicalApproval(
+            source_topic_id=yellow_topic.source_topic_id,
+            outcome="approved",
+            reviewer_name="王医生",
+            reviewer_internal_id="MED-1042",
+            reviewer_role="licensed_physician",
+            approval_id="approval-20260826-001",
+            reviewed_at="2026-08-26T10:00:00+08:00",
+            review_subject_sha256="0" * 64,
+        ),
+    ).allowed is False
+    assert gate_for_production(
+        catalog,
+        rewrite,
+        MedicalApproval(
+            source_topic_id=yellow_topic.source_topic_id,
+            outcome="approved",
+            reviewer_name="a",
+            reviewer_internal_id="MED-1042",
+            reviewer_role="licensed_physician",
+            approval_id="approval-20260826-001",
+            reviewed_at="2026-08-26T10:00:00+08:00",
+            review_subject_sha256=subject_hash,
+        ),
+    ).allowed is False
+    assert gate_for_production(
+        catalog,
+        rewrite,
+        MedicalApproval(
+            source_topic_id=catalog.topics[1].source_topic_id,
+            outcome="approved",
+            reviewer_name="王医生",
+            reviewer_internal_id="MED-1042",
+            reviewer_role="licensed_physician",
+            approval_id="approval-20260826-001",
+            reviewed_at="2026-08-26T10:00:00+08:00",
+            review_subject_sha256=subject_hash,
+        ),
+    ).allowed is False
+
+    decision = gate_for_production(
+        catalog,
+        rewrite,
+        MedicalApproval(
+            source_topic_id=yellow_topic.source_topic_id,
+            outcome="approved",
+            reviewer_name="王医生",
+            reviewer_internal_id="MED-1042",
+            reviewer_role="licensed_physician",
+            approval_id="approval-20260826-001",
+            reviewed_at="2026-08-26T10:00:00+08:00",
+            review_subject_sha256=subject_hash,
+        ),
+    )
+    assert decision.allowed is True
+
+
+def test_production_gate_allows_a_green_catalog_topic_with_a_bound_rewrite() -> None:
+    """Catches requiring medical approval for a non-medical topic after rewrite binding."""
+    catalog = load_complete_topic_catalog(SEED)
+    topic = next(
+        topic
+        for topic in catalog.topics
+        if classify_medical_risk(topic.raw_title) == "green"
+    )
+    rewrite = validate_original_adjacent_rewrite(
+        _valid_rewrite_payload(topic.source_topic_id), catalog=catalog
+    )
+
+    decision = gate_for_production(catalog, rewrite)
+
+    assert decision.allowed is True
+    assert decision.reason == "green_no_medical_approval_required"

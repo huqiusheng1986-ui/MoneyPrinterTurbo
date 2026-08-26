@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -66,8 +67,12 @@ _REWRITE_FIELDS = frozenset(
         "rewritten_angle",
         "rewritten_title",
         "sufficiently_different_reason",
+        "difference_details",
         "prohibited_similarities",
     }
+)
+_DIFFERENCE_FIELDS = frozenset(
+    {"new_audience_or_problem", "new_outline", "new_treatment"}
 )
 _PROHIBITED_SIMILARITIES = frozenset(
     {
@@ -164,9 +169,16 @@ class CompleteTopicCatalog:
 
 @dataclass(frozen=True, slots=True)
 class MedicalApproval:
-    topic_id: str
+    source_topic_id: str
+    outcome: Literal["approved"]
     reviewer_name: str
-    approved_risk: RiskLevel = "yellow"
+    reviewer_internal_id: str
+    reviewer_role: Literal[
+        "licensed_physician", "registered_dietitian", "medical_reviewer"
+    ]
+    approval_id: str
+    reviewed_at: str
+    review_subject_sha256: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +194,7 @@ class OriginalAdjacentRewrite:
     rewritten_angle: str
     rewritten_title: str
     sufficiently_different_reason: str
+    difference_details: tuple[tuple[str, str], ...]
     prohibited_similarities: tuple[str, ...]
 
     def to_dict(self) -> dict[str, object]:
@@ -190,6 +203,7 @@ class OriginalAdjacentRewrite:
             "rewritten_angle": self.rewritten_angle,
             "rewritten_title": self.rewritten_title,
             "sufficiently_different_reason": self.sufficiently_different_reason,
+            "difference_details": dict(self.difference_details),
             "prohibited_similarities": list(self.prohibited_similarities),
         }
 
@@ -215,24 +229,49 @@ def classify_medical_risk(title: str) -> RiskLevel:
 
 
 def gate_for_production(
-    title: str, approval: MedicalApproval | None = None, *, topic_id: str | None = None
+    catalog: CompleteTopicCatalog,
+    rewrite: OriginalAdjacentRewrite,
+    approval: MedicalApproval | None = None,
 ) -> ProductionGate:
-    """Fail closed: red never proceeds; yellow needs a named matching approval."""
-    risk = classify_medical_risk(title)
+    """Fail closed production gate bound to a validated rewrite and source topic."""
+    catalog = _validate_catalog_instance(catalog)
+    validated_rewrite = validate_original_adjacent_rewrite(
+        rewrite.to_dict() if isinstance(rewrite, OriginalAdjacentRewrite) else rewrite,
+        catalog=catalog,
+    )
+    topic = _topic_by_id(catalog, validated_rewrite.source_topic_id)
+    risk = classify_medical_risk(topic.raw_title)
     if risk == "red":
         return ProductionGate(False, risk, "red_medical_risk")
     if risk == "green":
         return ProductionGate(True, risk, "green_no_medical_approval_required")
-    if (
-        approval is None
-        or not _is_nonempty_text(approval.topic_id)
-        or not _is_nonempty_text(approval.reviewer_name)
-        or approval.approved_risk != "yellow"
-        or topic_id is None
-        or approval.topic_id != topic_id
-    ):
-        return ProductionGate(False, risk, "yellow_named_medical_approval_required")
-    return ProductionGate(True, risk, "yellow_named_medical_approval")
+    if not _is_valid_medical_approval(catalog, validated_rewrite, approval):
+        return ProductionGate(False, risk, "yellow_structured_medical_approval_required")
+    return ProductionGate(True, risk, "yellow_structured_medical_approval")
+
+
+def compute_medical_approval_subject_sha256(
+    catalog: CompleteTopicCatalog, rewrite: OriginalAdjacentRewrite
+) -> str:
+    """Hash the exact source topic and rewrite an approval is allowed to unlock."""
+    catalog = _validate_catalog_instance(catalog)
+    validated_rewrite = validate_original_adjacent_rewrite(
+        rewrite.to_dict() if isinstance(rewrite, OriginalAdjacentRewrite) else rewrite,
+        catalog=catalog,
+    )
+    source_topic = _topic_by_id(catalog, validated_rewrite.source_topic_id)
+    payload = {
+        "schema": "benchmark-topic-medical-approval-subject-v1",
+        "target_account": catalog.target_account,
+        "source_topic": {
+            "source_topic_id": source_topic.source_topic_id,
+            "raw_title": source_topic.raw_title,
+            "normalized_title": source_topic.normalized_title,
+        },
+        "rewrite": validated_rewrite.to_dict(),
+    }
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def build_catalog_from_topic_import(
@@ -315,17 +354,27 @@ def load_complete_topic_catalog(path: Path) -> CompleteTopicCatalog:
 
 
 def validate_original_adjacent_rewrite(
-    value: Mapping[str, Any], *, source_raw_title: str
+    value: Mapping[str, Any], *, catalog: CompleteTopicCatalog
 ) -> OriginalAdjacentRewrite:
     """Validate the record that documents a non-copying rewrite decision."""
+    catalog = _validate_catalog_instance(catalog)
     if not isinstance(value, Mapping) or set(value) != _REWRITE_FIELDS:
         raise CatalogExchangeError("rewrite schema")
     source_topic_id = _require_text(value["source_topic_id"], "source topic id")
-    angle = _require_text(value["rewritten_angle"], "rewritten angle")
+    source_topic = _topic_by_id(catalog, source_topic_id)
+    angle = _require_substantive_text(value["rewritten_angle"], "rewritten angle")
     rewritten_title = _require_text(value["rewritten_title"], "rewritten title")
-    reason = _require_text(value["sufficiently_different_reason"], "difference reason")
-    if normalize_topic_title(rewritten_title) == normalize_topic_title(source_raw_title):
+    reason = _require_substantive_text(
+        value["sufficiently_different_reason"], "difference reason"
+    )
+    source_title = normalize_topic_title(source_topic.raw_title)
+    rewrite_title = normalize_topic_title(rewritten_title)
+    if (
+        rewrite_title == source_title
+        or _longest_common_substring(source_title, rewrite_title) >= 12
+    ):
         raise CatalogExchangeError("rewritten title")
+    difference_details = _parse_difference_details(value["difference_details"])
     prohibited = _require_list(value["prohibited_similarities"], "prohibited similarities")
     if not all(isinstance(item, str) for item in prohibited):
         raise CatalogExchangeError("prohibited similarities")
@@ -336,6 +385,7 @@ def validate_original_adjacent_rewrite(
         rewritten_angle=angle,
         rewritten_title=rewritten_title,
         sufficiently_different_reason=reason,
+        difference_details=tuple(sorted(difference_details.items())),
         prohibited_similarities=tuple(sorted(prohibited)),
     )
 
@@ -358,8 +408,9 @@ def _make_catalog(
         raise CatalogExchangeError("duplicate topic")
     for topic in topics:
         _validate_topic(topic)
+    topics_by_id = {topic.source_topic_id: topic for topic in topics}
     for item in duplicate_audit:
-        _validate_audit(item, set(topic_ids))
+        _validate_audit(item, topics_by_id)
     collected_count = len(topics)
     if supplied_collected_count is not None and supplied_collected_count != collected_count:
         raise CatalogExchangeError("collected count")
@@ -377,10 +428,10 @@ def _make_catalog(
         and collected_count == advertised_total
         and all(
             topic.observation_kind == "imported_record"
-            and topic.source_evidence
-            and all(item.get("kind") == "local_wx_channel_import" for item in topic.source_evidence)
+            and _has_verifiable_local_import_evidence(topic.source_evidence)
             for topic in topics
         )
+        and _topic_provenance_is_unique(topics)
     )
     if claimed_complete and not proven_complete:
         raise CatalogExchangeError("complete")
@@ -433,9 +484,20 @@ def _parse_evidence(value: object) -> dict[str, object]:
             parsed[key] = _require_text(value[key], "evidence")
     if "row_numbers" in value:
         rows = _require_list(value["row_numbers"], "evidence")
-        if not all(type(row) is int and row > 0 for row in rows):
+        if (
+            not rows
+            or not all(type(row) is int and row > 0 for row in rows)
+            or len(rows) != len(set(rows))
+        ):
             raise CatalogExchangeError("evidence")
         parsed["row_numbers"] = rows
+    if parsed["kind"] == "local_wx_channel_import":
+        _validate_local_import_evidence(parsed)
+    elif parsed["kind"] == "seed_observation":
+        if "observed_at" not in parsed:
+            raise CatalogExchangeError("evidence")
+    elif parsed["kind"] != "account_page_claim":
+        raise CatalogExchangeError("evidence")
     if any(contains_media_location(item) for item in parsed.values() if isinstance(item, str)):
         raise CatalogExchangeError("evidence")
     return parsed
@@ -450,12 +512,21 @@ def _validate_topic(topic: CatalogTopic) -> None:
         raise CatalogExchangeError("source topic id")
     if not topic.source_evidence:
         raise CatalogExchangeError("evidence")
+    if topic.observation_kind == "imported_record" and not _has_verifiable_local_import_evidence(
+        topic.source_evidence
+    ):
+        raise CatalogExchangeError("evidence")
 
 
-def _validate_audit(item: DuplicateAudit, topic_ids: set[str]) -> None:
+def _validate_audit(item: DuplicateAudit, topics_by_id: Mapping[str, CatalogTopic]) -> None:
     if item.normalized_title != normalize_topic_title(item.raw_title):
         raise CatalogExchangeError("duplicate audit")
-    if item.merged_into_topic_id not in topic_ids or not item.source_evidence:
+    target = topics_by_id.get(item.merged_into_topic_id)
+    if (
+        target is None
+        or target.normalized_title != item.normalized_title
+        or not _has_verifiable_local_import_evidence(item.source_evidence)
+    ):
         raise CatalogExchangeError("duplicate audit")
 
 
@@ -481,8 +552,177 @@ def _risk_shadow(value: str) -> str:
     return "".join(
         character
         for character in unicodedata.normalize("NFKC", value).casefold()
-        if not character.isspace() and unicodedata.category(character) not in {"Cc", "Cf"}
+        if not _is_ignored_for_risk(character)
     )
+
+
+def _is_ignored_for_risk(character: str) -> bool:
+    category = unicodedata.category(character)
+    codepoint = ord(character)
+    return (
+        character.isspace()
+        or category[0] in {"M", "P", "Z"}
+        or category in {"Cc", "Cf"}
+        or codepoint
+        in {0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0}
+        or 0x180B <= codepoint <= 0x180F
+        or 0xFE00 <= codepoint <= 0xFE0F
+        or 0xFFF0 <= codepoint <= 0xFFF8
+        or 0x1BCA0 <= codepoint <= 0x1BCA3
+        or 0x1D173 <= codepoint <= 0x1D17A
+        or 0xE0000 <= codepoint <= 0xE0FFF
+    )
+
+
+def _validate_local_import_evidence(evidence: Mapping[str, object]) -> None:
+    required = {"kind", "source_file", "source_sha256", "export_format", "row_numbers"}
+    if not required <= set(evidence):
+        raise CatalogExchangeError("evidence")
+    source_file = evidence["source_file"]
+    source_sha256 = evidence["source_sha256"]
+    export_format = evidence["export_format"]
+    row_numbers = evidence["row_numbers"]
+    if (
+        not isinstance(source_file, str)
+        or Path(source_file).name != source_file
+        or re.fullmatch(r"[0-9a-f]{64}", str(source_sha256).casefold()) is None
+        or export_format not in {"json", "csv", "txt"}
+        or not isinstance(row_numbers, list)
+        or not row_numbers
+        or not all(type(row) is int and row > 0 for row in row_numbers)
+        or len(row_numbers) != len(set(row_numbers))
+    ):
+        raise CatalogExchangeError("evidence")
+
+
+def _has_verifiable_local_import_evidence(
+    evidence: tuple[dict[str, object], ...]
+) -> bool:
+    try:
+        if not evidence:
+            return False
+        for item in evidence:
+            if item.get("kind") != "local_wx_channel_import":
+                return False
+            _validate_local_import_evidence(item)
+    except CatalogExchangeError:
+        return False
+    return True
+
+
+def _topic_provenance_is_unique(topics: tuple[CatalogTopic, ...]) -> bool:
+    references: set[tuple[str, int]] = set()
+    for topic in topics:
+        for evidence in topic.source_evidence:
+            source_sha256 = evidence.get("source_sha256")
+            row_numbers = evidence.get("row_numbers")
+            if not isinstance(source_sha256, str) or not isinstance(row_numbers, list):
+                return False
+            for row_number in row_numbers:
+                reference = (source_sha256, row_number)
+                if reference in references:
+                    return False
+                references.add(reference)
+    return True
+
+
+def _topic_by_id(catalog: CompleteTopicCatalog, source_topic_id: str) -> CatalogTopic:
+    if not isinstance(catalog, CompleteTopicCatalog):
+        raise CatalogExchangeError("catalog")
+    for topic in catalog.topics:
+        if topic.source_topic_id == source_topic_id:
+            return topic
+    raise CatalogExchangeError("source topic id")
+
+
+def _validate_catalog_instance(catalog: CompleteTopicCatalog) -> CompleteTopicCatalog:
+    if type(catalog) is not CompleteTopicCatalog:
+        raise CatalogExchangeError("catalog")
+    return _make_catalog(
+        catalog.target_account,
+        catalog.advertised_total,
+        catalog.topics,
+        catalog.duplicate_audit,
+        advertised_total_evidence=catalog.advertised_total_evidence,
+        supplied_collected_count=catalog.collected_count,
+        claimed_complete=catalog.is_complete,
+    )
+
+
+def _parse_difference_details(value: object) -> dict[str, str]:
+    if not isinstance(value, Mapping) or set(value) != _DIFFERENCE_FIELDS:
+        raise CatalogExchangeError("difference")
+    return {
+        field: _require_substantive_text(value[field], "difference")
+        for field in _DIFFERENCE_FIELDS
+    }
+
+
+def _require_substantive_text(value: object, field: str) -> str:
+    text = _require_text(value, field)
+    if len(normalize_topic_title(text)) < 12:
+        raise CatalogExchangeError(field)
+    return text
+
+
+def _require_reviewer_name(value: object) -> str:
+    name = _require_text(value, "approval")
+    if len(normalize_topic_title(name)) < 2:
+        raise CatalogExchangeError("approval")
+    return name
+
+
+def _longest_common_substring(left: str, right: str) -> int:
+    previous = [0] * (len(right) + 1)
+    longest = 0
+    for left_character in left:
+        current = [0]
+        for index, right_character in enumerate(right, start=1):
+            length = previous[index - 1] + 1 if left_character == right_character else 0
+            current.append(length)
+            longest = max(longest, length)
+        previous = current
+    return longest
+
+
+def _is_valid_medical_approval(
+    catalog: CompleteTopicCatalog,
+    rewrite: OriginalAdjacentRewrite,
+    approval: MedicalApproval | None,
+) -> bool:
+    if type(approval) is not MedicalApproval:
+        return False
+    try:
+        if (
+            approval.outcome != "approved"
+            or approval.source_topic_id != rewrite.source_topic_id
+            or len(_require_reviewer_name(approval.reviewer_name)) < 2
+            or re.fullmatch(r"[A-Z][A-Z0-9_-]{3,63}", approval.reviewer_internal_id)
+            is None
+            or approval.reviewer_role
+            not in {"licensed_physician", "registered_dietitian", "medical_reviewer"}
+            or re.fullmatch(r"approval-[A-Za-z0-9_-]{6,128}", approval.approval_id)
+            is None
+            or not _is_offset_aware_timestamp(approval.reviewed_at)
+            or re.fullmatch(r"[0-9a-f]{64}", approval.review_subject_sha256.casefold())
+            is None
+            or approval.review_subject_sha256.casefold()
+            != compute_medical_approval_subject_sha256(catalog, rewrite)
+        ):
+            return False
+    except (AttributeError, CatalogExchangeError):
+        return False
+    return True
+
+
+def _is_offset_aware_timestamp(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
 def _require_text(value: object, field: str) -> str:
