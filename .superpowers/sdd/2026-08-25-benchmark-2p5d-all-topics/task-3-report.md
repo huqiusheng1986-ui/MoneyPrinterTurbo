@@ -31,7 +31,12 @@ API call, or generation runtime was added.
 
 - TDD red observed first for the missing service module and then for the
   missing CLI; both focused contracts are green after implementation.
-- `uv run pytest test/services/test_authorized_voice.py -q` — 11 passed.
+- Review I1 remediation: `ValidatedVoiceManifest` reads the manifest exactly
+  once into frozen bytes; parsing, validation, SHA-256, reference preflight,
+  and job binding reuse that same snapshot. A regression test replaces the
+  on-disk manifest after the first read and proves the job stays bound to the
+  original bytes and no second read occurs.
+- `uv run pytest test/services/test_authorized_voice.py -q` — 12 passed.
 - `uv run ruff check app/services/authorized_voice.py test/services/test_authorized_voice.py 09_泛健康日更/scripts/voice_preflight.py` — clean.
 - `git diff --check` — clean.
 - Reviewed the public CLI payload and manifest: neither stores nor prints raw

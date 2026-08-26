@@ -9,6 +9,7 @@ import wave
 
 import pytest
 
+from app.services import authorized_voice as voice_service
 from app.services.authorized_voice import (
     VoiceAssetError,
     build_narration_job,
@@ -166,6 +167,42 @@ def test_narration_job_never_substitutes_when_approved_runtime_is_unavailable(
     assert job.script_sha256 == hashlib.sha256("连续观察记录。".encode("utf-8")).hexdigest()
     assert len(job.voice_manifest_sha256) == 64
     assert "do not substitute" in job.todo
+
+
+def test_narration_job_uses_one_frozen_manifest_read_when_file_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A later manifest replacement must not change the policy bytes bound to a job."""
+    manifest_path = _manifest_for(tmp_path)
+    manifest_a = manifest_path.read_bytes()
+    replacement = json.loads(manifest_a.decode("utf-8"))
+    replacement["selection"]["backup"]["expected_sha256"] = hashlib.sha256(
+        (tmp_path / "take04.wav").read_bytes()
+    ).hexdigest()
+    manifest_b = json.dumps(replacement, ensure_ascii=False).encode("utf-8")
+    reads = 0
+    original_reader = voice_service._read_manifest_bytes
+
+    def replace_after_first_read(path: str | Path) -> tuple[Path, bytes]:
+        nonlocal reads
+        result = original_reader(path)
+        reads += 1
+        if reads == 1:
+            manifest_path.write_bytes(manifest_b)
+        return result
+
+    monkeypatch.setattr(voice_service, "_read_manifest_bytes", replace_after_first_read)
+
+    job = build_narration_job(
+        manifest_path,
+        script="冻结清单绑定。",
+        reference_root=tmp_path,
+        probe=_probe,
+    )
+
+    assert reads == 1
+    assert job.voice_manifest_sha256 == hashlib.sha256(manifest_a).hexdigest()
+    assert job.voice_manifest_sha256 != hashlib.sha256(manifest_b).hexdigest()
 
 
 def test_narration_job_rejects_the_explicitly_denied_engine(tmp_path: Path) -> None:

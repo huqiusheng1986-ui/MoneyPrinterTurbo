@@ -50,6 +50,16 @@ class AudioInspection:
 
 
 @dataclass(frozen=True, slots=True)
+class ValidatedVoiceManifest:
+    """One validated, in-memory manifest snapshot for a single authorization flow."""
+
+    path: Path
+    manifest: dict[str, Any]
+    frozen_bytes: bytes
+    sha256: str
+
+
+@dataclass(frozen=True, slots=True)
 class ReferencePreflight:
     reference_id: str
     path: Path
@@ -230,15 +240,24 @@ def _validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
 
 def load_voice_manifest(path: str | Path) -> dict[str, Any]:
     """Load the closed v1 manifest without accessing any reference audio."""
-    _path, payload = _read_manifest_bytes(path)
-    return _validate_manifest(_decode_manifest(payload))
+    return read_validated_voice_manifest(path).manifest
+
+
+def read_validated_voice_manifest(path: str | Path) -> ValidatedVoiceManifest:
+    """Read, validate, and hash one frozen manifest byte buffer exactly once."""
+    manifest_path, payload = _read_manifest_bytes(path)
+    manifest = _validate_manifest(_decode_manifest(payload))
+    return ValidatedVoiceManifest(
+        path=manifest_path,
+        manifest=manifest,
+        frozen_bytes=payload,
+        sha256=hashlib.sha256(payload).hexdigest(),
+    )
 
 
 def voice_manifest_sha256(path: str | Path) -> str:
     """Hash the exact authorized manifest bytes used to plan a narration job."""
-    _manifest_path, payload = _read_manifest_bytes(path)
-    _validate_manifest(_decode_manifest(payload))
-    return hashlib.sha256(payload).hexdigest()
+    return read_validated_voice_manifest(path).sha256
 
 
 def _configured_root(reference_root: str | Path, project_root: str | Path | None) -> Path:
@@ -353,7 +372,28 @@ def preflight_reference(
     project_root: str | Path | None = None,
 ) -> ReferencePreflight:
     """Resolve and inspect one hash-bound local reference without uploading it."""
-    manifest = load_voice_manifest(manifest_path)
+    validated_manifest = read_validated_voice_manifest(manifest_path)
+    return _preflight_validated_reference(
+        validated_manifest,
+        reference_root=reference_root,
+        reference_id=reference_id,
+        backup_reason=backup_reason,
+        probe=probe,
+        project_root=project_root,
+    )
+
+
+def _preflight_validated_reference(
+    validated_manifest: ValidatedVoiceManifest,
+    *,
+    reference_root: str | Path,
+    reference_id: str,
+    backup_reason: str | None,
+    probe: Probe | None,
+    project_root: str | Path | None,
+) -> ReferencePreflight:
+    """Preflight only against an already frozen, validated manifest snapshot."""
+    manifest = validated_manifest.manifest
     if reference_id == "take05":
         if backup_reason is not None:
             raise VoiceAssetError("primary reference must not include a backup reason")
@@ -405,7 +445,8 @@ def build_narration_job(
     project_root: str | Path | None = None,
 ) -> NarrationJob:
     """Create a non-generating local narration contract, never a voice fallback."""
-    manifest = load_voice_manifest(manifest_path)
+    validated_manifest = read_validated_voice_manifest(manifest_path)
+    manifest = validated_manifest.manifest
     selected_engine = manifest["selection"]["engine"]
     requested_engine = selected_engine if engine is None else engine
     if (
@@ -420,8 +461,8 @@ def build_narration_job(
         raise VoiceAssetError(
             "a safely callable local IndexTTS adapter is not implemented; manual use is required"
         )
-    reference = preflight_reference(
-        manifest_path,
+    reference = _preflight_validated_reference(
+        validated_manifest,
         reference_root=reference_root,
         reference_id=reference_id,
         backup_reason=backup_reason,
@@ -429,7 +470,7 @@ def build_narration_job(
         project_root=project_root,
     )
     script_hash = _script_sha256(script)
-    manifest_hash = voice_manifest_sha256(manifest_path)
+    manifest_hash = validated_manifest.sha256
     job_binding = {
         "schema": NARRATION_JOB_SCHEMA,
         "script_sha256": script_hash,
