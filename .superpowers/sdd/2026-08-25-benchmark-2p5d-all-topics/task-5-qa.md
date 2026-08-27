@@ -7,7 +7,7 @@ Scope: target-account topic catalog and the committed 2.5D sample only.
 
 | Requirement | Result | Evidence |
 | --- | --- | --- |
-| Public-metadata-only WX import, safe fallback and failure isolation | Passed | Import and catalog/rewrite/voice suite: 269 passed. |
+| Public-metadata-only WX import, safe fallback and failure isolation | Passed | Import and catalog/rewrite/voice suite: 275 passed, including legacy count API/CLI fail-closed checks. |
 | Separate 88 search-index and 79 original-content observations survive catalog exchange and are not overstated as complete | Passed | Catalog v2 stores both counts with separate evidence types/source contexts and remains `is_complete=false`; round-trip and fail-closed catalog tests passed. |
 | Red medical topics stay isolated; yellow is fail-closed without externally verifiable approval; production path is green | Passed | Catalog, rewrite, pipeline and sample tests passed. |
 | Original rewrite and source-fingerprint checks bind the production path | Passed | Catalog/rewrite suite and 54-case pipeline suite passed. |
@@ -27,4 +27,4 @@ Scope: target-account topic catalog and the committed 2.5D sample only.
 
 ## Result
 
-Automated QA is passed. The sample remains a draft requiring human review; this is not a release authorization.
+Automated QA is passed: the current 12-file scope is 389 passed, 0 failed/errors/skipped. The sample remains a draft requiring human review; this is not a release authorization.

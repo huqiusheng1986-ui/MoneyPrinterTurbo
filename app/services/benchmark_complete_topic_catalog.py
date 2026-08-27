@@ -352,13 +352,18 @@ def build_catalog_from_topic_import(
     imported: WxChannelTopicImport,
     *,
     target_account: str,
+    search_index_video_count: int | None = None,
     advertised_total: int | None = None,
 ) -> CompleteTopicCatalog:
     """Project Task 1's local-only records into a public-title exchange."""
     if not isinstance(imported, WxChannelTopicImport):
         raise CatalogExchangeError("topic import")
     account = _require_text(target_account, "target account")
-    advertised = _validate_advertised_total(advertised_total)
+    if advertised_total is not None:
+        raise CatalogExchangeError(
+            "advertised_total is ambiguous; use search_index_video_count"
+        )
+    search_count = _validate_search_index_video_count(search_index_video_count)
     topics_by_normalized: dict[str, CatalogTopic] = {}
     audit: list[DuplicateAudit] = []
     for record in imported.records:
@@ -387,13 +392,13 @@ def build_catalog_from_topic_import(
         )
     return _make_catalog(
         account,
-        search_index_video_count=advertised,
+        search_index_video_count=search_count,
         account_original_content_count=None,
         topics=tuple(topics_by_normalized.values()),
         duplicate_audit=tuple(audit),
         search_index_video_count_evidence=(
             None
-            if advertised is None
+            if search_count is None
             else {"kind": "operator_supplied_search_index_video_count"}
         ),
         account_original_content_count_evidence=None,
@@ -1063,14 +1068,6 @@ def _require_list(value: object, field: str) -> list[Any]:
     return value
 
 
-def _validate_advertised_total(value: object) -> int | None:
-    if value is None:
-        return None
-    if type(value) is not int or value < 0:
-        raise CatalogExchangeError("advertised total")
-    return value
-
-
 def _validate_search_index_video_count(value: object) -> int | None:
     if value is None:
         return None
@@ -1137,7 +1134,8 @@ def main(argv: list[str] | None = None) -> int:
     from_import = subcommands.add_parser("from-import")
     from_import.add_argument("export", type=Path)
     from_import.add_argument("--target-account", required=True)
-    from_import.add_argument("--advertised-total", type=int)
+    from_import.add_argument("--search-index-video-count", type=int)
+    from_import.add_argument("--advertised-total", type=int, help=argparse.SUPPRESS)
     from_import.add_argument("--output", type=Path, required=True)
     from_ui = subcommands.add_parser("from-ui-observation")
     from_ui.add_argument("observation", type=Path)
@@ -1145,10 +1143,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "from-import":
+            if args.advertised_total is not None:
+                parser.error(
+                    "--advertised-total is ambiguous; use --search-index-video-count"
+                )
             catalog = build_catalog_from_topic_import(
                 import_wx_channel_topic_export(args.export),
                 target_account=args.target_account,
-                advertised_total=args.advertised_total,
+                search_index_video_count=args.search_index_video_count,
             )
             args.output.write_text(catalog.to_json() + "\n", encoding="utf-8")
         elif args.command == "from-ui-observation":

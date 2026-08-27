@@ -215,15 +215,33 @@ def test_import_build_preserves_raw_title_and_records_normalized_duplicates() ->
     imported = import_wx_channel_topic_export(FIXTURES / "duplicate-titles.json")
 
     catalog = build_catalog_from_topic_import(
-        imported, target_account="心上解忧铺减脂观", advertised_total=77
+        imported, target_account="心上解忧铺减脂观", search_index_video_count=77
     )
 
+    assert catalog.search_index_video_count == 77
+    assert (
+        catalog.search_index_video_count_evidence["kind"]
+        == "operator_supplied_search_index_video_count"
+    )
     assert catalog.collected_count == 1
     assert catalog.topics[0].raw_title == "减肥 的 四个观察"
     assert catalog.topics[0].normalized_title == "减肥的四个观察"
     assert len(catalog.duplicate_audit) == 1
     assert catalog.duplicate_audit[0].raw_title == "减肥的 四个观察"
     assert catalog.is_complete is False
+
+
+def test_import_builder_rejects_legacy_ambiguous_advertised_total() -> None:
+    """An old total cannot be silently relabelled as a search-index count."""
+    imported = import_wx_channel_topic_export(FIXTURES / "duplicate-titles.json")
+
+    with pytest.raises(
+        CatalogExchangeError,
+        match="advertised_total is ambiguous; use search_index_video_count",
+    ):
+        build_catalog_from_topic_import(
+            imported, target_account="心上解忧铺减脂观", advertised_total=79
+        )
 
 
 def test_complete_claim_requires_unique_records_with_evidence(tmp_path: Path) -> None:
@@ -377,7 +395,7 @@ def test_catalog_cli_builds_an_incomplete_exchange_from_a_local_import(
             str(FIXTURES / "duplicate-titles.json"),
             "--target-account",
             "心上解忧铺减脂观",
-            "--advertised-total",
+            "--search-index-video-count",
             "77",
             "--output",
             str(output),
@@ -390,8 +408,37 @@ def test_catalog_cli_builds_an_incomplete_exchange_from_a_local_import(
 
     assert process.returncode == 0, process.stderr
     payload = json.loads(output.read_text(encoding="utf-8"))
+    assert payload["search_index_video_count"] == 77
     assert payload["collected_count"] == 1
     assert payload["is_complete"] is False
+
+
+def test_catalog_cli_rejects_legacy_ambiguous_advertised_total(tmp_path: Path) -> None:
+    """The removed flag must fail closed rather than change the count's meaning."""
+    output = tmp_path / "legacy-imported-catalog.json"
+    process = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "app.services.benchmark_complete_topic_catalog",
+            "from-import",
+            str(FIXTURES / "duplicate-titles.json"),
+            "--target-account",
+            "心上解忧铺减脂观",
+            "--advertised-total",
+            "79",
+            "--output",
+            str(output),
+        ],
+        cwd=Path(__file__).parents[2],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert process.returncode == 2
+    assert "--advertised-total is ambiguous; use --search-index-video-count" in process.stderr
+    assert output.exists() is False
 
 
 def test_complete_claim_rejects_minimal_or_reused_local_import_evidence(
