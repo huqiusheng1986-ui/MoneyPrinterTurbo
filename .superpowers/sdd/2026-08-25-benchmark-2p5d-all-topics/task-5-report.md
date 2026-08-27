@@ -18,16 +18,17 @@ Date: 2026-08-27
 | `uv run pytest test/services/test_benchmark_2p5d_sample.py` | 19 passed in 3.85 s. |
 | `uv run pytest test/services/test_run_benchmark_replica_cli.py` | 4 passed in 9.18 s. |
 | `uv run pytest test/services/test_benchmark_replica_pipeline.py --junitxml D:\\AI\\cache\\temp\\task5-benchmark-replica-pipeline.xml` | 54 passed, 0 failures, 0 errors, 0 skipped in 193.425 s. The XML was a temporary, uncommitted runner output, not persistent evidence. |
-| `uv run pytest test/services/test_wx_channel_topic_import.py test/services/test_wx_channel_benchmark_import.py test/services/test_benchmark_topic_catalog.py test/services/test_benchmark_complete_topic_catalog.py test/services/test_benchmark_rewrite.py test/services/test_authorized_voice.py test/services/test_benchmark_card_renderer.py test/services/test_benchmark_2p5d_sample.py test/services/test_benchmark_replica_pipeline.py test/services/test_benchmark_neural_voice_audition.py test/services/test_run_benchmark_replica_cli.py test/services/test_build_benchmark_episode_cli.py --junitxml D:\\AI\\cache\\temp\\task5-second-remediation-related.xml -q` | 389 passed, 0 failed, 0 errors, 0 skipped in 252.626 s. This is the exact second-remediation command; its XML is temporary and uncommitted. |
+| Relevant 12-file suite (fresh controller run) | 389 passed, 10 warnings in 259.78 s. |
 | Relevant Task 1–5 total | 389 passed, 0 failed: the prior 371, plus 4 catalog-schema cases, 12 episode-CLI cases previously omitted from the original relevant set, and 2 legacy count API/CLI fail-closed cases. |
 | `uv run pytest` | Not a valid monorepo entry point: collection stopped with 10 `ModuleNotFoundError: health_trend_intelligence` errors because that independent subproject was not started with its own project configuration. No Task 5 test executed in that failed collection. |
-| `uv run pytest test` | 1,571 test cases collected; 1 failed, 10 skipped in 520.225 s. The only failure is the unrelated Windows-only path-separator assertion in `test_webui_task.py::test_worker_logs_are_available_without_streamlit_session_state`, independently reproduced. |
+| `uv run pytest test -q` | 1 failed, 1,566 passed, 10 skipped, 12 warnings, and 4,374 subtests passed in 531.63 s (1,577 test cases total). The only failure is the unrelated Windows path-separator assertion in `test/services/test_webui_task.py::test_worker_logs_are_available_without_streamlit_session_state`: the actual log path is `./test\\services\\...`, while the test regex expects `./test/services/...`. |
 
 ## Changed files
 
 - `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/task-5-qa.md`
 - `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/task-5-manual-todo.md`
 - `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/task-5-report.md`
+- `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/task-4-report.md`
 - `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/progress.md`
 - `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/task-2-report.md`
 - `app/services/benchmark_complete_topic_catalog.py`
@@ -48,7 +49,7 @@ Date: 2026-08-27
 - The catalog deliberately remains incomplete (`is_complete=false`), despite recording two public UI observations (88 search-index and 79 original-content entries). This is conservative rather than a defect.
 - The sample is draft-only and needs the manual steps in `task-5-manual-todo.md`; automated QA cannot establish current consent, medical approval, human readability or platform compliance.
 - Root-level `uv run pytest` is unsuitable for the independent `health_trend_intelligence` subproject; it is outside this Task 5 verification scope.
-- The main-project full suite has one unrelated Windows assertion failure in WebUI log formatting: the test expects `/` but the current Windows log source path contains `\\`. It was reproduced independently and not changed because it is outside this plan's scope.
+- The current main-project full suite has one unrelated Windows assertion failure in WebUI log formatting: its regex expects `./test/services/...`, while Windows logs `./test\\services\\...`. It was reproduced independently and not changed because it is outside this plan's scope.
 
 ## Remediation (review findings)
 
@@ -66,3 +67,9 @@ Date: 2026-08-27
 ## Third remediation (review finding)
 
 - Expanded the Task 4 Ruff-format command to its three concrete files and verified it with `uv run python -m ruff format --check app/services/benchmark_2p5d_sample.py test/services/test_benchmark_2p5d_sample.py 09_泛健康日更/scripts/render_benchmark_2p5d_sample.py` (3 files already formatted); the only remaining three-dot backticked text in this plan is JSON/comment examples, not commands.
+
+## Final controller verification
+
+- A fresh `uv run pytest test -q` run reports 1 failed, 1,566 passed, 10 skipped, 12 warnings, and 4,374 subtests passed in 531.63 s. The current total is therefore 1,577; the prior 1,571 figure predates the six catalog schema/legacy-guard tests and is historical only.
+- The relevant 12-file suite is freshly green at 389 passed with 10 warnings in 259.78 s, and Ruff lint is freshly passed.
+- A broad Ruff format check would propose reformatting nine files. No batch formatting was performed, and format check is not recorded as passed because CI runs `ruff check`, not format enforcement.
