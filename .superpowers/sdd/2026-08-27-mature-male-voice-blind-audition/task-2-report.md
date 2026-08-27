@@ -124,3 +124,32 @@
 2. `\.venv\Scripts\python.exe 09_泛健康日更\scripts\verify_qwen3_round2_blind_review.py`
    - 退出码 0；输出三条交付 MP3 的实测 LUFS/真峰值、WAV 对照值和两项相互差值门槛。
 3. Ruff：`All checks passed!`；`py_compile` 退出码 0；`git diff --check` 退出码 0。
+
+## Final audit fix：实际样片与完整运行时收据
+
+- 本轮只更新验证代码、测试、`manifest-v1.json` 的收据及报告；未重新生成或改写任何候选 WAV/MP3/raw，未替换正式样片，也未改写 `take05-full.wav`。
+- 当前 `manifest-v1.json` SHA-256：`35e479c5060f374a3562712cad495026465c6e399b1c4ae33ea53922489f204d`。Task 1 报告中原 `2b563e…927b0` 已明确保留为初次生成时、修复前的 SHA-256。
+
+### 实际授权样片重哈希
+
+验证器将授权 manifest 的 `direct_narration.relative_path` 限制为相对于一个固定、只读、非链接的授权声音根目录的普通文件；每次 `--verify-only` 都重新计算该实际 `take05-full.wav` 的 SHA-256，而不只信 provenance 或授权 manifest 中的声明。实测值仍为 `81aea16e29b90fef6639187fba5b5ee34b1c83782bd49ba4d481d832be592ed1`，并与正式样片前后绑定一致。
+
+回归测试分别覆盖实际源 WAV 正常匹配、字节篡改和缺失；篡改或缺失均被拒绝。该检查只证明这个固定来源文件与记录一致，不能证明其内容在听感上或法律授权上适合任何新用途。
+
+### 本地模型完整运行时收据
+
+`manifest-v1.json` 现在为两个实际加载的 `D:\AI\models\qwen3-tts` 本地模型保存独立收据：精确官方 model id、固定 revision、13 个必需运行时文件的相对路径/SHA-256/下载 metadata revision（及存在时 ETag），以及模型卡 `README.md` YAML 的 `apache-2.0` license。`--verify-only` 对实际本地目录重新计算后要求与收据逐项完全一致；两个模型仍分别固定到 `0c0e3051f131929182e2c023b9537f8b1c68adfe` 与 `5ecdb67327fd37bb2e042aab12ff7391903235d3`。
+
+回归测试覆盖必需文件删除、运行时文件字节修改、同步伪改 revision/receipt，以及模型卡 license 不匹配。模型目录本体与大模型权重均未纳入 Git。本检查验证本地文件、下载 metadata 和声明的一致性，不是上游仓库、下载链路或许可证合规的独立审计。
+
+### Final audit 验证结果
+
+1. `\.venv\Scripts\python.exe -m pytest test/services/test_qwen3_round2_audition.py test/services/test_qwen3_round2_review.py -q`
+   - `26 passed in 52.25s`。
+2. `\.venv\Scripts\python.exe 09_泛健康日更\scripts\render_qwen3_round2_auditions.py --verify-only`
+   - 退出码 0；3 条候选、两份完整本地模型收据，以及正式 draft/voice provenance/实际 `take05-full` 的前后绑定均一致。
+3. `\.venv\Scripts\python.exe 09_泛健康日更\scripts\verify_qwen3_round2_blind_review.py`
+   - 退出码 0；匿名交付白名单、哈希绑定、MP3 与 WAV 媒体/响度复测均通过。
+4. Ruff（审核相关 6 个代码/测试文件）：`All checks passed!`；`py_compile`（两个 validator 与两个脚本）退出码 0；`git diff --check` 退出码 0。
+5. `\.venv\Scripts\python.exe -m pytest -q test/services/test_authorized_voice.py test/services/test_benchmark_2p5d_sample.py test/services/test_qwen3_round2_audition.py test/services/test_qwen3_round2_review.py`
+   - `58 passed in 57.37s`；覆盖授权声音、正式样片与试听/评分包的交叉回归。

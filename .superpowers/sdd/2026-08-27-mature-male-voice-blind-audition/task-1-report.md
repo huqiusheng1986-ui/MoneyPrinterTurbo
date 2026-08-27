@@ -58,7 +58,7 @@ VoiceDesign 真实调用 `generate_voice_design` 成功，未发生 OOM 或 Wind
 | candidate-b | `808b069448fa03b559c5dea478c1dc364980994acd7d68f73e26c55a884d6c11` | `a0d3a315b27664a4b430b3460315e6ebe24868d562e43edc3ca2f2f8122989ef` | `e217105a35dbb8f87c0e964bb3c02794fde67db14919d74c92e38a6c2b90ff19` | `-19.00 / -2.12` | `192486 bps` |
 | candidate-c | `0f38bf26a4b510641dab967d8ae5d0e920cc5e2b220d056673221fc93b594bde` | `bc7a469ad2c59a54b6c8e66429d0579c529027e1f1a28104fcff1d40291cf168` | `e1fb0d1dc66c2de7afeac08db72249755a1daae1bc5ae3de33df3d0a1ce4a685` | `-19.18 / -2.00` | `192517 bps` |
 
-三条标准 WAV 的独立 ffprobe 复测均为 `48000 Hz / 1 channel / pcm_s24le`。manifest SHA-256 为 `2b563e8838601b7fd6eed0c20617a6d410fd20f2b5128ec8154b92806b6927b0`，README SHA-256 为 `435b44189160a29efe8285ffa6b350847d61482be94d6ae0990bc803f5027b73`。
+三条标准 WAV 的独立 ffprobe 复测均为 `48000 Hz / 1 channel / pcm_s24le`。初始生成时的 manifest SHA-256 为 `2b563e8838601b7fd6eed0c20617a6d410fd20f2b5128ec8154b92806b6927b0`；在后续审查修复中补充运行时模型文件收据后，当前 `manifest-v1.json` SHA-256 为 `35e479c5060f374a3562712cad495026465c6e399b1c4ae33ea53922489f204d`。README SHA-256 为 `435b44189160a29efe8285ffa6b350847d61482be94d6ae0990bc803f5027b73`。
 
 ## 正式样片前后绑定
 

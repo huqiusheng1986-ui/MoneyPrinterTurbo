@@ -31,6 +31,7 @@ from app.services.qwen3_round2_audition import (  # noqa: E402
     protected_sample_binding,
     sha256_file,
     sha256_text,
+    build_model_runtime_receipt,
     validate_audition_pack,
 )
 
@@ -237,6 +238,12 @@ def build_auditions(*, output: Path, model_root: Path) -> dict[str, object]:
     text_sha256 = sha256_text(text)
     custom_revision = _model_revision(model_root, CUSTOM_VOICE_MODEL)
     design_revision = _model_revision(model_root, VOICE_DESIGN_MODEL)
+    custom_runtime_receipt = build_model_runtime_receipt(
+        model_root, model_id=f"Qwen/{CUSTOM_VOICE_MODEL}", revision=custom_revision
+    )
+    design_runtime_receipt = build_model_runtime_receipt(
+        model_root, model_id=f"Qwen/{VOICE_DESIGN_MODEL}", revision=design_revision
+    )
     output.mkdir(parents=True)
     raw_dir = output / "raw"
     raw_dir.mkdir()
@@ -374,7 +381,7 @@ def build_auditions(*, output: Path, model_root: Path) -> dict[str, object]:
         "source": {"text": text, "text_sha256": text_sha256, "basis": "fixed verbatim blind-audition text from the approved execution plan"},
         "policy": {"paid_cloud_calls": False, "network_audio_upload": False, "target_account_voice_copied_or_cloned": False, "reference_audio_used": False, "formal_sample_replaced": False},
         "disclosure": {"ai_generated_voice": True, "text": "本试听包使用人工智能合成配音。"},
-        "model_source": {"official_repository": "https://github.com/QwenLM/Qwen3-TTS", "official_models": "https://huggingface.co/Qwen", "license": "Apache-2.0", "custom_voice_revision": custom_revision, "voice_design_revision": design_revision},
+        "model_source": {"official_repository": "https://github.com/QwenLM/Qwen3-TTS", "official_models": "https://huggingface.co/Qwen", "license": "Apache-2.0", "custom_voice_revision": custom_revision, "voice_design_revision": design_revision, "runtime_receipts": {"custom_voice": custom_runtime_receipt, "voice_design": design_runtime_receipt}},
         "environment": {"venv": r"D:\AI\venvs\qwen3-tts", "models": str(model_root), "cache": str(model_root / "huggingface-cache"), "device": "cuda:0", "dtype": "bfloat16", "attention": "sdpa", "python": platform.python_version(), "qwen_tts": package_version("qwen-tts"), "torch": package_version("torch"), "torchaudio": package_version("torchaudio")},
         "ffmpeg_normalization": {"sample_rate": 48000, "channels": 1, "codec": "pcm_s24le", "target_integrated_loudness_lufs": -19.0, "target_true_peak_dbtp": -2.0},
         "protected_sample_bindings": {"before": official_before, "after": official_after},
@@ -388,15 +395,54 @@ def build_auditions(*, output: Path, model_root: Path) -> dict[str, object]:
     return manifest
 
 
+def refresh_audition_provenance(*, output: Path, model_root: Path) -> dict[str, object]:
+    """Refresh only hash receipts for an existing isolated audition package."""
+    _require_generation_locations(output=output, model_root=model_root)
+    manifest_path = output / "manifest-v1.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise Qwen3Round2AuditionError("existing audition manifest is unreadable") from exc
+    if not isinstance(manifest, dict):
+        raise Qwen3Round2AuditionError("existing audition manifest is invalid")
+    custom_revision = _model_revision(model_root, CUSTOM_VOICE_MODEL)
+    design_revision = _model_revision(model_root, VOICE_DESIGN_MODEL)
+    model_source = manifest.get("model_source")
+    if not isinstance(model_source, dict) or (
+        model_source.get("custom_voice_revision") != custom_revision
+        or model_source.get("voice_design_revision") != design_revision
+    ):
+        raise Qwen3Round2AuditionError("existing manifest revision does not match local model")
+    model_source["runtime_receipts"] = {
+        "custom_voice": build_model_runtime_receipt(
+            model_root, model_id=f"Qwen/{CUSTOM_VOICE_MODEL}", revision=custom_revision
+        ),
+        "voice_design": build_model_runtime_receipt(
+            model_root, model_id=f"Qwen/{VOICE_DESIGN_MODEL}", revision=design_revision
+        ),
+    }
+    manifest["protected_sample_bindings"] = {
+        "before": protected_sample_binding(PROJECT_ROOT),
+        "after": protected_sample_binding(PROJECT_ROOT),
+    }
+    _write_json(manifest_path, manifest)
+    return validate_audition_pack(output, model_root=model_root)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate isolated local Qwen3-TTS round-two audition WAVs")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--models-root", type=Path, default=MODEL_ROOT)
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--refresh-provenance", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.verify_only and args.refresh_provenance:
+            raise Qwen3Round2AuditionError("verify-only and refresh-provenance are mutually exclusive")
         if args.verify_only:
-            receipt = validate_audition_pack(args.output)
+            receipt = validate_audition_pack(args.output, model_root=args.models_root)
+        elif args.refresh_provenance:
+            receipt = refresh_audition_provenance(output=args.output, model_root=args.models_root)
         else:
             receipt = build_auditions(output=args.output, model_root=args.models_root)
     except (Qwen3Round2AuditionError, OSError, ValueError, json.JSONDecodeError) as exc:

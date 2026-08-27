@@ -32,6 +32,25 @@ OFFICIAL_REPOSITORY = "https://github.com/QwenLM/Qwen3-TTS"
 OFFICIAL_MODELS = "https://huggingface.co/Qwen"
 CUSTOM_VOICE_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
 VOICE_DESIGN_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+DEFAULT_MODEL_ROOT = Path(r"D:\AI\models\qwen3-tts")
+MODEL_RUNTIME_FILES = (
+    ".gitattributes",
+    "config.json",
+    "generation_config.json",
+    "merges.txt",
+    "model.safetensors",
+    "preprocessor_config.json",
+    "README.md",
+    "tokenizer_config.json",
+    "vocab.json",
+    "speech_tokenizer/config.json",
+    "speech_tokenizer/configuration.json",
+    "speech_tokenizer/model.safetensors",
+    "speech_tokenizer/preprocessor_config.json",
+)
+DEFAULT_AUTHORIZED_VOICE_ROOT = Path(
+    r"E:\MoneyPrinterTurbo-3期\MoneyPrinterTurbo\09_泛健康日更\work\HC20260821-001\production\v01\03_voice_samples\05_revisions\natural-auditions-20260822\human-reference-20260822\conversational-takes-20260822"
+)
 AUDITION_TEXT = (
     "你是不是也有过这种时候？中午饭刚吃完，眼皮就开始打架。很多人第一反应就是："
     "是不是这顿饭吃错了？先别急，真不一定。昨晚没睡踏实，上午又一直坐着，人到了中午，"
@@ -53,6 +72,98 @@ def sha256_file(path: str | Path) -> str:
 
 def sha256_text(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _metadata_revision(metadata_path: Path) -> tuple[str, str | None]:
+    try:
+        fields = metadata_path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise Qwen3Round2AuditionError("model runtime metadata is unreadable") from exc
+    if not fields or COMMIT_RE.fullmatch(fields[0]) is None:
+        raise Qwen3Round2AuditionError("model runtime metadata revision is invalid")
+    return fields[0], fields[1] if len(fields) > 1 and fields[1] else None
+
+
+def _model_card_license(model_card: Path) -> str:
+    try:
+        payload = model_card.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise Qwen3Round2AuditionError("model card is unreadable") from exc
+    match = re.match(r"---\s*\r?\n(?:.*\r?\n)*?license:\s*([^\s]+)", payload)
+    if match is None:
+        raise Qwen3Round2AuditionError("model card YAML license is missing")
+    return match.group(1)
+
+
+def build_model_runtime_receipt(
+    model_root: str | Path, *, model_id: str, revision: str
+) -> dict[str, object]:
+    """Hash every local file required by the two supported Qwen3 runtime models."""
+    if model_id not in {CUSTOM_VOICE_MODEL, VOICE_DESIGN_MODEL} or COMMIT_RE.fullmatch(revision) is None:
+        raise Qwen3Round2AuditionError("model receipt identity or revision is invalid")
+    root = Path(model_root)
+    model_dir = root / model_id.removeprefix("Qwen/")
+    try:
+        if root.is_symlink() or not root.is_dir() or model_dir.is_symlink() or not model_dir.is_dir():
+            raise Qwen3Round2AuditionError("model runtime directory is invalid")
+        root = root.resolve(strict=True)
+        model_dir = model_dir.resolve(strict=True)
+        model_dir.relative_to(root)
+    except OSError as exc:
+        raise Qwen3Round2AuditionError("model runtime directory cannot be resolved") from exc
+    runtime_files: list[dict[str, str]] = []
+    for relative_name in MODEL_RUNTIME_FILES:
+        path = _relative_child(model_dir, relative_name, "model runtime file")
+        metadata = _relative_child(
+            model_dir / ".cache" / "huggingface" / "download",
+            f"{relative_name}.metadata",
+            "model runtime metadata",
+        )
+        metadata_revision, metadata_etag = _metadata_revision(metadata)
+        if metadata_revision != revision:
+            raise Qwen3Round2AuditionError("model runtime metadata revision does not match receipt")
+        item = {
+            "relative_path": relative_name,
+            "sha256": sha256_file(path),
+            "metadata_revision": metadata_revision,
+        }
+        if metadata_etag is not None:
+            item["metadata_etag"] = metadata_etag
+        runtime_files.append(item)
+    license_value = _model_card_license(model_dir / "README.md")
+    if license_value != "apache-2.0":
+        raise Qwen3Round2AuditionError("model card license is not Apache-2.0")
+    return {
+        "model_id": model_id,
+        "local_directory": model_id.removeprefix("Qwen/"),
+        "revision": revision,
+        "model_card_file": "README.md",
+        "model_card_license": license_value,
+        "runtime_files": runtime_files,
+    }
+
+
+def validate_model_runtime_receipts(
+    model_source: Mapping[str, object], *, model_root: str | Path = DEFAULT_MODEL_ROOT
+) -> None:
+    """Require manifest receipts to equal fresh hashes from the loaded local directories."""
+    receipts = model_source.get("runtime_receipts")
+    if not isinstance(receipts, Mapping) or set(receipts) != {"custom_voice", "voice_design"}:
+        raise Qwen3Round2AuditionError("model runtime receipts are missing")
+    expected = {
+        "custom_voice": build_model_runtime_receipt(
+            model_root,
+            model_id=CUSTOM_VOICE_MODEL,
+            revision=str(model_source.get("custom_voice_revision")),
+        ),
+        "voice_design": build_model_runtime_receipt(
+            model_root,
+            model_id=VOICE_DESIGN_MODEL,
+            revision=str(model_source.get("voice_design_revision")),
+        ),
+    }
+    if dict(receipts) != expected:
+        raise Qwen3Round2AuditionError("model runtime receipt does not match local files")
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -86,7 +197,9 @@ def _relative_child(root: Path, value: object, label: str) -> Path:
     return resolved
 
 
-def protected_sample_binding(project_root: str | Path) -> dict[str, str]:
+def protected_sample_binding(
+    project_root: str | Path, *, authorized_voice_root: str | Path | None = None
+) -> dict[str, str]:
     """Hash every immutable official-sample binding used by this audition."""
     root = Path(project_root)
     sample_dir = root / "09_泛健康日更" / "work" / "benchmark-replica-v1" / "sample-003-2p5d"
@@ -118,18 +231,40 @@ def protected_sample_binding(project_root: str | Path) -> dict[str, str]:
         if isinstance(expected_take.get("direct_narration"), dict)
         else {}
     )
+    configured_voice_root = (
+        DEFAULT_AUTHORIZED_VOICE_ROOT
+        if authorized_voice_root is None
+        else Path(authorized_voice_root)
+    )
+    try:
+        if configured_voice_root.is_symlink() or not configured_voice_root.is_dir():
+            raise Qwen3Round2AuditionError("authorized voice root must be a regular directory")
+        configured_voice_root = configured_voice_root.resolve(strict=True)
+    except OSError as exc:
+        raise Qwen3Round2AuditionError("authorized voice root cannot be resolved") from exc
+    if not isinstance(expected_take, Mapping):
+        raise Qwen3Round2AuditionError("authorized direct narration receipt is invalid")
+    try:
+        direct_take_path = _relative_child(
+            configured_voice_root, expected_take.get("relative_path"), "authorized take05-full"
+        )
+    except Qwen3Round2AuditionError as exc:
+        raise Qwen3Round2AuditionError("actual take05-full is missing or unsafe") from exc
+    actual_take_sha256 = sha256_file(direct_take_path)
     if (
         provenance.get("selected_take") != "take05-full"
+        or provenance.get("source_filename") != expected_take.get("relative_path")
         or provenance.get("source_sha256") != expected_take.get("expected_sha256")
         or not _valid_hash(provenance.get("source_sha256"))
+        or actual_take_sha256 != expected_take.get("expected_sha256")
     ):
-        raise Qwen3Round2AuditionError("official take05-full binding is invalid")
+        raise Qwen3Round2AuditionError("actual take05-full binding is invalid")
     return {
         "official_review_pack_manifest_sha256": sha256_file(review_manifest_path),
         "official_review_pack_sha256": sha256_file(review_pack_path),
         "official_draft_sha256": sha256_file(draft_path),
         "official_voice_provenance_sha256": sha256_file(provenance_path),
-        "take05_full_sha256": str(provenance["source_sha256"]),
+        "take05_full_sha256": actual_take_sha256,
         "authorized_voice_manifest_sha256": sha256_file(authorized_manifest_path),
     }
 
@@ -171,7 +306,10 @@ def _probe_audio(path: Path) -> dict[str, object]:
 
 
 def validate_audition_pack(
-    package_root: str | Path, *, project_root: str | Path | None = None
+    package_root: str | Path,
+    *,
+    project_root: str | Path | None = None,
+    model_root: str | Path = DEFAULT_MODEL_ROOT,
 ) -> dict[str, object]:
     """Validate a complete Qwen3 round-two package without model inference."""
     root = Path(package_root).resolve(strict=True)
@@ -208,6 +346,7 @@ def validate_audition_pack(
         or COMMIT_RE.fullmatch(str(model_source.get("voice_design_revision"))) is None
     ):
         raise Qwen3Round2AuditionError("official model revision or license is invalid")
+    validate_model_runtime_receipts(model_source, model_root=model_root)
     candidates = manifest.get("candidates")
     if not isinstance(candidates, list) or len(candidates) != 3:
         raise Qwen3Round2AuditionError("exactly three audition candidates are required")

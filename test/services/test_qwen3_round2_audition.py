@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import importlib.util
 import json
 from pathlib import Path
@@ -13,6 +14,7 @@ import pytest
 from app.services.qwen3_round2_audition import (
     Qwen3Round2AuditionError,
     SCHEMA,
+    protected_sample_binding,
     sha256_file,
     validate_audition_pack,
 )
@@ -23,6 +25,19 @@ AUDITION_TEXT = (
     "是不是这顿饭吃错了？先别急，真不一定。昨晚没睡踏实，上午又一直坐着，人到了中午，"
     "本来就容易没精神。"
 )
+
+
+@pytest.fixture(autouse=True)
+def _isolate_pack_contract_tests(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    """Unit packs authenticate their modeled provenance in dedicated receipt tests."""
+    if request.node.name.startswith("test_model_runtime_receipts_"):
+        return
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.validate_model_runtime_receipts",
+        lambda *args, **kwargs: None,
+    )
 
 
 def _run(*command: str) -> None:
@@ -60,6 +75,109 @@ def _write_model_download_receipt(
         f"{revision}\n{hashlib.sha256(tokenizer_bytes).hexdigest()}\n1.0\n",
         encoding="utf-8",
     )
+
+
+def test_runtime_receipt_requires_every_runtime_file_and_model_card_license(
+    tmp_path: Path,
+) -> None:
+    """A revision alone is insufficient to authenticate an executable model directory."""
+    module = importlib.import_module("app.services.qwen3_round2_audition")
+    model_id = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+    revision = "a" * 40
+    model_dir = _write_complete_model_runtime(tmp_path, module, model_id, revision)
+
+    receipt = module.build_model_runtime_receipt(
+        tmp_path, model_id=model_id, revision=revision
+    )
+
+    assert receipt["model_card_license"] == "apache-2.0"
+    assert len(receipt["runtime_files"]) == len(module.MODEL_RUNTIME_FILES)
+    (model_dir / "config.json").unlink()
+    with pytest.raises(Qwen3Round2AuditionError, match="runtime file"):
+        module.build_model_runtime_receipt(tmp_path, model_id=model_id, revision=revision)
+
+
+def _write_complete_model_runtime(
+    model_root: Path, module: ModuleType, model_id: str, revision: str
+) -> Path:
+    model_dir = model_root / model_id.removeprefix("Qwen/")
+    metadata_root = model_dir / ".cache" / "huggingface" / "download"
+    for relative_name in module.MODEL_RUNTIME_FILES:
+        path = model_dir / relative_name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = (
+            b"---\nlicense: apache-2.0\n---\n# Model\n"
+            if relative_name == "README.md"
+            else relative_name.encode("utf-8")
+        )
+        path.write_bytes(payload)
+        metadata = metadata_root / f"{relative_name}.metadata"
+        metadata.parent.mkdir(parents=True, exist_ok=True)
+        metadata.write_text(
+            f"{revision}\n{hashlib.sha256(payload).hexdigest()}\n0\n", encoding="utf-8"
+        )
+    return model_dir
+
+
+def test_runtime_receipt_rejects_metadata_revision_and_license_tampering(
+    tmp_path: Path,
+) -> None:
+    """All runtime files must agree on revision and the model card's YAML license."""
+    module = importlib.import_module("app.services.qwen3_round2_audition")
+    model_id = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+    revision = "a" * 40
+    model_dir = _write_complete_model_runtime(tmp_path, module, model_id, revision)
+    metadata = model_dir / ".cache" / "huggingface" / "download" / "config.json.metadata"
+    metadata.write_text(f"{'b' * 40}\netag\n0\n", encoding="utf-8")
+
+    with pytest.raises(Qwen3Round2AuditionError, match="metadata revision"):
+        module.build_model_runtime_receipt(tmp_path, model_id=model_id, revision=revision)
+
+    _write_complete_model_runtime(tmp_path, module, model_id, revision)
+    (model_dir / "README.md").write_text("---\nlicense: mit\n---\n", encoding="utf-8")
+    with pytest.raises(Qwen3Round2AuditionError, match="license"):
+        module.build_model_runtime_receipt(tmp_path, model_id=model_id, revision=revision)
+
+
+def test_model_runtime_receipts_reject_synchronized_revision_or_file_tampering(
+    tmp_path: Path,
+) -> None:
+    """The manifest receipt must bind every runtime byte to the fixed revisions."""
+    module = importlib.import_module("app.services.qwen3_round2_audition")
+    custom_revision = "a" * 40
+    design_revision = "b" * 40
+    custom_id = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+    design_id = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+    custom_dir = _write_complete_model_runtime(
+        tmp_path, module, custom_id, custom_revision
+    )
+    _write_complete_model_runtime(tmp_path, module, design_id, design_revision)
+    model_source = {
+        "custom_voice_revision": custom_revision,
+        "voice_design_revision": design_revision,
+        "runtime_receipts": {
+            "custom_voice": module.build_model_runtime_receipt(
+                tmp_path, model_id=custom_id, revision=custom_revision
+            ),
+            "voice_design": module.build_model_runtime_receipt(
+                tmp_path, model_id=design_id, revision=design_revision
+            ),
+        },
+    }
+
+    module.validate_model_runtime_receipts(model_source, model_root=tmp_path)
+    (custom_dir / "config.json").write_bytes(b"modified runtime config")
+    with pytest.raises(Qwen3Round2AuditionError, match="receipt does not match"):
+        module.validate_model_runtime_receipts(model_source, model_root=tmp_path)
+
+    _write_complete_model_runtime(tmp_path, module, custom_id, custom_revision)
+    synchronized = json.loads(json.dumps(model_source))
+    synchronized["custom_voice_revision"] = "c" * 40
+    synchronized["runtime_receipts"]["custom_voice"]["revision"] = "c" * 40
+    for item in synchronized["runtime_receipts"]["custom_voice"]["runtime_files"]:
+        item["metadata_revision"] = "c" * 40
+    with pytest.raises(Qwen3Round2AuditionError, match="metadata revision"):
+        module.validate_model_runtime_receipts(synchronized, model_root=tmp_path)
 
 
 def _make_pack(tmp_path: Path, project_root: Path) -> Path:
@@ -174,6 +292,60 @@ def _rewrite_manifest(package: Path, mutate) -> None:
     path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
 
 
+def _make_protected_project(tmp_path: Path) -> tuple[Path, Path]:
+    project = tmp_path / "project"
+    sample = project / "09_泛健康日更" / "work" / "benchmark-replica-v1" / "sample-003-2p5d"
+    benchmark = project / "09_泛健康日更" / "benchmark"
+    sample.mkdir(parents=True)
+    benchmark.mkdir(parents=True)
+    artifact = sample / "artifact.txt"
+    artifact.write_bytes(b"immutable artifact")
+    (sample / "review-pack-manifest-v1.json").write_text(
+        json.dumps(
+            {
+                "schema": "benchmark-2p5d-review-pack-manifest-v1",
+                "artifacts": [{"path": "artifact.txt", "sha256": sha256_file(artifact)}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (sample / "review-pack-v1.json").write_text("{}", encoding="utf-8")
+    render = sample / "render"
+    render.mkdir()
+    (render / "draft.mp4").write_bytes(b"draft")
+    voice_root = tmp_path / "authorized-voice-root"
+    voice_root.mkdir()
+    direct = voice_root / "take05-full.wav"
+    direct.write_bytes(b"authorized take")
+    expected_hash = sha256_file(direct)
+    (benchmark / "authorized-voice-manifest-v1.json").write_text(
+        json.dumps({"selection": {"direct_narration": {"relative_path": "take05-full.wav", "expected_sha256": expected_hash}}}),
+        encoding="utf-8",
+    )
+    (sample / "voice-provenance-v1.json").write_text(
+        json.dumps(
+            {
+                "selected_take": "take05-full",
+                "source_filename": "take05-full.wav",
+                "source_sha256": expected_hash,
+            }
+        ),
+        encoding="utf-8",
+    )
+    return project, voice_root
+
+
+def test_protected_binding_accepts_the_authorized_actual_direct_take(
+    tmp_path: Path,
+) -> None:
+    """The approved manifest must bind to the readable authorized source WAV."""
+    project, voice_root = _make_protected_project(tmp_path)
+
+    binding = protected_sample_binding(project, authorized_voice_root=voice_root)
+
+    assert binding["take05_full_sha256"] == sha256_file(voice_root / "take05-full.wav")
+
+
 def test_validation_accepts_a_complete_pack_with_literal_sha256_receipts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -188,6 +360,26 @@ def test_validation_accepts_a_complete_pack_with_literal_sha256_receipts(
     receipt = validate_audition_pack(package, project_root=tmp_path)
 
     assert receipt["candidate_ids"] == ["candidate-a", "candidate-b", "candidate-c"]
+
+
+def test_protected_binding_rehashes_the_actual_authorized_direct_take(
+    tmp_path: Path,
+) -> None:
+    """Changing the external take05-full bytes must invalidate the audition binding."""
+    project, voice_root = _make_protected_project(tmp_path)
+    (voice_root / "take05-full.wav").write_bytes(b"tampered take")
+
+    with pytest.raises(Qwen3Round2AuditionError, match="actual take05-full"):
+        protected_sample_binding(project, authorized_voice_root=voice_root)
+
+
+def test_protected_binding_rejects_a_missing_authorized_direct_take(tmp_path: Path) -> None:
+    """A manifest hash alone cannot stand in for a missing source WAV."""
+    project, voice_root = _make_protected_project(tmp_path)
+    (voice_root / "take05-full.wav").unlink()
+
+    with pytest.raises(Qwen3Round2AuditionError, match="actual take05-full"):
+        protected_sample_binding(project, authorized_voice_root=voice_root)
 
 
 def test_validation_rejects_a_different_script_even_when_all_candidates_share_it(
