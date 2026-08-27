@@ -26,7 +26,7 @@ from app.services.wx_channel_topic_import import (
 )
 
 
-SCHEMA = "benchmark-complete-topic-catalog-v1"
+SCHEMA = "benchmark-complete-topic-catalog-v2"
 BENCHMARK_DIRECTORY = (
     Path(__file__).parents[2] / "09_泛健康日更" / "benchmark" / "心上解忧铺减脂观"
 )
@@ -35,8 +35,10 @@ _CATALOG_FIELDS = frozenset(
     {
         "schema",
         "target_account",
-        "advertised_total",
-        "advertised_total_evidence",
+        "search_index_video_count",
+        "search_index_video_count_evidence",
+        "account_original_content_count",
+        "account_original_content_count_evidence",
         "collected_count",
         "is_complete",
         "topics",
@@ -162,8 +164,10 @@ class DuplicateAudit:
 @dataclass(frozen=True, slots=True)
 class CompleteTopicCatalog:
     target_account: str
-    advertised_total: int | None
-    advertised_total_evidence: dict[str, object] | None
+    search_index_video_count: int | None
+    search_index_video_count_evidence: dict[str, object] | None
+    account_original_content_count: int | None
+    account_original_content_count_evidence: dict[str, object] | None
     collected_count: int
     is_complete: bool
     topics: tuple[CatalogTopic, ...]
@@ -174,11 +178,17 @@ class CompleteTopicCatalog:
         return {
             "schema": self.schema,
             "target_account": self.target_account,
-            "advertised_total": self.advertised_total,
-            "advertised_total_evidence": (
+            "search_index_video_count": self.search_index_video_count,
+            "search_index_video_count_evidence": (
                 None
-                if self.advertised_total_evidence is None
-                else dict(self.advertised_total_evidence)
+                if self.search_index_video_count_evidence is None
+                else dict(self.search_index_video_count_evidence)
+            ),
+            "account_original_content_count": self.account_original_content_count,
+            "account_original_content_count_evidence": (
+                None
+                if self.account_original_content_count_evidence is None
+                else dict(self.account_original_content_count_evidence)
             ),
             "collected_count": self.collected_count,
             "is_complete": self.is_complete,
@@ -377,12 +387,16 @@ def build_catalog_from_topic_import(
         )
     return _make_catalog(
         account,
-        advertised,
-        tuple(topics_by_normalized.values()),
-        tuple(audit),
-        advertised_total_evidence=(
-            None if advertised is None else {"kind": "account_page_claim"}
+        search_index_video_count=advertised,
+        account_original_content_count=None,
+        topics=tuple(topics_by_normalized.values()),
+        duplicate_audit=tuple(audit),
+        search_index_video_count_evidence=(
+            None
+            if advertised is None
+            else {"kind": "operator_supplied_search_index_video_count"}
         ),
+        account_original_content_count_evidence=None,
     )
 
 
@@ -477,12 +491,21 @@ def build_catalog_from_public_ui_observation(path: Path) -> CompleteTopicCatalog
         )
     return _make_catalog(
         account,
-        indexed_total,
-        tuple(topics),
-        (),
-        advertised_total_evidence=_parse_evidence(
+        search_index_video_count=indexed_total,
+        account_original_content_count=original_total,
+        topics=tuple(topics),
+        duplicate_audit=(),
+        search_index_video_count_evidence=_parse_evidence(
             {
-                "kind": "account_page_claim",
+                "kind": "search_index_video_count",
+                "observed_at": observed_at,
+                "source_file": source_file,
+                "source_sha256": source_sha256,
+            }
+        ),
+        account_original_content_count_evidence=_parse_evidence(
+            {
+                "kind": "account_original_content_count",
                 "observed_at": observed_at,
                 "source_file": source_file,
                 "source_sha256": source_sha256,
@@ -497,7 +520,13 @@ def load_complete_topic_catalog(path: Path) -> CompleteTopicCatalog:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise CatalogExchangeError("catalog JSON") from error
-    if not isinstance(payload, dict) or set(payload) != _CATALOG_FIELDS:
+    if not isinstance(payload, dict):
+        raise CatalogExchangeError("catalog schema")
+    if "search_index_video_count" not in payload:
+        raise CatalogExchangeError("search index video count")
+    if "account_original_content_count" not in payload:
+        raise CatalogExchangeError("account original content count")
+    if set(payload) != _CATALOG_FIELDS:
         raise CatalogExchangeError("catalog schema")
     if payload["schema"] != SCHEMA:
         raise CatalogExchangeError("catalog schema")
@@ -510,13 +539,23 @@ def load_complete_topic_catalog(path: Path) -> CompleteTopicCatalog:
     )
     catalog = _make_catalog(
         _require_text(payload["target_account"], "target account"),
-        _validate_advertised_total(payload["advertised_total"]),
-        topics,
-        audit,
-        advertised_total_evidence=(
+        search_index_video_count=_validate_search_index_video_count(
+            payload["search_index_video_count"]
+        ),
+        account_original_content_count=_validate_account_original_content_count(
+            payload["account_original_content_count"]
+        ),
+        topics=topics,
+        duplicate_audit=audit,
+        search_index_video_count_evidence=(
             None
-            if payload["advertised_total_evidence"] is None
-            else _parse_evidence(payload["advertised_total_evidence"])
+            if payload["search_index_video_count_evidence"] is None
+            else _parse_evidence(payload["search_index_video_count_evidence"])
+        ),
+        account_original_content_count_evidence=(
+            None
+            if payload["account_original_content_count_evidence"] is None
+            else _parse_evidence(payload["account_original_content_count_evidence"])
         ),
         supplied_collected_count=_validate_collected_count(payload["collected_count"]),
         claimed_complete=payload["is_complete"],
@@ -570,16 +609,24 @@ def validate_original_adjacent_rewrite(
 
 def _make_catalog(
     account: str,
-    advertised_total: int | None,
+    *,
+    search_index_video_count: int | None,
+    account_original_content_count: int | None,
     topics: tuple[CatalogTopic, ...],
     duplicate_audit: tuple[DuplicateAudit, ...],
-    *,
-    advertised_total_evidence: dict[str, object] | None,
+    search_index_video_count_evidence: dict[str, object] | None,
+    account_original_content_count_evidence: dict[str, object] | None,
     supplied_collected_count: int | None = None,
     claimed_complete: object = False,
 ) -> CompleteTopicCatalog:
     if type(claimed_complete) is not bool:
         raise CatalogExchangeError("complete")
+    search_index_video_count = _validate_search_index_video_count(
+        search_index_video_count
+    )
+    account_original_content_count = _validate_account_original_content_count(
+        account_original_content_count
+    )
     normalized_titles = [topic.normalized_title for topic in topics]
     topic_ids = [topic.source_topic_id for topic in topics]
     if len(normalized_titles) != len(set(normalized_titles)) or len(topic_ids) != len(
@@ -597,18 +644,31 @@ def _make_catalog(
         and supplied_collected_count != collected_count
     ):
         raise CatalogExchangeError("collected count")
-    if advertised_total is None:
-        if advertised_total_evidence is not None:
-            raise CatalogExchangeError("advertised total evidence")
-    elif (
-        advertised_total_evidence is None
-        or advertised_total_evidence.get("kind") != "account_page_claim"
+    _validate_count_claim(
+        search_index_video_count,
+        search_index_video_count_evidence,
+        "search index video count",
+        {"search_index_video_count", "operator_supplied_search_index_video_count"},
+    )
+    _validate_count_claim(
+        account_original_content_count,
+        account_original_content_count_evidence,
+        "account original content count",
+        {"account_original_content_count"},
+    )
+    if (
+        search_index_video_count is not None
+        and account_original_content_count is not None
+        and account_original_content_count > search_index_video_count
     ):
-        raise CatalogExchangeError("advertised total evidence")
+        raise CatalogExchangeError("account original content count")
     proven_complete = (
-        advertised_total is not None
+        search_index_video_count is not None
         and collected_count > 0
-        and collected_count == advertised_total
+        and collected_count == search_index_video_count
+        and search_index_video_count_evidence is not None
+        and search_index_video_count_evidence.get("kind")
+        == "search_index_video_count"
         and all(
             topic.observation_kind == "imported_record"
             and _has_verifiable_local_import_evidence(topic.source_evidence)
@@ -620,8 +680,10 @@ def _make_catalog(
         raise CatalogExchangeError("complete")
     return CompleteTopicCatalog(
         target_account=account,
-        advertised_total=advertised_total,
-        advertised_total_evidence=advertised_total_evidence,
+        search_index_video_count=search_index_video_count,
+        search_index_video_count_evidence=search_index_video_count_evidence,
+        account_original_content_count=account_original_content_count,
+        account_original_content_count_evidence=account_original_content_count_evidence,
         collected_count=collected_count,
         is_complete=proven_complete and claimed_complete,
         topics=topics,
@@ -688,7 +750,11 @@ def _parse_evidence(value: object) -> dict[str, object]:
     elif parsed["kind"] == "seed_observation":
         if "observed_at" not in parsed:
             raise CatalogExchangeError("evidence")
-    elif parsed["kind"] != "account_page_claim":
+    elif parsed["kind"] not in {
+        "search_index_video_count",
+        "operator_supplied_search_index_video_count",
+        "account_original_content_count",
+    }:
         raise CatalogExchangeError("evidence")
     if any(
         contains_media_location(item)
@@ -835,10 +901,14 @@ def _validate_catalog_instance(catalog: CompleteTopicCatalog) -> CompleteTopicCa
         raise CatalogExchangeError("catalog")
     return _make_catalog(
         catalog.target_account,
-        catalog.advertised_total,
-        catalog.topics,
-        catalog.duplicate_audit,
-        advertised_total_evidence=catalog.advertised_total_evidence,
+        search_index_video_count=catalog.search_index_video_count,
+        account_original_content_count=catalog.account_original_content_count,
+        topics=catalog.topics,
+        duplicate_audit=catalog.duplicate_audit,
+        search_index_video_count_evidence=catalog.search_index_video_count_evidence,
+        account_original_content_count_evidence=(
+            catalog.account_original_content_count_evidence
+        ),
         supplied_collected_count=catalog.collected_count,
         claimed_complete=catalog.is_complete,
     )
@@ -999,6 +1069,41 @@ def _validate_advertised_total(value: object) -> int | None:
     if type(value) is not int or value < 0:
         raise CatalogExchangeError("advertised total")
     return value
+
+
+def _validate_search_index_video_count(value: object) -> int | None:
+    if value is None:
+        return None
+    if type(value) is not int or value < 0:
+        raise CatalogExchangeError("search index video count")
+    return value
+
+
+def _validate_account_original_content_count(value: object) -> int | None:
+    if value is None:
+        return None
+    if type(value) is not int or value < 0:
+        raise CatalogExchangeError("account original content count")
+    return value
+
+
+def _validate_count_claim(
+    count: int | None,
+    evidence: dict[str, object] | None,
+    field: str,
+    allowed_kinds: set[str],
+) -> None:
+    if count is None:
+        if evidence is not None:
+            raise CatalogExchangeError(field)
+        return
+    if evidence is None or evidence.get("kind") not in allowed_kinds:
+        raise CatalogExchangeError(field)
+    if evidence["kind"] in {
+        "search_index_video_count",
+        "account_original_content_count",
+    } and not {"observed_at", "source_file", "source_sha256"} <= set(evidence):
+        raise CatalogExchangeError(field)
 
 
 def _validate_collected_count(value: object) -> int:

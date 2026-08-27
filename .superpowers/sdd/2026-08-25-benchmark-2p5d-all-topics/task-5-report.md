@@ -17,11 +17,11 @@ Date: 2026-08-27
 | `uv run pytest test/services/test_benchmark_card_renderer.py test/services/test_benchmark_neural_voice_audition.py` | 25 passed in 25.12 s; 10 pre-existing Pydantic deprecation warnings. |
 | `uv run pytest test/services/test_benchmark_2p5d_sample.py` | 19 passed in 3.85 s. |
 | `uv run pytest test/services/test_run_benchmark_replica_cli.py` | 4 passed in 9.18 s. |
-| `uv run pytest test/services/test_benchmark_replica_pipeline.py --junitxml D:\\AI\\cache\\temp\\task5-benchmark-replica-pipeline.xml` | 54 passed, 0 failures, 0 errors, 0 skipped in 193.425 s (JUnit evidence). |
-| Relevant Task 1–5 total | 371 passed, 0 failed. |
+| `uv run pytest test/services/test_benchmark_replica_pipeline.py --junitxml D:\\AI\\cache\\temp\\task5-benchmark-replica-pipeline.xml` | 54 passed, 0 failures, 0 errors, 0 skipped in 193.425 s. The XML was a temporary, uncommitted runner output, not persistent evidence. |
+| `uv run pytest test/services/test_wx_channel_topic_import.py test/services/test_wx_channel_benchmark_import.py test/services/test_benchmark_topic_catalog.py test/services/test_benchmark_complete_topic_catalog.py test/services/test_benchmark_rewrite.py test/services/test_authorized_voice.py test/services/test_benchmark_card_renderer.py test/services/test_benchmark_2p5d_sample.py test/services/test_benchmark_replica_pipeline.py test/services/test_benchmark_neural_voice_audition.py test/services/test_run_benchmark_replica_cli.py test/services/test_build_benchmark_episode_cli.py --junitxml D:\\AI\\cache\\temp\\task5-remediation-related.xml` | 387 passed, 0 failed, 0 errors, 0 skipped in 243.163 s. This is the exact remediation command; its XML is temporary and uncommitted. |
+| Relevant Task 1–5 total | 387 passed, 0 failed: the prior 371, plus 4 new catalog-schema cases and 12 episode-CLI cases that had been omitted from the original relevant set. |
 | `uv run pytest` | Not a valid monorepo entry point: collection stopped with 10 `ModuleNotFoundError: health_trend_intelligence` errors because that independent subproject was not started with its own project configuration. No Task 5 test executed in that failed collection. |
-| `uv run --project integrations/health_trend_intelligence pytest integrations/health_trend_intelligence/tests -q ...` | Executed using the subproject configuration; its long console stream did not preserve a terminal summary in this runner. This independent suite is outside the benchmark feature scope and is not counted as Task 5 pass evidence. |
-| `uv run pytest test --junitxml D:\\AI\\cache\\temp\\task5-main-test-suite.xml` | 1,571 test cases collected; 1 failed, 10 skipped in 520.225 s. The only failure is the unrelated Windows-only path-separator assertion in `test_webui_task.py::test_worker_logs_are_available_without_streamlit_session_state`, independently reproduced. (The generated JUnit `tests` attribute incorrectly says 5,945, while it contains 1,571 testcase nodes; this pytest/JUnit aggregate mismatch is not used for the count.) |
+| `uv run pytest test` | 1,571 test cases collected; 1 failed, 10 skipped in 520.225 s. The only failure is the unrelated Windows-only path-separator assertion in `test_webui_task.py::test_worker_logs_are_available_without_streamlit_session_state`, independently reproduced. |
 
 ## Changed files
 
@@ -29,11 +29,17 @@ Date: 2026-08-27
 - `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/task-5-manual-todo.md`
 - `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/task-5-report.md`
 - `.superpowers/sdd/2026-08-25-benchmark-2p5d-all-topics/progress.md`
+- `app/services/benchmark_complete_topic_catalog.py`
+- `test/services/test_benchmark_complete_topic_catalog.py`
+- `09_泛健康日更/benchmark/心上解忧铺减脂观/public-topic-catalog-v2.json`
+- `09_泛健康日更/work/benchmark-replica-v1/sample-003-2p5d/{topic-rewrite-receipt-v1.json,render/render-receipt-v1.json,qa-report-v1.json,review-pack-v1.json,review-pack-manifest-v1.json}`
 
 ## Self-review
 
 - Read the task brief and ledger; checked the worktree and branch diff before changes.
 - Reviewed the QA and review-pack bindings: draft digest, 1080×1920 canvas, 36.5-second duration, 24 fps, 48 kHz mono audio, illustrative chart label, green text gate and no-publish contract.
+- Confirmed the v2 catalog preserves separate search-index (88) and original-content (79) claims with distinct evidence kinds and source contexts; loading, serialization and the public-observation builder reject missing, conflicting and incorrectly typed claims.
+- Confirmed the sample rebind changed only catalog/request-bearing receipts and review metadata. The draft SHA and frozen direct `take05-full` authorization remain unchanged.
 - Confirmed documentation does not claim catalogue completeness, medical approval, or publishing authorization.
 
 ## Concerns
@@ -42,3 +48,10 @@ Date: 2026-08-27
 - The sample is draft-only and needs the manual steps in `task-5-manual-todo.md`; automated QA cannot establish current consent, medical approval, human readability or platform compliance.
 - Root-level `uv run pytest` is unsuitable for the independent `health_trend_intelligence` package. Run that package through `uv run --project integrations/health_trend_intelligence ...` instead.
 - The main-project full suite has one unrelated Windows assertion failure in WebUI log formatting: the test expects `/` but the current Windows log source path contains `\\`. It was reproduced independently and not changed because it is outside this plan's scope.
+
+## Remediation (review findings)
+
+- Root cause: the v1 catalog exchange model flattened two public UI claims into `advertised_total`, so consumers of the catalog JSON could not distinguish the 88 search-index count from the 79 original-content count. Catalog schema v2 replaces that field with `search_index_video_count` and `account_original_content_count`, each with its own evidence kind and source context. The committed catalog remains `is_complete=false`.
+- Test-first repair: four new schema cases failed before the implementation (missing v2 fields and absent dual-count model), then passed after the model, builder, serializer and loader were upgraded. They cover public-observation build → serialize → load round-trip, missing count, conflicting 88/79 ordering, invalid boolean type, and non-collapsing values.
+- Downstream review artifacts were rebound to the v2 catalog hash and record both public claims in sample QA. No target-account/source media, draft media, visual asset or frozen voice take was replaced.
+- The remediation suite includes the previously omitted 12-case `test_build_benchmark_episode_cli.py`; its total is therefore 387 rather than 371 or a mechanically assumed 383.

@@ -1,7 +1,7 @@
 {
-  "advertised_total": 88,
-  "advertised_total_evidence": {
-    "kind": "account_page_claim",
+  "account_original_content_count": 79,
+  "account_original_content_count_evidence": {
+    "kind": "account_original_content_count",
     "observed_at": "2026-08-26T19:04:12+08:00",
     "source_file": "public-ui-observation-20260826.json",
     "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
@@ -9,7 +9,14 @@
   "collected_count": 88,
   "duplicate_audit": [],
   "is_complete": false,
-  "schema": "benchmark-complete-topic-catalog-v1",
+  "schema": "benchmark-complete-topic-catalog-v2",
+  "search_index_video_count": 88,
+  "search_index_video_count_evidence": {
+    "kind": "search_index_video_count",
+    "observed_at": "2026-08-26T19:04:12+08:00",
+    "source_file": "public-ui-observation-20260826.json",
+    "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+  },
   "target_account": "心上解忧铺减脂观",
   "topics": [
     {

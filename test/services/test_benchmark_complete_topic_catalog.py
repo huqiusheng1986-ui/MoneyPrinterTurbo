@@ -30,13 +30,33 @@ SEED = (
 UI_OBSERVATION = SEED.with_name("public-ui-observation-20260826.json")
 
 
+def _v2_count_fields(search_index_video_count: int) -> dict[str, object]:
+    return {
+        "schema": "benchmark-complete-topic-catalog-v2",
+        "search_index_video_count": search_index_video_count,
+        "search_index_video_count_evidence": {
+            "kind": "search_index_video_count",
+            "observed_at": "2026-08-26T19:04:12+08:00",
+            "source_file": "public-ui-observation.json",
+            "source_sha256": "a" * 64,
+        },
+        "account_original_content_count": None,
+        "account_original_content_count_evidence": None,
+    }
+
+
 def test_seed_is_an_incomplete_observation_of_all_currently_indexed_titles() -> None:
     """Catches confusing the 88-video search index with the 79-original label."""
     catalog = load_complete_topic_catalog(SEED)
 
     assert catalog.target_account == "心上解忧铺减脂观"
-    assert catalog.advertised_total == 88
-    assert catalog.advertised_total_evidence["kind"] == "account_page_claim"
+    assert catalog.search_index_video_count == 88
+    assert catalog.search_index_video_count_evidence["kind"] == "search_index_video_count"
+    assert catalog.account_original_content_count == 79
+    assert (
+        catalog.account_original_content_count_evidence["kind"]
+        == "account_original_content_count"
+    )
     assert catalog.collected_count == 88
     assert catalog.is_complete is False
     assert len(catalog.topics) == 88
@@ -57,7 +77,8 @@ def test_public_ui_observation_builds_the_88_title_catalog_without_overclaiming(
         "account_original_content_count": 79,
     }
     assert observation["bottom_reached"] is True
-    assert catalog.advertised_total == 88
+    assert catalog.search_index_video_count == 88
+    assert catalog.account_original_content_count == 79
     assert catalog.collected_count == 88
     assert catalog.is_complete is False
     assert len({topic.normalized_title for topic in catalog.topics}) == 88
@@ -68,6 +89,73 @@ def test_public_ui_observation_builds_the_88_title_catalog_without_overclaiming(
         topic.source_evidence[0]["source_file"] == UI_OBSERVATION.name
         for topic in catalog.topics
     )
+
+
+def test_public_ui_observation_round_trips_distinct_search_and_original_counts(
+    tmp_path: Path,
+) -> None:
+    """The v2 exchange must not collapse the 88 search count into the 79 original count."""
+    catalog = build_catalog_from_public_ui_observation(UI_OBSERVATION)
+
+    assert catalog.schema == "benchmark-complete-topic-catalog-v2"
+    assert catalog.search_index_video_count == 88
+    assert catalog.search_index_video_count_evidence["kind"] == "search_index_video_count"
+    assert catalog.account_original_content_count == 79
+    assert (
+        catalog.account_original_content_count_evidence["kind"]
+        == "account_original_content_count"
+    )
+    assert catalog.is_complete is False
+
+    destination = tmp_path / "catalog-v2.json"
+    destination.write_text(catalog.to_json(), encoding="utf-8")
+
+    assert load_complete_topic_catalog(destination).to_dict() == catalog.to_dict()
+
+
+@pytest.mark.parametrize(
+    ("mutation", "error"),
+    [
+        (
+            lambda payload: payload.pop("account_original_content_count"),
+            "account original content count",
+        ),
+        (
+            lambda payload: payload.update(account_original_content_count=89),
+            "account original content count",
+        ),
+        (
+            lambda payload: payload.update(search_index_video_count=True),
+            "search index video count",
+        ),
+    ],
+)
+def test_catalog_v2_fails_closed_for_missing_conflicting_or_invalid_dual_counts(
+    tmp_path: Path, mutation: object, error: str
+) -> None:
+    """Each independent account claim needs a typed, non-conflicting v2 binding."""
+    payload = json.loads(SEED.read_text(encoding="utf-8"))
+    payload["schema"] = "benchmark-complete-topic-catalog-v2"
+    payload["search_index_video_count"] = 88
+    payload["search_index_video_count_evidence"] = {
+        "kind": "search_index_video_count",
+        "observed_at": "2026-08-26T19:04:12+08:00",
+        "source_file": UI_OBSERVATION.name,
+        "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c",
+    }
+    payload["account_original_content_count"] = 79
+    payload["account_original_content_count_evidence"] = {
+        "kind": "account_original_content_count",
+        "observed_at": "2026-08-26T19:04:12+08:00",
+        "source_file": UI_OBSERVATION.name,
+        "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c",
+    }
+    mutation(payload)  # type: ignore[operator]
+    path = tmp_path / "invalid-counts.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    with pytest.raises(CatalogExchangeError, match=error):
+        load_complete_topic_catalog(path)
 
 
 def test_public_ui_topic_ids_follow_normalized_titles_not_row_positions(
@@ -141,10 +229,8 @@ def test_import_build_preserves_raw_title_and_records_normalized_duplicates() ->
 def test_complete_claim_requires_unique_records_with_evidence(tmp_path: Path) -> None:
     """Catches marking a count match complete when the retained records lack evidence."""
     payload = {
-        "schema": "benchmark-complete-topic-catalog-v1",
+        **_v2_count_fields(1),
         "target_account": "心上解忧铺减脂观",
-        "advertised_total": 1,
-        "advertised_total_evidence": {"kind": "account_page_claim"},
         "collected_count": 1,
         "is_complete": True,
         "topics": [
@@ -171,7 +257,8 @@ def test_complete_claim_requires_imported_records_not_seed_observations(
     """Catches converting all seed observations into proof that a catalog is complete."""
     payload = json.loads(SEED.read_text(encoding="utf-8"))
     payload["topics"] = payload["topics"][:15]
-    payload["advertised_total"] = 15
+    payload["search_index_video_count"] = 15
+    payload["account_original_content_count"] = 15
     payload["collected_count"] = 15
     payload["is_complete"] = True
     path = tmp_path / "seed-is-not-complete.json"
@@ -312,10 +399,8 @@ def test_complete_claim_rejects_minimal_or_reused_local_import_evidence(
 ) -> None:
     """Catches treating a label or a copied source row as proof of unique public records."""
     payload = {
-        "schema": "benchmark-complete-topic-catalog-v1",
+        **_v2_count_fields(2),
         "target_account": "心上解忧铺减脂观",
-        "advertised_total": 2,
-        "advertised_total_evidence": {"kind": "account_page_claim"},
         "collected_count": 2,
         "is_complete": True,
         "topics": [
@@ -362,10 +447,8 @@ def test_complete_claim_accepts_unique_full_local_import_provenance(
 ) -> None:
     """Catches a completeness rule so strict that a genuinely audited import cannot finish."""
     payload = {
-        "schema": "benchmark-complete-topic-catalog-v1",
+        **_v2_count_fields(2),
         "target_account": "心上解忧铺减脂观",
-        "advertised_total": 2,
-        "advertised_total_evidence": {"kind": "account_page_claim"},
         "collected_count": 2,
         "is_complete": True,
         "topics": [

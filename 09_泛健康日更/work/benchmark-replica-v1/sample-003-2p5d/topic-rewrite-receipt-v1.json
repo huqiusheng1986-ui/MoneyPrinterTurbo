@@ -35,7 +35,7 @@
   "schema": "benchmark-2p5d-topic-rewrite-receipt-v1",
   "source": {
     "account": "心上解忧铺减脂观",
-    "catalog_sha256": "8882bc4f9850ada0f9a795f41fc3855ca20b54d6220721a94bf1202df5dafeb0",
+    "catalog_sha256": "7e7b0ab271de6787d1a33c6be7bdd2d68d58b406e8702cb572b972b8eb2e3b04",
     "metadata_scope": "public topic title only",
     "source_title": "决定减肥前最应该做的是什么？",
     "source_topic_id": "topic-seed-06"

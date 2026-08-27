@@ -4,6 +4,7 @@
     "audio_48khz_mono": "passed",
     "audio_loudness_and_peak": "passed",
     "canvas_1080x1920": "passed",
+    "catalog_dual_public_count_claims": "passed",
     "charts_labeled_illustrative": "passed",
     "continuous_semantic_depth_mesh_parallax": "passed",
     "depth_mesh_mutually_exclusive_full_coverage": "passed",
@@ -33,6 +34,13 @@
     "Evidence links were supplied by the task brief and not refetched offline."
   ],
   "measured": {
+    "catalog_public_count_claims": {
+      "account_original_content_count": 79,
+      "account_original_content_count_evidence_kind": "account_original_content_count",
+      "is_complete": false,
+      "search_index_video_count": 88,
+      "search_index_video_count_evidence_kind": "search_index_video_count"
+    },
     "chart_label": "示意记录",
     "draft": {
       "audio_codec": "aac",
