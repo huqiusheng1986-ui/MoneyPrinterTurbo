@@ -1,0 +1,9 @@
+#EXTM3U
+# 本试听包使用人工智能合成配音。
+# 仅按顺序试听；请勿查看 manifest-v1.json、README.md 或 raw/。
+# 试听 01
+candidate-b.mp3
+# 试听 02
+candidate-c.mp3
+# 试听 03
+candidate-a.mp3
