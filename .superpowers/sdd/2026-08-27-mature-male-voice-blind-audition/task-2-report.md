@@ -120,7 +120,7 @@
 ### Fix round 1 验证结果
 
 1. `\.venv\Scripts\python.exe -m pytest -q test\services\test_qwen3_round2_review.py test\services\test_qwen3_round2_audition.py`
-   - `20 passed in 9.05s`。
+   - `20 passed in 8.49s`。
 2. `\.venv\Scripts\python.exe 09_泛健康日更\scripts\verify_qwen3_round2_blind_review.py`
    - 退出码 0；输出三条交付 MP3 的实测 LUFS/真峰值、WAV 对照值和两项相互差值门槛。
 3. Ruff：`All checks passed!`；`py_compile` 退出码 0；`git diff --check` 退出码 0。
