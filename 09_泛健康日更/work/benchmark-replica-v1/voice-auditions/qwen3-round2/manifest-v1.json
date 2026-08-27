@@ -13,6 +13,7 @@
         "sample_rate": 48000
       },
       "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "model_revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
       "model_license": "Apache-2.0",
       "mp3_file": "candidate-a.mp3",
       "mp3_media": {
@@ -61,6 +62,7 @@
         "sample_rate": 48000
       },
       "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "model_revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
       "model_license": "Apache-2.0",
       "mp3_file": "candidate-b.mp3",
       "mp3_media": {
@@ -109,6 +111,7 @@
         "sample_rate": 48000
       },
       "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "model_revision": "5ecdb67327fd37bb2e042aab12ff7391903235d3",
       "model_license": "Apache-2.0",
       "mp3_file": "candidate-c.mp3",
       "mp3_media": {

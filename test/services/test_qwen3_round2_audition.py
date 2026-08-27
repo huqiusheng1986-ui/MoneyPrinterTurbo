@@ -114,6 +114,14 @@ def _make_pack(tmp_path: Path, project_root: Path) -> Path:
                 "mp3_sha256": sha256_file(mp3_path),
                 "raw_sha256": sha256_file(raw_path),
                 "text_sha256": text_sha256,
+                "engine": "Qwen3TTSModel",
+                "model": (
+                    "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+                    if suffix == "c"
+                    else "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+                ),
+                "model_license": "Apache-2.0",
+                "model_revision": "a" * 40 if suffix == "c" else "0" * 40,
                 "generation_method": "generate_voice_design" if suffix == "c" else "generate_custom_voice",
                 "voice_design_is_original": suffix == "c",
                 "voice_design_fallback": False,
@@ -130,7 +138,13 @@ def _make_pack(tmp_path: Path, project_root: Path) -> Path:
         "schema": SCHEMA,
         "status": "ready_for_blind_listening",
         "source": {"text": AUDITION_TEXT, "text_sha256": text_sha256},
-        "policy": {"paid_cloud_calls": False, "target_account_voice_copied_or_cloned": False},
+        "policy": {
+            "formal_sample_replaced": False,
+            "network_audio_upload": False,
+            "paid_cloud_calls": False,
+            "reference_audio_used": False,
+            "target_account_voice_copied_or_cloned": False,
+        },
         "disclosure": {"ai_generated_voice": True},
         "protected_sample_bindings": {"before": bindings, "after": bindings},
         "voice_design_attempt": {
@@ -140,6 +154,8 @@ def _make_pack(tmp_path: Path, project_root: Path) -> Path:
         },
         "model_source": {
             "license": "Apache-2.0",
+            "official_repository": "https://github.com/QwenLM/Qwen3-TTS",
+            "official_models": "https://huggingface.co/Qwen",
             "custom_voice_revision": "0" * 40,
             "voice_design_revision": "a" * 40,
         },
@@ -278,9 +294,11 @@ def test_validation_rejects_an_unsubstantiated_voice_design_fallback(
         value["voice_design_attempt"] = {"status": "failed_and_fell_back"}
         candidate_c = value["candidates"][2]
         candidate_c.update(
-            {
-                "generation_method": "generate_custom_voice",
-                "voice_design_is_original": False,
+                {
+                    "generation_method": "generate_custom_voice",
+                    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+                    "model_revision": "0" * 40,
+                    "voice_design_is_original": False,
                 "voice_design_fallback": True,
             }
         )
@@ -306,6 +324,38 @@ def test_validation_requires_immutable_model_revisions(
     )
 
     with pytest.raises(Qwen3Round2AuditionError, match="model revision"):
+        validate_audition_pack(package, project_root=tmp_path)
+
+
+def test_validation_requires_every_isolation_policy_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Omitting a no-reference/no-upload policy field must not silently pass."""
+    package = _make_pack(tmp_path, tmp_path)
+    manifest = json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding",
+        lambda _: manifest["protected_sample_bindings"]["before"],
+    )
+    _rewrite_manifest(package, lambda value: value["policy"].pop("reference_audio_used", None))
+
+    with pytest.raises(Qwen3Round2AuditionError, match="policy"):
+        validate_audition_pack(package, project_root=tmp_path)
+
+
+def test_validation_rejects_a_candidate_revision_not_bound_to_its_official_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A candidate cannot claim an arbitrary revision separate from its declared model."""
+    package = _make_pack(tmp_path, tmp_path)
+    manifest = json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding",
+        lambda _: manifest["protected_sample_bindings"]["before"],
+    )
+    _rewrite_manifest(package, lambda value: value["candidates"][0].update({"model_revision": "b" * 40}))
+
+    with pytest.raises(Qwen3Round2AuditionError, match="candidate provenance"):
         validate_audition_pack(package, project_root=tmp_path)
 
 

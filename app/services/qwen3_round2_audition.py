@@ -19,6 +19,19 @@ from typing import Any, Mapping
 SCHEMA = "qwen3-tts-round2-blind-audition-v1"
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
+POLICY_FALSE_FIELDS = frozenset(
+    {
+        "formal_sample_replaced",
+        "network_audio_upload",
+        "paid_cloud_calls",
+        "reference_audio_used",
+        "target_account_voice_copied_or_cloned",
+    }
+)
+OFFICIAL_REPOSITORY = "https://github.com/QwenLM/Qwen3-TTS"
+OFFICIAL_MODELS = "https://huggingface.co/Qwen"
+CUSTOM_VOICE_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+VOICE_DESIGN_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
 AUDITION_TEXT = (
     "你是不是也有过这种时候？中午饭刚吃完，眼皮就开始打架。很多人第一反应就是："
     "是不是这顿饭吃错了？先别急，真不一定。昨晚没睡踏实，上午又一直坐着，人到了中午，"
@@ -166,7 +179,11 @@ def validate_audition_pack(
     if manifest.get("schema") != SCHEMA or manifest.get("status") != "ready_for_blind_listening":
         raise Qwen3Round2AuditionError("audition manifest schema or status is invalid")
     policy = manifest.get("policy")
-    if not isinstance(policy, Mapping) or policy.get("paid_cloud_calls") is not False or policy.get("target_account_voice_copied_or_cloned") is not False:
+    if (
+        not isinstance(policy, Mapping)
+        or set(policy) != POLICY_FALSE_FIELDS
+        or any(policy.get(field) is not False for field in POLICY_FALSE_FIELDS)
+    ):
         raise Qwen3Round2AuditionError("audition policy disclosure is invalid")
     disclosure = manifest.get("disclosure")
     if not isinstance(disclosure, Mapping) or disclosure.get("ai_generated_voice") is not True:
@@ -183,6 +200,8 @@ def validate_audition_pack(
     if (
         not isinstance(model_source, Mapping)
         or model_source.get("license") != "Apache-2.0"
+        or model_source.get("official_repository") != OFFICIAL_REPOSITORY
+        or model_source.get("official_models") != OFFICIAL_MODELS
         or not isinstance(model_source.get("custom_voice_revision"), str)
         or COMMIT_RE.fullmatch(str(model_source.get("custom_voice_revision"))) is None
         or not isinstance(model_source.get("voice_design_revision"), str)
@@ -201,6 +220,28 @@ def validate_audition_pack(
         if not isinstance(candidate_id, str) or candidate_id in observed_ids:
             raise Qwen3Round2AuditionError("candidate id is invalid")
         observed_ids.add(candidate_id)
+        if candidate_id in {"candidate-a", "candidate-b"}:
+            expected_model = CUSTOM_VOICE_MODEL
+            expected_method = "generate_custom_voice"
+            revision_key = "custom_voice_revision"
+        elif candidate_id == "candidate-c" and candidate.get("generation_method") == "generate_voice_design":
+            expected_model = VOICE_DESIGN_MODEL
+            expected_method = "generate_voice_design"
+            revision_key = "voice_design_revision"
+        elif candidate_id == "candidate-c" and candidate.get("generation_method") == "generate_custom_voice":
+            expected_model = CUSTOM_VOICE_MODEL
+            expected_method = "generate_custom_voice"
+            revision_key = "custom_voice_revision"
+        else:
+            raise Qwen3Round2AuditionError("candidate provenance is invalid")
+        if (
+            candidate.get("engine") != "Qwen3TTSModel"
+            or candidate.get("model") != expected_model
+            or candidate.get("model_license") != "Apache-2.0"
+            or candidate.get("generation_method") != expected_method
+            or candidate.get("model_revision") != model_source.get(revision_key)
+        ):
+            raise Qwen3Round2AuditionError("candidate provenance is not bound to its official model")
         rendered = _relative_child(root, candidate.get("file"), "candidate")
         mp3 = _relative_child(root, candidate.get("mp3_file"), "candidate MP3")
         raw = _relative_child(root, candidate.get("raw_file"), "raw candidate")

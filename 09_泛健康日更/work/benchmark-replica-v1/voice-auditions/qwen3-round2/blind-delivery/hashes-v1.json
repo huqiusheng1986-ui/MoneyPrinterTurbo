@@ -1,0 +1,24 @@
+{
+  "schema": "blind-delivery-hashes-v1",
+  "disclosure": {
+    "ai_generated_voice": true,
+    "text": "本试听包使用人工智能合成配音。"
+  },
+  "playbacks": [
+    {
+      "blind_label": "试听-01",
+      "file": "试听-01.mp3",
+      "mp3_sha256": "a0d3a315b27664a4b430b3460315e6ebe24868d562e43edc3ca2f2f8122989ef"
+    },
+    {
+      "blind_label": "试听-02",
+      "file": "试听-02.mp3",
+      "mp3_sha256": "bc7a469ad2c59a54b6c8e66429d0579c529027e1f1a28104fcff1d40291cf168"
+    },
+    {
+      "blind_label": "试听-03",
+      "file": "试听-03.mp3",
+      "mp3_sha256": "16fd9b113d134eb81b170ea5ef4a4c83174db6a84155f7dd969cbfb9674f266f"
+    }
+  ]
+}

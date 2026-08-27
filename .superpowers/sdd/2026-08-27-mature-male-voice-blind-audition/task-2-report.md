@@ -8,25 +8,21 @@
 
 ## 可直接使用的匿名试听包
 
-评分者只接触以下五个文件，按播放表的顺序填写评分表：
+评分者只接触 `09_泛健康日更/work/benchmark-replica-v1/voice-auditions/qwen3-round2/blind-delivery/`：其中仅有三条匿名 MP3（`试听-01/02/03.mp3`）、播放表、评分表、AI 披露和非身份哈希收据。按播放表顺序填写评分表。
 
-1. `09_泛健康日更/work/benchmark-replica-v1/voice-auditions/qwen3-round2/blind-playback-order-v1.m3u`
-2. `09_泛健康日更/work/benchmark-replica-v1/voice-auditions/qwen3-round2/blind-scorecard-v1.md`
-3. `candidate-a.mp3`、`candidate-b.mp3`、`candidate-c.mp3`
+播放顺序固定为“试听-01 → 试听-02 → 试听-03”。交付目录内不存在 A/B/C 文件名、引擎、模型、音色、生成指令、种子、revision 或内部映射；所有公开文字物料包含显式披露：**本试听包使用人工智能合成配音。**
 
-播放顺序固定为“试听 01 → 试听 02 → 试听 03”。公开播放表和评分表都不出现引擎、模型、音色、生成指令、种子或 revision；它们也包含显式披露：**本试听包使用人工智能合成配音。**
-
-匿名方法的事实边界：这不是密码学隔离。评分前必须不给评分者 `manifest-v1.json`、`README.md`、`raw/` 或 `blind-review-receipt-v1.json` 的访问权限；否则评分者可以从 manifest 反查来源，盲听即被破坏。评分锁定后由非评分人员依据内部收据揭示映射。
+匿名方法的事实边界：交付目录与外层内部来源材料物理分目录。评分锁定前，评分者只取得 `blind-delivery/`，不取得外层的 manifest、README、raw 或 `blind-review-receipt-v1.json`。后者由非评分人员保存并在评分锁定后处理映射。
 
 ## 候选哈希绑定（不含来源身份）
 
 | 匿名条目 | WAV SHA-256 | MP3 SHA-256 | 固定文本 SHA-256 |
 | --- | --- | --- | --- |
-| 试听 01 | `808b069448fa03b559c5dea478c1dc364980994acd7d68f73e26c55a884d6c11` | `a0d3a315b27664a4b430b3460315e6ebe24868d562e43edc3ca2f2f8122989ef` | `3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee` |
-| 试听 02 | `0f38bf26a4b510641dab967d8ae5d0e920cc5e2b220d056673221fc93b594bde` | `bc7a469ad2c59a54b6c8e66429d0579c529027e1f1a28104fcff1d40291cf168` | `3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee` |
-| 试听 03 | `dc354d5658923bde6f3cf71050b50484900f0024910d9b7b042fb654bcebe70b` | `16fd9b113d134eb81b170ea5ef4a4c83174db6a84155f7dd969cbfb9674f266f` | `3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee` |
+| 试听-01 | `808b069448fa03b559c5dea478c1dc364980994acd7d68f73e26c55a884d6c11` | `a0d3a315b27664a4b430b3460315e6ebe24868d562e43edc3ca2f2f8122989ef` | `3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee` |
+| 试听-02 | `0f38bf26a4b510641dab967d8ae5d0e920cc5e2b220d056673221fc93b594bde` | `bc7a469ad2c59a54b6c8e66429d0579c529027e1f1a28104fcff1d40291cf168` | `3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee` |
+| 试听-03 | `dc354d5658923bde6f3cf71050b50484900f0024910d9b7b042fb654bcebe70b` | `16fd9b113d134eb81b170ea5ef4a4c83174db6a84155f7dd969cbfb9674f266f` | `3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee` |
 
-对应关系与公开文件白名单写在 `blind-review-receipt-v1.json`。自动检查会重新计算全部 WAV、MP3、raw 哈希；不会只信任 JSON 内的声明。
+匿名文件到内部来源条目的对应关系仅在外层 `blind-review-receipt-v1.json` 保存；交付目录只含非身份 `hashes-v1.json`。自动检查会重新计算内部 WAV/MP3/raw 与交付 MP3 的哈希；不会只信任 JSON 内的声明。
 
 ## 机器可验证结论
 
@@ -36,10 +32,11 @@
 | --- | --- | --- |
 | 文本输入一致性 | manifest 固定文本及三条候选文本哈希均为 `3f961a…f67ee` | PASS：三条候选记录的输入文本相同 |
 | WAV 媒体格式 | 3/3 为 48 kHz、单声道、`pcm_s24le` | PASS |
-| MP3 媒体格式 | 3/3 为 48 kHz、单声道 MP3；探测码率分别为 192486、192517、192610 bps | PASS：均高于 160 kbps 门槛 |
-| 时长 | 试听 01=19.680 s；试听 02=18.480 s；试听 03=20.720 s | PASS：与 manifest 逐条相符；时长差是候选表达差异，非统一速度处理 |
-| 响度 / 真峰值 | 试听 01=-19.00 LUFS / -2.12 dBTP；试听 02=-19.18 / -2.00；试听 03=-19.04 / -2.00 | PASS：均在 -19 LUFS 目标的 ±0.25 LU 内，且真峰值不高于 -1.90 dBTP |
-| 播放表 / 评分表 | 三条匿名标签完整，六维均存在，公开文件未含引擎、模型或音色身份字段，且含 AI 披露 | PASS |
+| 交付 MP3 媒体格式 | 3/3 为 48 kHz、单声道 MP3；探测码率分别为 192486、192517、192610 bps | PASS：均高于 160 kbps 门槛 |
+| 时长 | 试听-01=19.680 s；试听-02=18.480 s；试听-03=20.720 s | PASS：与 manifest 逐条相符；时长差是候选表达差异，非统一速度处理 |
+| WAV 响度 / 真峰值 | 试听-01=-19.00 LUFS / -2.12 dBTP；试听-02=-19.18 / -2.00；试听-03=-19.04 / -2.00 | PASS：WAV 仍满足原标准化复测 |
+| 交付 MP3 响度 / 真峰值 | 试听-01=-19.27 / -2.39；试听-02=-19.44 / -2.25；试听-03=-19.30 / -2.26 | PASS：评分者实际 MP3 的 LUFS 最大差值 0.17 LU、真峰值最大差值 0.14 dB，均低于 0.25 门槛 |
+| 交付目录 / 评分表 | 精确白名单的七个匿名文件；三条匿名标签与六维完整，公开文字无来源身份且含 AI 披露 | PASS |
 | 隔离与来源记录 | manifest policy 记录：未用参考音频、对标账号声纹/克隆、网络音频上传、付费云调用；模型来源记录为官方来源、Apache-2.0 | PASS（记录一致性）。这不是对外部供应链或许可证文本的独立法律审计。 |
 
 只读验证命令：
@@ -90,3 +87,40 @@
 ## 风险 / 结论
 
 本包现在可用于人工盲听，但尚不可用于“最佳声音”结论或替换正式样片。最大剩余风险不是技术格式，而是操作纪律：若评分者提前看到 manifest，或只由一人、单一设备、单次试听评分，结果会有明显身份偏差和偶然性。
+
+## Fix round 1/5：审查 Important 修复
+
+- 修复提交：见本轮提交记录。
+- 没有重新生成任何音频，也没有改动原始 `candidate-a/b/c.mp3`、WAV、raw、正式样片或 `take05-full`。`blind-delivery/` 中的三个匿名 MP3 是逐字节复制件，自动检查会同时重算内部来源 MP3 与匿名交付 MP3 的 SHA-256。
+
+### Important 1：物理匿名交付边界
+
+评分者现在只获得 `voice-auditions/qwen3-round2/blind-delivery/`。该目录的允许文件恰好为：`试听-01.mp3`、`试听-02.mp3`、`试听-03.mp3`、播放表、评分表、AI 披露与非身份哈希收据；没有 A/B/C 文件名、内部映射、manifest、raw 或模型信息。外层 `blind-review-receipt-v1.json` 仅供非评分人员保存匿名文件到内部来源条目的映射。
+
+验证器对交付目录实施精确文件白名单，拒绝额外文件、子目录、符号链接和任何文本物料中的来源身份词；并验证播放表只引用匿名文件名。新增测试会把一个 `manifest-v1.json` 放进交付目录，确认验证器因白名单失败。
+
+### Important 2：评分者实际 MP3 的声学复测
+
+验证器保留原始 WAV 复测，同时直接对 `blind-delivery/` 中评分者实际播放的 MP3 运行 FFmpeg `loudnorm`。验收采用相互差值（而不是把 MP3 编码后数值冒充 WAV 目标）：LUFS 最大差值不得超过 `0.25 LU`，真峰值最大差值不得超过 `0.25 dB`。
+
+| 匿名交付项 | WAV LUFS / dBTP | 交付 MP3 LUFS / dBTP |
+| --- | --- | --- |
+| 试听-01 | -19.00 / -2.12 | -19.27 / -2.39 |
+| 试听-02 | -19.18 / -2.00 | -19.44 / -2.25 |
+| 试听-03 | -19.04 / -2.00 | -19.30 / -2.26 |
+
+交付 MP3 的 LUFS 最大差值为 `0.17 LU`，真峰值最大差值为 `0.14 dB`，均通过门槛。新增回归测试会以真实 FFmpeg 重编码把匿名 MP3 提高 6 dB，并同步伪造内部哈希记录；验证器仍在 MP3 相互差值检查处拒绝它，证明检查没有只依赖哈希或 WAV。
+
+### Important 3：policy 与来源绑定
+
+试听 validator 现在要求 policy 恰好包含并均为 `false` 的五项：`formal_sample_replaced`、`network_audio_upload`、`paid_cloud_calls`、`reference_audio_used`、`target_account_voice_copied_or_cloned`。缺失、额外或非 false 的字段均失败。
+
+它还要求官方 repository 与 models URL、许可证、两条固定 revision，并要求每位候选记录 `model_revision`；候选的模型标识、生成方式、引擎和许可证必须与相应官方模型/revision 绑定。生成脚本也会写入 `model_revision`，以免后续重新生成时丢失绑定。新增测试覆盖遗漏 policy 字段和篡改候选 revision。
+
+### Fix round 1 验证结果
+
+1. `\.venv\Scripts\python.exe -m pytest -q test\services\test_qwen3_round2_review.py test\services\test_qwen3_round2_audition.py`
+   - `20 passed in 9.05s`。
+2. `\.venv\Scripts\python.exe 09_泛健康日更\scripts\verify_qwen3_round2_blind_review.py`
+   - 退出码 0；输出三条交付 MP3 的实测 LUFS/真峰值、WAV 对照值和两项相互差值门槛。
+3. Ruff：`All checks passed!`；`py_compile` 退出码 0；`git diff --check` 退出码 0。

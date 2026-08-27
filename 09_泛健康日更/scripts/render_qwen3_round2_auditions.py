@@ -347,6 +347,7 @@ def build_auditions(*, output: Path, model_root: Path) -> dict[str, object]:
                 "engine": "Qwen3TTSModel",
                 "model": f"Qwen/{VOICE_DESIGN_MODEL if kind == 'design' else CUSTOM_VOICE_MODEL}",
                 "model_license": "Apache-2.0",
+                "model_revision": design_revision if kind == "design" else custom_revision,
                 "generation_method": "generate_voice_design" if kind == "design" else "generate_custom_voice",
                 "speaker": plan["speaker"],
                 "voice_design_is_original": kind == "design",
