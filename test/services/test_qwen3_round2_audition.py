@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from types import ModuleType
 
 import pytest
@@ -56,6 +57,25 @@ def _render_module() -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_renderer_has_no_manifest_refresh_entrypoint() -> None:
+    """A validator must not ship an option that can reset recorded baselines."""
+    script = (
+        Path(__file__).resolve().parents[2]
+        / "09_泛健康日更"
+        / "scripts"
+        / "render_qwen3_round2_auditions.py"
+    )
+    completed = subprocess.run(
+        [sys.executable, str(script), "--refresh-provenance"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert completed.returncode == 2
+    assert "unrecognized arguments: --refresh-provenance" in completed.stderr
 
 
 def _write_model_download_receipt(
@@ -135,7 +155,50 @@ def test_runtime_receipt_rejects_metadata_revision_and_license_tampering(
 
     _write_complete_model_runtime(tmp_path, module, model_id, revision)
     (model_dir / "README.md").write_text("---\nlicense: mit\n---\n", encoding="utf-8")
+    readme_metadata = model_dir / ".cache" / "huggingface" / "download" / "README.md.metadata"
+    readme_metadata.write_text(
+        f"{revision}\n{sha256_file(model_dir / 'README.md')}\n0\n", encoding="utf-8"
+    )
     with pytest.raises(Qwen3Round2AuditionError, match="license"):
+        module.build_model_runtime_receipt(tmp_path, model_id=model_id, revision=revision)
+
+
+def test_runtime_receipt_requires_a_supported_metadata_etag(tmp_path: Path) -> None:
+    """Every locally cached runtime file must retain its upstream content ETag."""
+    module = importlib.import_module("app.services.qwen3_round2_audition")
+    model_id = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+    revision = "a" * 40
+    model_dir = _write_complete_model_runtime(tmp_path, module, model_id, revision)
+    metadata = model_dir / ".cache" / "huggingface" / "download" / "config.json.metadata"
+    metadata.write_text(f"{revision}\n\n0\n", encoding="utf-8")
+
+    with pytest.raises(Qwen3Round2AuditionError, match="ETag is missing"):
+        module.build_model_runtime_receipt(tmp_path, model_id=model_id, revision=revision)
+
+
+def test_runtime_receipt_rejects_sha256_metadata_etag_mismatch(tmp_path: Path) -> None:
+    """A SHA-256 cache ETag must equal the full runtime file's bytes."""
+    module = importlib.import_module("app.services.qwen3_round2_audition")
+    model_id = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+    revision = "a" * 40
+    model_dir = _write_complete_model_runtime(tmp_path, module, model_id, revision)
+    metadata = model_dir / ".cache" / "huggingface" / "download" / "model.safetensors.metadata"
+    metadata.write_text(f"{revision}\n{'f' * 64}\n0\n", encoding="utf-8")
+
+    with pytest.raises(Qwen3Round2AuditionError, match="SHA-256 ETag"):
+        module.build_model_runtime_receipt(tmp_path, model_id=model_id, revision=revision)
+
+
+def test_runtime_receipt_rejects_git_blob_metadata_etag_mismatch(tmp_path: Path) -> None:
+    """A 40-character cache ETag is a Git blob SHA-1, not just a revision label."""
+    module = importlib.import_module("app.services.qwen3_round2_audition")
+    model_id = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+    revision = "a" * 40
+    model_dir = _write_complete_model_runtime(tmp_path, module, model_id, revision)
+    metadata = model_dir / ".cache" / "huggingface" / "download" / "config.json.metadata"
+    metadata.write_text(f"{revision}\n{'f' * 40}\n0\n", encoding="utf-8")
+
+    with pytest.raises(Qwen3Round2AuditionError, match="Git blob SHA-1 ETag"):
         module.build_model_runtime_receipt(tmp_path, model_id=model_id, revision=revision)
 
 
@@ -167,6 +230,13 @@ def test_model_runtime_receipts_reject_synchronized_revision_or_file_tampering(
 
     module.validate_model_runtime_receipts(model_source, model_root=tmp_path)
     (custom_dir / "config.json").write_bytes(b"modified runtime config")
+    with pytest.raises(Qwen3Round2AuditionError, match="SHA-256 ETag"):
+        module.validate_model_runtime_receipts(model_source, model_root=tmp_path)
+    config_metadata = custom_dir / ".cache" / "huggingface" / "download" / "config.json.metadata"
+    config_metadata.write_text(
+        f"{custom_revision}\n{sha256_file(custom_dir / 'config.json')}\n0\n",
+        encoding="utf-8",
+    )
     with pytest.raises(Qwen3Round2AuditionError, match="receipt does not match"):
         module.validate_model_runtime_receipts(model_source, model_root=tmp_path)
 

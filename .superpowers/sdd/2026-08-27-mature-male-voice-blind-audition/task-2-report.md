@@ -138,7 +138,7 @@
 
 ### 本地模型完整运行时收据
 
-`manifest-v1.json` 现在为两个实际加载的 `D:\AI\models\qwen3-tts` 本地模型保存独立收据：精确官方 model id、固定 revision、13 个必需运行时文件的相对路径/SHA-256/下载 metadata revision（及存在时 ETag），以及模型卡 `README.md` YAML 的 `apache-2.0` license。`--verify-only` 对实际本地目录重新计算后要求与收据逐项完全一致；两个模型仍分别固定到 `0c0e3051f131929182e2c023b9537f8b1c68adfe` 与 `5ecdb67327fd37bb2e042aab12ff7391903235d3`。
+`manifest-v1.json` 现在为两个实际加载的 `D:\AI\models\qwen3-tts` 本地模型保存独立收据：精确官方 model id、固定 revision、13 个必需运行时文件的相对路径/SHA-256/下载 metadata revision 与 ETag，以及模型卡 `README.md` YAML 的 `apache-2.0` license。`--verify-only` 对实际本地目录重新计算后要求与收据逐项完全一致；两个模型仍分别固定到 `0c0e3051f131929182e2c023b9537f8b1c68adfe` 与 `5ecdb67327fd37bb2e042aab12ff7391903235d3`。
 
 回归测试覆盖必需文件删除、运行时文件字节修改、同步伪改 revision/receipt，以及模型卡 license 不匹配。模型目录本体与大模型权重均未纳入 Git。本检查验证本地文件、下载 metadata 和声明的一致性，不是上游仓库、下载链路或许可证合规的独立审计。
 
@@ -153,3 +153,20 @@
 4. Ruff（审核相关 6 个代码/测试文件）：`All checks passed!`；`py_compile`（两个 validator 与两个脚本）退出码 0；`git diff --check` 退出码 0。
 5. `\.venv\Scripts\python.exe -m pytest -q test/services/test_authorized_voice.py test/services/test_benchmark_2p5d_sample.py test/services/test_qwen3_round2_audition.py test/services/test_qwen3_round2_review.py`
    - `58 passed in 57.37s`；覆盖授权声音、正式样片与试听/评分包的交叉回归。
+
+## Final audit fix round 2：强制 ETag 内容校验与不可重设基线
+
+- 本轮只补充运行时收据字段、验证代码、测试和报告；没有改动或重生成候选音频、raw、正式样片或 `take05-full.wav`。
+- 受控迁移仅更新现有 `manifest-v1.json` 的两个模型运行时收据，不改写 `protected_sample_bindings`。当前 manifest SHA-256：`215587a705dd27d9d5464ec12e72071f7f52dfc5d2c96172368e34a81e58f216`。
+
+每个 13 项运行时文件现在都要求下载 metadata 的 ETag 存在且可验证：64 位十六进制按文件 SHA-256，40 位十六进制按 Git blob SHA-1（含 `blob <size>\0` 头）；缺失或其他格式失败。收据逐项记录原始 ETag、算法和实算值，验证时重新计算并要求完全一致。两个模型合计 26 项在本机严格复核通过。
+
+此前用于更新既有 manifest 的 `--refresh-provenance` 与其重写 before/after 绑定的逻辑已删除；渲染器不再提供重设历史基线的入口。回归测试确认该参数被 argparse 拒绝，并覆盖 ETag 缺失、SHA-256 不匹配和 Git blob SHA-1 不匹配。
+
+本检查仍只证明本地缓存文件、metadata 与记录的一致性；它不能取代上游下载渠道、仓库真实性、许可证合规或人工听感审查。
+
+验证命令与结果：
+
+1. `\.venv\Scripts\python.exe -m pytest -q test/services/test_qwen3_round2_audition.py`：`24 passed in 1.91s`。
+2. `\.venv\Scripts\python.exe 09_泛健康日更\scripts\render_qwen3_round2_auditions.py --verify-only`：退出码 0；3 条候选、26 个严格 ETag 运行时文件与全部正式资产绑定一致。
+3. Ruff：`All checks passed!`；`py_compile` 退出码 0；六项正式资产 SHA-256 均与既有基线一致。

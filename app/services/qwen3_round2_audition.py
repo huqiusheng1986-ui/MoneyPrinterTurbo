@@ -84,6 +84,32 @@ def _metadata_revision(metadata_path: Path) -> tuple[str, str | None]:
     return fields[0], fields[1] if len(fields) > 1 and fields[1] else None
 
 
+def _git_blob_sha1(path: Path) -> str:
+    """Return Git's SHA-1 object id for one regular file without loading it all."""
+    digest = hashlib.sha1()
+    digest.update(f"blob {path.stat().st_size}\0".encode("ascii"))
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _verified_metadata_etag(path: Path, etag: str | None, sha256: str) -> tuple[str, str]:
+    """Validate the Hugging Face cache's file-content ETag against local bytes."""
+    if etag is None:
+        raise Qwen3Round2AuditionError("model runtime metadata ETag is missing")
+    if SHA256_RE.fullmatch(etag) is not None:
+        algorithm, actual = "sha256", sha256
+    elif COMMIT_RE.fullmatch(etag) is not None:
+        algorithm, actual = "git_blob_sha1", _git_blob_sha1(path)
+    else:
+        raise Qwen3Round2AuditionError("model runtime metadata ETag is unsupported")
+    if actual != etag:
+        label = "SHA-256" if algorithm == "sha256" else "Git blob SHA-1"
+        raise Qwen3Round2AuditionError(f"model runtime {label} ETag does not match file")
+    return algorithm, actual
+
+
 def _model_card_license(model_card: Path) -> str:
     try:
         payload = model_card.read_text(encoding="utf-8")
@@ -122,13 +148,18 @@ def build_model_runtime_receipt(
         metadata_revision, metadata_etag = _metadata_revision(metadata)
         if metadata_revision != revision:
             raise Qwen3Round2AuditionError("model runtime metadata revision does not match receipt")
+        file_sha256 = sha256_file(path)
+        etag_algorithm, etag_actual = _verified_metadata_etag(
+            path, metadata_etag, file_sha256
+        )
         item = {
             "relative_path": relative_name,
-            "sha256": sha256_file(path),
+            "sha256": file_sha256,
             "metadata_revision": metadata_revision,
+            "metadata_etag": metadata_etag,
+            "metadata_etag_algorithm": etag_algorithm,
+            "metadata_etag_actual": etag_actual,
         }
-        if metadata_etag is not None:
-            item["metadata_etag"] = metadata_etag
         runtime_files.append(item)
     license_value = _model_card_license(model_dir / "README.md")
     if license_value != "apache-2.0":

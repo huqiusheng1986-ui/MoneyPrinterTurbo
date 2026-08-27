@@ -395,54 +395,15 @@ def build_auditions(*, output: Path, model_root: Path) -> dict[str, object]:
     return manifest
 
 
-def refresh_audition_provenance(*, output: Path, model_root: Path) -> dict[str, object]:
-    """Refresh only hash receipts for an existing isolated audition package."""
-    _require_generation_locations(output=output, model_root=model_root)
-    manifest_path = output / "manifest-v1.json"
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise Qwen3Round2AuditionError("existing audition manifest is unreadable") from exc
-    if not isinstance(manifest, dict):
-        raise Qwen3Round2AuditionError("existing audition manifest is invalid")
-    custom_revision = _model_revision(model_root, CUSTOM_VOICE_MODEL)
-    design_revision = _model_revision(model_root, VOICE_DESIGN_MODEL)
-    model_source = manifest.get("model_source")
-    if not isinstance(model_source, dict) or (
-        model_source.get("custom_voice_revision") != custom_revision
-        or model_source.get("voice_design_revision") != design_revision
-    ):
-        raise Qwen3Round2AuditionError("existing manifest revision does not match local model")
-    model_source["runtime_receipts"] = {
-        "custom_voice": build_model_runtime_receipt(
-            model_root, model_id=f"Qwen/{CUSTOM_VOICE_MODEL}", revision=custom_revision
-        ),
-        "voice_design": build_model_runtime_receipt(
-            model_root, model_id=f"Qwen/{VOICE_DESIGN_MODEL}", revision=design_revision
-        ),
-    }
-    manifest["protected_sample_bindings"] = {
-        "before": protected_sample_binding(PROJECT_ROOT),
-        "after": protected_sample_binding(PROJECT_ROOT),
-    }
-    _write_json(manifest_path, manifest)
-    return validate_audition_pack(output, model_root=model_root)
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate isolated local Qwen3-TTS round-two audition WAVs")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--models-root", type=Path, default=MODEL_ROOT)
     parser.add_argument("--verify-only", action="store_true")
-    parser.add_argument("--refresh-provenance", action="store_true")
     args = parser.parse_args(argv)
     try:
-        if args.verify_only and args.refresh_provenance:
-            raise Qwen3Round2AuditionError("verify-only and refresh-provenance are mutually exclusive")
         if args.verify_only:
             receipt = validate_audition_pack(args.output, model_root=args.models_root)
-        elif args.refresh_provenance:
-            receipt = refresh_audition_provenance(output=args.output, model_root=args.models_root)
         else:
             receipt = build_auditions(output=args.output, model_root=args.models_root)
     except (Qwen3Round2AuditionError, OSError, ValueError, json.JSONDecodeError) as exc:
