@@ -1,0 +1,274 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+from app.services.qwen3_round2_audition import (
+    Qwen3Round2AuditionError,
+    SCHEMA,
+    sha256_file,
+    validate_audition_pack,
+)
+
+
+AUDITION_TEXT = (
+    "你是不是也有过这种时候？中午饭刚吃完，眼皮就开始打架。很多人第一反应就是："
+    "是不是这顿饭吃错了？先别急，真不一定。昨晚没睡踏实，上午又一直坐着，人到了中午，"
+    "本来就容易没精神。"
+)
+
+
+def _run(*command: str) -> None:
+    subprocess.run(command, check=True, capture_output=True, text=True)
+
+
+def _make_pack(tmp_path: Path, project_root: Path) -> Path:
+    package = tmp_path / "qwen3-round2"
+    raw_dir = package / "raw"
+    package.mkdir()
+    raw_dir.mkdir()
+    seed = tmp_path / "seed.wav"
+    normalized = tmp_path / "normalized.wav"
+    mp3 = tmp_path / "normalized.mp3"
+    _run(
+        "ffmpeg",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=220:duration=0.25:sample_rate=48000",
+        "-ac",
+        "1",
+        "-c:a",
+        "pcm_s24le",
+        str(seed),
+    )
+    shutil.copyfile(seed, normalized)
+    _run("ffmpeg", "-y", "-i", str(normalized), "-ar", "48000", "-ac", "1", "-b:a", "192k", str(mp3))
+
+    bindings = {
+        "official_review_pack_manifest_sha256": "1" * 64,
+        "official_review_pack_sha256": "2" * 64,
+        "official_draft_sha256": "3" * 64,
+        "official_voice_provenance_sha256": "4" * 64,
+        "take05_full_sha256": "5" * 64,
+        "authorized_voice_manifest_sha256": "6" * 64,
+    }
+    candidates = []
+    text_sha256 = hashlib.sha256(AUDITION_TEXT.encode("utf-8")).hexdigest()
+    for suffix in "abc":
+        candidate_id = f"candidate-{suffix}"
+        wav_path = package / f"{candidate_id}.wav"
+        mp3_path = package / f"{candidate_id}.mp3"
+        raw_path = raw_dir / f"{candidate_id}.wav"
+        shutil.copyfile(normalized, wav_path)
+        shutil.copyfile(mp3, mp3_path)
+        shutil.copyfile(seed, raw_path)
+        candidates.append(
+            {
+                "id": candidate_id,
+                "file": wav_path.name,
+                "mp3_file": mp3_path.name,
+                "raw_file": f"raw/{raw_path.name}",
+                "sha256": sha256_file(wav_path),
+                "mp3_sha256": sha256_file(mp3_path),
+                "raw_sha256": sha256_file(raw_path),
+                "text_sha256": text_sha256,
+                "generation_method": "generate_voice_design" if suffix == "c" else "generate_custom_voice",
+                "voice_design_is_original": suffix == "c",
+                "voice_design_fallback": False,
+                "media": {"sample_rate": 48000, "channels": 1, "codec": "pcm_s24le"},
+                "mp3_media": {
+                    "sample_rate": 48000,
+                    "channels": 1,
+                    "codec": "mp3",
+                    "bit_rate": 192000,
+                },
+            }
+        )
+    manifest = {
+        "schema": SCHEMA,
+        "status": "ready_for_blind_listening",
+        "source": {"text": AUDITION_TEXT, "text_sha256": text_sha256},
+        "policy": {"paid_cloud_calls": False, "target_account_voice_copied_or_cloned": False},
+        "disclosure": {"ai_generated_voice": True},
+        "protected_sample_bindings": {"before": bindings, "after": bindings},
+        "voice_design_attempt": {
+            "status": "succeeded",
+            "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+            "method": "generate_voice_design",
+        },
+        "model_source": {
+            "license": "Apache-2.0",
+            "custom_voice_revision": "0" * 40,
+            "voice_design_revision": "a" * 40,
+        },
+        "candidates": candidates,
+    }
+    (package / "manifest-v1.json").write_text(
+        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+    )
+    return package
+
+
+def _rewrite_manifest(package: Path, mutate) -> None:
+    path = package / "manifest-v1.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    mutate(manifest)
+    path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+
+def test_validation_accepts_a_complete_pack_with_literal_sha256_receipts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A valid lowercase SHA-256 must not be mistaken for malformed input."""
+    package = _make_pack(tmp_path, tmp_path)
+    manifest = json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding",
+        lambda _: manifest["protected_sample_bindings"]["before"],
+    )
+
+    receipt = validate_audition_pack(package, project_root=tmp_path)
+
+    assert receipt["candidate_ids"] == ["candidate-a", "candidate-b", "candidate-c"]
+
+
+def test_validation_rejects_a_different_script_even_when_all_candidates_share_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Using the approved sample transcript would violate the fixed blind-audition script."""
+    package = _make_pack(tmp_path, tmp_path)
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding",
+        lambda _: json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))[
+            "protected_sample_bindings"
+        ]["before"],
+    )
+    wrong_text = "你有没有这样的一种感觉。吃完饭之后整个人就开始犯困。"
+    wrong_hash = hashlib.sha256(wrong_text.encode("utf-8")).hexdigest()
+    _rewrite_manifest(
+        package,
+        lambda value: (
+            value["source"].update({"text": wrong_text, "text_sha256": wrong_hash}),
+            [candidate.update({"text_sha256": wrong_hash}) for candidate in value["candidates"]],
+        ),
+    )
+
+    with pytest.raises(Qwen3Round2AuditionError, match="audition text"):
+        validate_audition_pack(package, project_root=tmp_path)
+
+
+def test_validation_requires_a_hashed_high_quality_mp3_for_every_candidate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A WAV-only package would omit the portable audition deliverable required by the plan."""
+    package = _make_pack(tmp_path, tmp_path)
+    manifest = json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding",
+        lambda _: manifest["protected_sample_bindings"]["before"],
+    )
+    _rewrite_manifest(package, lambda value: value["candidates"][0].pop("mp3_file"))
+
+    with pytest.raises(Qwen3Round2AuditionError, match="MP3"):
+        validate_audition_pack(package, project_root=tmp_path)
+
+
+def test_validation_rejects_a_low_bitrate_mp3_even_with_an_updated_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A low-bitrate replacement must not satisfy the plan's high-quality MP3 contract."""
+    package = _make_pack(tmp_path, tmp_path)
+    manifest = json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding",
+        lambda _: manifest["protected_sample_bindings"]["before"],
+    )
+    candidate = manifest["candidates"][0]
+    mp3 = package / candidate["mp3_file"]
+    _run(
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(package / candidate["file"]),
+        "-b:a",
+        "64k",
+        str(mp3),
+    )
+
+    def record_low_bitrate(value: dict[str, object]) -> None:
+        value["candidates"][0]["mp3_sha256"] = sha256_file(mp3)
+        value["candidates"][0]["mp3_media"]["bit_rate"] = 64000
+
+    _rewrite_manifest(package, record_low_bitrate)
+
+    with pytest.raises(Qwen3Round2AuditionError, match="bitrate"):
+        validate_audition_pack(package, project_root=tmp_path)
+
+
+def test_validation_recomputes_the_current_formal_sample_binding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Copying stale before/after receipts must not hide a modified formal sample."""
+    package = _make_pack(tmp_path, tmp_path)
+    manifest = json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))
+    current = dict(manifest["protected_sample_bindings"]["before"])
+    current["official_draft_sha256"] = "f" * 64
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding", lambda _: current
+    )
+
+    with pytest.raises(Qwen3Round2AuditionError, match="formal sample binding"):
+        validate_audition_pack(package, project_root=tmp_path)
+
+
+def test_validation_rejects_an_unsubstantiated_voice_design_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Calling candidate C a fallback without failure evidence would conceal a skipped attempt."""
+    package = _make_pack(tmp_path, tmp_path)
+    manifest = json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding",
+        lambda _: manifest["protected_sample_bindings"]["before"],
+    )
+
+    def conceal_attempt(value: dict[str, object]) -> None:
+        value["voice_design_attempt"] = {"status": "failed_and_fell_back"}
+        candidate_c = value["candidates"][2]
+        candidate_c.update(
+            {
+                "generation_method": "generate_custom_voice",
+                "voice_design_is_original": False,
+                "voice_design_fallback": True,
+            }
+        )
+
+    _rewrite_manifest(package, conceal_attempt)
+
+    with pytest.raises(Qwen3Round2AuditionError, match="VoiceDesign failure evidence"):
+        validate_audition_pack(package, project_root=tmp_path)
+
+
+def test_validation_requires_immutable_model_revisions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Model names alone are mutable and cannot reproduce a blind-audition candidate."""
+    package = _make_pack(tmp_path, tmp_path)
+    manifest = json.loads((package / "manifest-v1.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(
+        "app.services.qwen3_round2_audition.protected_sample_binding",
+        lambda _: manifest["protected_sample_bindings"]["before"],
+    )
+    _rewrite_manifest(
+        package, lambda value: value["model_source"].pop("custom_voice_revision")
+    )
+
+    with pytest.raises(Qwen3Round2AuditionError, match="model revision"):
+        validate_audition_pack(package, project_root=tmp_path)

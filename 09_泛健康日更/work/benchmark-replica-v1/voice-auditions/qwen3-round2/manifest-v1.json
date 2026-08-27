@@ -1,0 +1,218 @@
+{
+  "candidates": [
+    {
+      "direction": "成熟男性，低沉醇厚，随和可信，像耐心交流的生活方式讲解者。自然口语，语速平稳，句间留出轻微呼吸，不要新闻播报或广告腔。",
+      "engine": "Qwen3TTSModel",
+      "file": "candidate-a.wav",
+      "generation_method": "generate_custom_voice",
+      "id": "candidate-a",
+      "media": {
+        "channels": 1,
+        "codec": "pcm_s24le",
+        "duration_seconds": 20.72,
+        "sample_rate": 48000
+      },
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "model_license": "Apache-2.0",
+      "mp3_file": "candidate-a.mp3",
+      "mp3_media": {
+        "bit_rate": 192610,
+        "channels": 1,
+        "codec": "mp3",
+        "duration_seconds": 20.72,
+        "sample_rate": 48000
+      },
+      "mp3_sha256": "16fd9b113d134eb81b170ea5ef4a4c83174db6a84155f7dd969cbfb9674f266f",
+      "normalization": {
+        "measured_integrated_loudness_lufs": -19.04,
+        "measured_true_peak_dbtp": -2.0,
+        "target_integrated_loudness_lufs": -19.0,
+        "target_true_peak_dbtp": -2.0
+      },
+      "raw_file": "raw/candidate-a.wav",
+      "raw_sha256": "989f32e53731db0ecb8351f49426a987d843e2802032cc68f5523dd63ae6b29a",
+      "sampling": {
+        "do_sample": true,
+        "max_new_tokens": 2048,
+        "temperature": 0.7,
+        "top_p": 0.9
+      },
+      "seed": 1201,
+      "sha256": "dc354d5658923bde6f3cf71050b50484900f0024910d9b7b042fb654bcebe70b",
+      "speaker": "Uncle_Fu",
+      "text_sha256": "3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee",
+      "timing_seconds": {
+        "generation": 54.009,
+        "model_load": 8.953
+      },
+      "voice_design_fallback": false,
+      "voice_design_is_original": false
+    },
+    {
+      "direction": "成熟男性，低沉醇厚，表达更有节奏，重点和转折清晰但不夸张。前半句自然推进，结论前略微放慢；亲和、可信，不要新闻播报、推销或模仿任何真人。",
+      "engine": "Qwen3TTSModel",
+      "file": "candidate-b.wav",
+      "generation_method": "generate_custom_voice",
+      "id": "candidate-b",
+      "media": {
+        "channels": 1,
+        "codec": "pcm_s24le",
+        "duration_seconds": 19.68,
+        "sample_rate": 48000
+      },
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "model_license": "Apache-2.0",
+      "mp3_file": "candidate-b.mp3",
+      "mp3_media": {
+        "bit_rate": 192486,
+        "channels": 1,
+        "codec": "mp3",
+        "duration_seconds": 19.68,
+        "sample_rate": 48000
+      },
+      "mp3_sha256": "a0d3a315b27664a4b430b3460315e6ebe24868d562e43edc3ca2f2f8122989ef",
+      "normalization": {
+        "measured_integrated_loudness_lufs": -19.0,
+        "measured_true_peak_dbtp": -2.12,
+        "target_integrated_loudness_lufs": -19.0,
+        "target_true_peak_dbtp": -2.0
+      },
+      "raw_file": "raw/candidate-b.wav",
+      "raw_sha256": "e217105a35dbb8f87c0e964bb3c02794fde67db14919d74c92e38a6c2b90ff19",
+      "sampling": {
+        "do_sample": true,
+        "max_new_tokens": 2048,
+        "temperature": 0.7,
+        "top_p": 0.9
+      },
+      "seed": 1202,
+      "sha256": "808b069448fa03b559c5dea478c1dc364980994acd7d68f73e26c55a884d6c11",
+      "speaker": "Uncle_Fu",
+      "text_sha256": "3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee",
+      "timing_seconds": {
+        "generation": 49.712,
+        "model_load": 0.0
+      },
+      "voice_design_fallback": false,
+      "voice_design_is_original": false
+    },
+    {
+      "direction": "原创的中年中文男声，低而温和的音色，稳定、随和、可信，像耐心的健康生活方式讲解者。自然口语节奏，关键转折清楚，避免新闻主播、广告推销和任何特定真人的声音或模仿。",
+      "engine": "Qwen3TTSModel",
+      "file": "candidate-c.wav",
+      "generation_method": "generate_voice_design",
+      "id": "candidate-c",
+      "media": {
+        "channels": 1,
+        "codec": "pcm_s24le",
+        "duration_seconds": 18.48,
+        "sample_rate": 48000
+      },
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "model_license": "Apache-2.0",
+      "mp3_file": "candidate-c.mp3",
+      "mp3_media": {
+        "bit_rate": 192517,
+        "channels": 1,
+        "codec": "mp3",
+        "duration_seconds": 18.48,
+        "sample_rate": 48000
+      },
+      "mp3_sha256": "bc7a469ad2c59a54b6c8e66429d0579c529027e1f1a28104fcff1d40291cf168",
+      "normalization": {
+        "measured_integrated_loudness_lufs": -19.18,
+        "measured_true_peak_dbtp": -2.0,
+        "target_integrated_loudness_lufs": -19.0,
+        "target_true_peak_dbtp": -2.0
+      },
+      "raw_file": "raw/candidate-c.wav",
+      "raw_sha256": "e1fb0d1dc66c2de7afeac08db72249755a1daae1bc5ae3de33df3d0a1ce4a685",
+      "sampling": {
+        "do_sample": true,
+        "max_new_tokens": 2048,
+        "temperature": 0.7,
+        "top_p": 0.9
+      },
+      "seed": 1203,
+      "sha256": "0f38bf26a4b510641dab967d8ae5d0e920cc5e2b220d056673221fc93b594bde",
+      "speaker": null,
+      "text_sha256": "3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee",
+      "timing_seconds": {
+        "generation": 46.981,
+        "model_load": 3.516
+      },
+      "voice_design_fallback": false,
+      "voice_design_is_original": true
+    }
+  ],
+  "disclosure": {
+    "ai_generated_voice": true,
+    "text": "本试听包使用人工智能合成配音。"
+  },
+  "environment": {
+    "attention": "sdpa",
+    "cache": "D:\\AI\\models\\qwen3-tts\\huggingface-cache",
+    "device": "cuda:0",
+    "dtype": "bfloat16",
+    "models": "D:\\AI\\models\\qwen3-tts",
+    "python": "3.11.15",
+    "qwen_tts": "0.1.1",
+    "torch": "2.7.1+cu128",
+    "torchaudio": "2.7.1+cu128",
+    "venv": "D:\\AI\\venvs\\qwen3-tts"
+  },
+  "ffmpeg_normalization": {
+    "channels": 1,
+    "codec": "pcm_s24le",
+    "sample_rate": 48000,
+    "target_integrated_loudness_lufs": -19.0,
+    "target_true_peak_dbtp": -2.0
+  },
+  "model_source": {
+    "custom_voice_revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+    "license": "Apache-2.0",
+    "official_models": "https://huggingface.co/Qwen",
+    "official_repository": "https://github.com/QwenLM/Qwen3-TTS",
+    "voice_design_revision": "5ecdb67327fd37bb2e042aab12ff7391903235d3"
+  },
+  "policy": {
+    "formal_sample_replaced": false,
+    "network_audio_upload": false,
+    "paid_cloud_calls": false,
+    "reference_audio_used": false,
+    "target_account_voice_copied_or_cloned": false
+  },
+  "protected_sample_bindings": {
+    "after": {
+      "authorized_voice_manifest_sha256": "74c4070aa779226ccf09a678fc44d12a3e936e07f80fdc8aa3a9484010023614",
+      "official_draft_sha256": "6369a75ba17944ebdbdcd62ee8b7ecb0c0a1bb29af92175a8edeced1355d2cf1",
+      "official_review_pack_manifest_sha256": "3461aaee8fb97a4a83c928cfd5dd48a04c2dcbc9c4eeb3c193177c7db2163594",
+      "official_review_pack_sha256": "3cc5d867409e648f6ce76961a38af768829f002de542d523c34555f64f60dc0f",
+      "official_voice_provenance_sha256": "9660e0b3edb8157ee18d982aa183ef092bcb33cf1520e2ca25a9988e2f231f73",
+      "take05_full_sha256": "81aea16e29b90fef6639187fba5b5ee34b1c83782bd49ba4d481d832be592ed1"
+    },
+    "before": {
+      "authorized_voice_manifest_sha256": "74c4070aa779226ccf09a678fc44d12a3e936e07f80fdc8aa3a9484010023614",
+      "official_draft_sha256": "6369a75ba17944ebdbdcd62ee8b7ecb0c0a1bb29af92175a8edeced1355d2cf1",
+      "official_review_pack_manifest_sha256": "3461aaee8fb97a4a83c928cfd5dd48a04c2dcbc9c4eeb3c193177c7db2163594",
+      "official_review_pack_sha256": "3cc5d867409e648f6ce76961a38af768829f002de542d523c34555f64f60dc0f",
+      "official_voice_provenance_sha256": "9660e0b3edb8157ee18d982aa183ef092bcb33cf1520e2ca25a9988e2f231f73",
+      "take05_full_sha256": "81aea16e29b90fef6639187fba5b5ee34b1c83782bd49ba4d481d832be592ed1"
+    }
+  },
+  "purpose": "isolated internal mature-male voice blind audition; not a formal sample replacement",
+  "schema": "qwen3-tts-round2-blind-audition-v1",
+  "source": {
+    "basis": "fixed verbatim blind-audition text from the approved execution plan",
+    "text": "你是不是也有过这种时候？中午饭刚吃完，眼皮就开始打架。很多人第一反应就是：是不是这顿饭吃错了？先别急，真不一定。昨晚没睡踏实，上午又一直坐着，人到了中午，本来就容易没精神。",
+    "text_sha256": "3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee"
+  },
+  "status": "ready_for_blind_listening",
+  "total_elapsed_seconds": 168.04,
+  "voice_design_attempt": {
+    "method": "generate_voice_design",
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "started_utc": "2026-08-27T16:38:20Z",
+    "status": "succeeded"
+  }
+}
