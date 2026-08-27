@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import shutil
 import subprocess
+from types import ModuleType
 
 import pytest
 
@@ -25,6 +27,39 @@ AUDITION_TEXT = (
 
 def _run(*command: str) -> None:
     subprocess.run(command, check=True, capture_output=True, text=True)
+
+
+def _render_module() -> ModuleType:
+    script = (
+        Path(__file__).resolve().parents[2]
+        / "09_泛健康日更"
+        / "scripts"
+        / "render_qwen3_round2_auditions.py"
+    )
+    spec = importlib.util.spec_from_file_location("render_qwen3_round2_auditions", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _write_model_download_receipt(
+    model_path: Path, *, revision: str, model_bytes: bytes = b"official model"
+) -> None:
+    tokenizer_bytes = b"official speech tokenizer"
+    (model_path / "speech_tokenizer").mkdir(parents=True)
+    (model_path / "model.safetensors").write_bytes(model_bytes)
+    (model_path / "speech_tokenizer" / "model.safetensors").write_bytes(tokenizer_bytes)
+    metadata = model_path / ".cache" / "huggingface" / "download"
+    (metadata / "speech_tokenizer").mkdir(parents=True)
+    (metadata / "model.safetensors.metadata").write_text(
+        f"{revision}\n{hashlib.sha256(b'official model').hexdigest()}\n1.0\n",
+        encoding="utf-8",
+    )
+    (metadata / "speech_tokenizer" / "model.safetensors.metadata").write_text(
+        f"{revision}\n{hashlib.sha256(tokenizer_bytes).hexdigest()}\n1.0\n",
+        encoding="utf-8",
+    )
 
 
 def _make_pack(tmp_path: Path, project_root: Path) -> Path:
@@ -272,3 +307,80 @@ def test_validation_requires_immutable_model_revisions(
 
     with pytest.raises(Qwen3Round2AuditionError, match="model revision"):
         validate_audition_pack(package, project_root=tmp_path)
+
+
+def test_generation_rejects_output_outside_the_single_audition_directory_before_writes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A CLI override must not create new media beneath the protected formal sample."""
+    module = _render_module()
+    unauthorized = (
+        module.PROJECT_ROOT
+        / "09_泛健康日更"
+        / "work"
+        / "benchmark-replica-v1"
+        / "sample-003-2p5d"
+        / "qwen3-round2-review-escape"
+    )
+    assert not unauthorized.exists()
+    monkeypatch.setattr(
+        module,
+        "protected_sample_binding",
+        lambda _: pytest.fail("formal sample was read before the output policy gate"),
+    )
+
+    with pytest.raises(Qwen3Round2AuditionError, match="only permitted output"):
+        module.build_auditions(output=unauthorized, model_root=module.MODEL_ROOT)
+
+    assert not unauthorized.exists()
+
+
+@pytest.mark.parametrize(
+    "unauthorized_root",
+    [Path(r"C:\AI\models\qwen3-tts"), Path(r"D:\AI\models\alternate-qwen3-tts")],
+)
+def test_generation_rejects_c_drive_and_noncanonical_model_roots_before_cache_setup(
+    unauthorized_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Model/cache overrides must not move large artifacts outside the approved D drive root."""
+    module = _render_module()
+    monkeypatch.setattr(
+        module,
+        "_configure_cache",
+        lambda _: pytest.fail("cache environment changed before the model-root policy gate"),
+    )
+
+    with pytest.raises(Qwen3Round2AuditionError, match=r"D:\\AI\\models\\qwen3-tts"):
+        module.build_auditions(output=module.DEFAULT_OUTPUT, model_root=unauthorized_root)
+
+
+def test_model_revision_comes_from_the_loaded_local_directory_not_cache_refs(
+    tmp_path: Path,
+) -> None:
+    """A moving cache ref must not label different local weights with the wrong revision."""
+    module = _render_module()
+    model_name = "Qwen3-TTS-test-model"
+    local_revision = "a" * 40
+    _write_model_download_receipt(tmp_path / model_name, revision=local_revision)
+    ref = tmp_path / "huggingface-cache" / f"models--Qwen--{model_name}" / "refs" / "main"
+    ref.parent.mkdir(parents=True)
+    ref.write_text("b" * 40, encoding="utf-8")
+
+    assert module._model_revision(tmp_path, model_name) == local_revision
+
+
+def test_model_revision_rejects_local_weights_that_do_not_match_download_metadata(
+    tmp_path: Path,
+) -> None:
+    """Copied metadata must not authenticate modified weights loaded by from_pretrained."""
+    module = _render_module()
+    model_name = "Qwen3-TTS-test-model"
+    _write_model_download_receipt(
+        tmp_path / model_name, revision="a" * 40, model_bytes=b"tampered model"
+    )
+    ref = tmp_path / "huggingface-cache" / f"models--Qwen--{model_name}" / "refs" / "main"
+    ref.parent.mkdir(parents=True)
+    ref.write_text("a" * 40, encoding="utf-8")
+
+    with pytest.raises(Qwen3Round2AuditionError, match="local model weight hash"):
+        module._model_revision(tmp_path, model_name)

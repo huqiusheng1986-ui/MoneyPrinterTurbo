@@ -126,12 +126,68 @@ def _configure_cache(model_root: Path) -> None:
     os.environ["TMP"] = r"D:\AI\tmp"
 
 
-def _model_revision(model_root: Path, model_name: str) -> str:
-    ref = model_root / "huggingface-cache" / f"models--Qwen--{model_name}" / "refs" / "main"
-    revision = ref.read_text(encoding="utf-8").strip()
+def _require_generation_locations(*, output: Path, model_root: Path) -> None:
+    expected_output = DEFAULT_OUTPUT.resolve(strict=False)
+    actual_output = Path(output).resolve(strict=False)
+    if actual_output != expected_output:
+        raise Qwen3Round2AuditionError(
+            f"only permitted output is {expected_output}; received {actual_output}"
+        )
+    expected_models = MODEL_ROOT.resolve(strict=False)
+    actual_models = Path(model_root).resolve(strict=False)
+    if actual_models != expected_models:
+        raise Qwen3Round2AuditionError(
+            f"models and caches must remain at {expected_models}; received {actual_models}"
+        )
+
+
+def _verified_weight_revision(model_path: Path, relative_weight: Path) -> str:
+    metadata = (
+        model_path
+        / ".cache"
+        / "huggingface"
+        / "download"
+        / relative_weight.parent
+        / f"{relative_weight.name}.metadata"
+    )
+    try:
+        lines = metadata.read_text(encoding="utf-8").splitlines()
+        revision, expected_sha256 = lines[0], lines[1]
+    except (OSError, IndexError, UnicodeError) as exc:
+        raise Qwen3Round2AuditionError(
+            f"local model download metadata is unavailable: {relative_weight.as_posix()}"
+        ) from exc
     if re.fullmatch(r"[0-9a-f]{40}", revision) is None:
-        raise Qwen3Round2AuditionError(f"official model revision is unavailable: {model_name}")
+        raise Qwen3Round2AuditionError("local model revision is invalid")
+    if re.fullmatch(r"[0-9a-f]{64}", expected_sha256) is None:
+        raise Qwen3Round2AuditionError("local model weight receipt is invalid")
+    weight = model_path / relative_weight
+    try:
+        actual_sha256 = sha256_file(weight)
+    except OSError as exc:
+        raise Qwen3Round2AuditionError(
+            f"local model weight is unavailable: {relative_weight.as_posix()}"
+        ) from exc
+    if actual_sha256 != expected_sha256:
+        raise Qwen3Round2AuditionError(
+            f"local model weight hash does not match download metadata: {relative_weight.as_posix()}"
+        )
     return revision
+
+
+def _model_revision(model_root: Path, model_name: str) -> str:
+    model_path = (model_root / model_name).resolve(strict=True)
+    revisions = {
+        _verified_weight_revision(model_path, Path("model.safetensors")),
+        _verified_weight_revision(
+            model_path, Path("speech_tokenizer") / "model.safetensors"
+        ),
+    }
+    if len(revisions) != 1:
+        raise Qwen3Round2AuditionError(
+            f"local model weights come from different revisions: {model_name}"
+        )
+    return revisions.pop()
 
 
 def _load_model(model_path: Path):
@@ -168,6 +224,7 @@ blind human listening review.
 
 
 def build_auditions(*, output: Path, model_root: Path) -> dict[str, object]:
+    _require_generation_locations(output=output, model_root=model_root)
     if output.exists():
         raise Qwen3Round2AuditionError("output already exists; refusing to overwrite any audition")
     custom_path = model_root / CUSTOM_VOICE_MODEL
