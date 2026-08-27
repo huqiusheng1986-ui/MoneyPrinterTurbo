@@ -99,3 +99,44 @@ VoiceDesign 真实调用 `generate_voice_design` 成功，未发生 OOM 或 Wind
 - `flash-attn` 未安装，Qwen 使用官方支持的 PyTorch SDPA 路径，影响速度而非本次产物正确性。
 - SoX 未安装；Qwen 包导入会打印可选工具警告。本流程音频保存使用 soundfile、标准化使用 FFmpeg，实际生成与检查均通过。
 - venv 中仍有前次失败安装留下的 `~orch*` 目录，因此 pip 会打印 `Ignoring invalid distribution ~orch` 警告；当前 torch/torchaudio/CUDA 运行已验证，但环境后续可单独清理，不应在本任务里冒险删除大目录。
+
+## Fix round 1/5：Important 审查修复
+
+- 修复实现提交：`85d98eedea299bebedabef42d7c92391c3dd2e37`
+- 本轮保留既有三条试听音频、raw、MP3 与 manifest，未重新生成，也未修改正式样片。
+
+### 修复内容
+
+1. 隔离输出强制约束
+   - `build_auditions()` 现在首先解析并比较目标路径，只允许唯一目录 `09_泛健康日更/work/benchmark-replica-v1/voice-auditions/qwen3-round2`。
+   - 非法 `--output` 会在设置缓存环境、读取正式样片或创建任何目录之前失败；包括正式 `sample-003-2p5d` 下的新子目录。
+2. 模型与缓存根目录强制约束
+   - 生成只接受 `D:\AI\models\qwen3-tts`；C 盘和其他 D 盘目录都会在 `_configure_cache()` 前失败，不能用 `--models-root` 绕过大模型/缓存隔离。
+3. revision 绑定实际加载模型
+   - 不再从独立 `huggingface-cache/.../refs/main` 读取 revision。
+   - revision 改从 `from_pretrained()` 实际加载目录内 `.cache/huggingface/download/*.metadata` 读取。
+   - 同时重新计算并核对主 `model.safetensors` 与 `speech_tokenizer/model.safetensors` 的 SHA-256；两个权重必须匹配各自下载元数据且来自同一 revision，否则生成失败。
+   - 对现有两个真实本地模型做了只读全权重校验：CustomVoice 得到 `0c0e3051f131929182e2c023b9537f8b1c68adfe`，VoiceDesign 得到 `5ecdb67327fd37bb2e042aab12ff7391903235d3`，均与既有 manifest 一致；校验耗时 `7.377 s`。
+
+### 新增边界测试与完整结果
+
+新增 5 个用例覆盖：正式样片目录逃逸、C 盘模型根、非规范 D 盘模型根、cache ref 与本地目录 revision 分叉、权重被修改但元数据未变。
+
+1. RED：`\.venv\Scripts\python.exe -m pytest -q test/services/test_qwen3_round2_audition.py -k "generation_rejects or model_revision_comes or model_revision_rejects"`
+   - 修复前结果：`5 failed, 7 deselected in 0.16s`；失败分别证明路径门禁尚未执行、revision 错取 cache ref、篡改权重未被拒绝。
+2. GREEN：同一命令
+   - 修复后结果：`5 passed, 7 deselected in 0.10s`。
+3. 聚焦全文件：`\.venv\Scripts\python.exe -m pytest -q test/services/test_qwen3_round2_audition.py`
+   - 结果：`12 passed in 3.33s`。
+4. 既有试听包：`D:\AI\venvs\qwen3-tts\Scripts\python.exe 09_泛健康日更\scripts\render_qwen3_round2_auditions.py --verify-only`
+   - 结果：`candidate_count=3`，ID `candidate-a/b/c`；正式样片 before/after 六项绑定全部通过且相同。
+5. 静态检查：`\.venv\Scripts\ruff.exe check 09_泛健康日更/scripts/render_qwen3_round2_auditions.py test/services/test_qwen3_round2_audition.py`
+   - 结果：`All checks passed!`
+6. 编译检查：`\.venv\Scripts\python.exe -m py_compile 09_泛健康日更\scripts\render_qwen3_round2_auditions.py`
+   - 结果：退出码 `0`，无输出。
+7. `git diff --check`
+   - 结果：退出码 `0`；只有 Git 的 LF→CRLF 工作区提示，无空白错误。
+
+### Deferred minor
+
+- 审查记录的 minor（validator 尚未独立复核 manifest duration/LUFS/true-peak）按本轮指令 deferred，未夹带到 fix round 1。
