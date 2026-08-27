@@ -62,3 +62,7 @@ Date: 2026-08-27
 - The local-import builder and CLI now require the explicitly named search-index count (`search_index_video_count` / `--search-index-video-count`). A supplied search-index count remains operator-supplied evidence and cannot prove completeness.
 - Legacy `advertised_total` input is retained only as a fail-closed migration guard: any non-null API use raises `advertised_total is ambiguous; use search_index_video_count`; the hidden legacy CLI flag exits with `--advertised-total is ambiguous; use --search-index-video-count`. No legacy value is mapped to either v2 count.
 - Test-first evidence: the new API and CLI legacy-use tests failed against the prior silent mapping, then passed after the explicit API/CLI change. The six-file import/catalog/rewrite/voice suite reports 275 passed; the complete twelve-file suite reports 389 passed, 0 failed/errors/skipped.
+
+## Third remediation (review finding)
+
+- Expanded the Task 4 Ruff-format command to its three concrete files and verified it with `uv run python -m ruff format --check app/services/benchmark_2p5d_sample.py test/services/test_benchmark_2p5d_sample.py 09_泛健康日更/scripts/render_benchmark_2p5d_sample.py` (3 files already formatted); the only remaining three-dot backticked text in this plan is JSON/comment examples, not commands.

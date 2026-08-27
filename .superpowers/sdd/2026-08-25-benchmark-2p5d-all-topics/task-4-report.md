@@ -49,7 +49,7 @@ Completed after two remediation rounds. The scoped re-review confirmed that the 
 - Second-remediation TDD RED was observed for the absent continuous depth mesh and absent distinct depth/z tracks. The new structural tests inspect the real mesh cells, prove per-pixel destination coverage is exactly one, prove shared source nodes are continuous, and require three different nonzero image transforms plus a fourth programmatic-panel z speed.
 - `python -m pytest test/services/test_benchmark_2p5d_sample.py test/services/test_benchmark_complete_topic_catalog.py test/services/test_benchmark_topic_catalog.py test/services/test_authorized_voice.py -q` — 144 passed.
 - `python -m ruff check app/services/benchmark_2p5d_sample.py test/services/test_benchmark_2p5d_sample.py 09_泛健康日更/scripts/render_benchmark_2p5d_sample.py` — passed.
-- `python -m ruff format --check ...` — all 3 files already formatted.
+- `python -m ruff format --check app/services/benchmark_2p5d_sample.py test/services/test_benchmark_2p5d_sample.py 09_泛健康日更/scripts/render_benchmark_2p5d_sample.py` — all 3 files already formatted.
 - `python -m app.services.benchmark_complete_topic_catalog validate 09_泛健康日更/benchmark/心上解忧铺减脂观/public-topic-catalog-v2.json` — passed.
 - `git diff --cached --check` — passed before the implementation commit.
 
