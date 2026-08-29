@@ -1,0 +1,28 @@
+{
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio_mix": "voice_only_no_music_review_draft",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "caption_timing_method": "approved-script character-weighted draft alignment",
+  "content_id": "HC20260829-001",
+  "distribution_capability_absent": true,
+  "fps": 24,
+  "music_used": false,
+  "no_music_fallback_available": true,
+  "reference_audio_used": false,
+  "renderer": "deterministic_pillow_programmatic_2p5d_plus_local_ffmpeg",
+  "schema": "benchmark-five-topic-2p5d-render-v3",
+  "script_sha256": "e082bec84a5b6aa7f453f90cb51bfa3b2343c870aa2f4d8eaa29ca799d120595",
+  "status": "draft_render_complete",
+  "storyboard_sha256": "e028deaa80a78b58a34515824d7b471f84087cb2c0dd4120dfedddd91d229e53",
+  "subtitle_sha256": "35aa451b6c80bb8197df0f2f7ef1738745b252c3ab7db39ec805804ca5d6ad37",
+  "target_account_media_used": false,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "体重突然涨了一两斤，就是长胖了吗",
+  "video_bytes": 1330411,
+  "video_sha256": "0819f68300f3e9dd18c9df40c732a00aa99c8149fb1464977b17ff0c5c47f7d2",
+  "voice_receipt_sha256": "0850c6c32dd747975b008e1ce29c44bb4b6f7fad60782d76fffff1a23334ded7",
+  "voice_sha256": "94db77a8a1ec817361c3dce3523191c35a27baadf379a7512ebb364466bf0886"
+}

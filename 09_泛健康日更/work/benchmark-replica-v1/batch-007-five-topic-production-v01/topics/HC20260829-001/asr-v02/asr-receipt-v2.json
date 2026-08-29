@@ -1,0 +1,76 @@
+{
+  "assessment": {
+    "length_ratio": 1.0,
+    "normalized_expected_length": 134,
+    "normalized_recognized_length": 134,
+    "sequence_similarity": 0.940299,
+    "status": "auxiliary_text_completeness_check_passed",
+    "thresholds": {
+      "maximum_length_ratio": 1.1,
+      "minimum_length_ratio": 0.9,
+      "minimum_sequence_similarity": 0.9
+    }
+  },
+  "content_id": "HC20260829-001",
+  "distribution_capability_absent": true,
+  "machine_check_boundary": {
+    "checks": "辅助发现明显漏读、增读或内容错位。",
+    "does_not_prove": "不证明中文读音、自然度、气口、音色稳定性或主观质量。",
+    "human_listening_still_required": true
+  },
+  "model": {
+    "compute_type": "int8",
+    "ctranslate2_version": "4.7.1",
+    "device": "cpu",
+    "faster_whisper_version": "1.1.0",
+    "id": "Systran/faster-whisper-small",
+    "initial_prompt_disclosed": "以下是简体中文健康知识口播。",
+    "language": "zh",
+    "model_files": [
+      {
+        "relative_path": "config.json",
+        "resolved_relative_path": "blobs/e5047537059bd8f182d9ca64c470201585015187",
+        "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+      },
+      {
+        "relative_path": "model.bin",
+        "resolved_relative_path": "blobs/3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+        "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+      },
+      {
+        "relative_path": "tokenizer.json",
+        "resolved_relative_path": "blobs/7818adb6de9fa3064d3ff81226fdd675be1f6344",
+        "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      },
+      {
+        "relative_path": "vocabulary.txt",
+        "resolved_relative_path": "blobs/c9074644d9d1205686f16d411564729461324b75",
+        "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      }
+    ],
+    "revision": "536b0662742c02347bc0e980a01041f333bce120"
+  },
+  "recognized_text_sha256": "62e3d4dc405a4a3ca9c1653d3fa48c82f657f44becaea390167162c3bac50520",
+  "schema": "benchmark-five-topic-local-asr-v2",
+  "script_sha256": "e082bec84a5b6aa7f453f90cb51bfa3b2343c870aa2f4d8eaa29ca799d120595",
+  "segments": [
+    {
+      "end_seconds": 11.68,
+      "start_seconds": 0.0,
+      "text": "今天上撑突然多了一两斤。先别急着把它全算成脂肪。短期数字还会受淫水、延分、进食和排便等影响。"
+    },
+    {
+      "end_seconds": 24.2,
+      "start_seconds": 11.68,
+      "text": "更有用的做法是用同一台称在相近时间和相似穿着下记录,每周看一次连续趋势。不要因为一个数字就极端结实或临时加烈。"
+    },
+    {
+      "end_seconds": 32.64,
+      "start_seconds": 24.2,
+      "text": "若体中在没有明显原因的情况下快速持续变化,或同时出现水肿、气短等不适,应咨询医疗专业人员。"
+    }
+  ],
+  "segments_sha256": "4a317c71be5d1006d12dacfa7de8dcadb9fdfa6806640439f8b1d8031ba48a46",
+  "source_audio_sha256": "94db77a8a1ec817361c3dce3523191c35a27baadf379a7512ebb364466bf0886",
+  "status": "auxiliary_text_completeness_check_passed"
+}

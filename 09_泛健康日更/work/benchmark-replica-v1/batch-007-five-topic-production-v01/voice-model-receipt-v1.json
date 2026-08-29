@@ -1,0 +1,22 @@
+{
+  "direction": "原创的中年中文男声，低而温和，稳定、随和、可信，像在跟一个熟人解释生活里的健康常识，不是照稿念。开头带一点关切；‘先别急’前后留短停顿；列出三项时自然分组；结尾提醒稍慢、克制收住。避免新闻主播、广告推销、夸张表演或模仿任何真人。",
+  "direction_sha256": "0182bdbe1a7e530811de7acc35563821270721cfa994a1fc0ffa1041db0bd6a0",
+  "distribution_capability_absent": true,
+  "generation_method": "generate_voice_design",
+  "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+  "model_license": "Apache-2.0",
+  "model_revision": "5ecdb67327fd37bb2e042aab12ff7391903235d3",
+  "policy": {
+    "network_audio_transfer": false,
+    "paid_cloud_calls": false,
+    "reference_audio_used": false,
+    "target_account_voice_copied_or_cloned": false
+  },
+  "selected_blind_label": "试听-02",
+  "selected_candidate_id": "candidate-c",
+  "selected_fullscript_manifest_sha256": "10e2d8b3140a69b3f2de7a4bcd53050cf85ea36dcaf01b71137fd4fa0a8facfa",
+  "selected_fullscript_wav_sha256": "73d7ff6c56f8f7550420bd1c57da64a914df88c7ffdac0ab1cb2e4007ec85f75",
+  "selection_receipt_sha256": "b4de9df53de6acf3b01c35537bd31e5bc4beef81f78c997ad1f25dd7e74520ef",
+  "selection_was_blind": true,
+  "voice_design_is_original": true
+}

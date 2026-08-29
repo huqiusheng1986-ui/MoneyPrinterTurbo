@@ -1,0 +1,176 @@
+{
+  "ai_voice_disclosure": "AI配音",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "content_id": "HC20260829-003",
+  "distribution_capability_absent": true,
+  "duration_seconds": 30.1,
+  "fps": 24,
+  "phases": [
+    {
+      "end_seconds": 4.3,
+      "headline": "外卖不必先算卡路里",
+      "index": 1,
+      "role": "钩子",
+      "start_seconds": 0.0,
+      "visual_interaction": "菜单数字淡出，空餐盒成为主角"
+    },
+    {
+      "end_seconds": 8.6,
+      "headline": "先找蔬菜",
+      "index": 2,
+      "role": "第一步",
+      "start_seconds": 4.3,
+      "visual_interaction": "蔬菜从菜单飞入餐盒"
+    },
+    {
+      "end_seconds": 12.9,
+      "headline": "再找一份蛋白质类食物",
+      "index": 3,
+      "role": "第二步",
+      "start_seconds": 8.6,
+      "visual_interaction": "鱼、蛋、豆、瘦肉轮播可选"
+    },
+    {
+      "end_seconds": 17.2,
+      "headline": "主食保留适量",
+      "index": 4,
+      "role": "第三步",
+      "start_seconds": 12.9,
+      "visual_interaction": "主食滑杆从零回到适中位置"
+    },
+    {
+      "end_seconds": 21.5,
+      "headline": "水或无糖选项优先",
+      "index": 5,
+      "role": "饮料",
+      "start_seconds": 17.2,
+      "visual_interaction": "含糖饮料与水杯完成替换动画"
+    },
+    {
+      "end_seconds": 25.8,
+      "headline": "炸物浓汁，别每次占满",
+      "index": 6,
+      "role": "频率",
+      "start_seconds": 21.5,
+      "visual_interaction": "餐盒占比随点击动态变化"
+    },
+    {
+      "end_seconds": 30.1,
+      "headline": "特殊饮食限制听专业建议",
+      "index": 7,
+      "role": "边界",
+      "start_seconds": 25.8,
+      "visual_interaction": "过敏与医嘱图标出现"
+    }
+  ],
+  "schema": "benchmark-five-topic-2p5d-production-storyboard-v1",
+  "source_media_policy": {
+    "programmatic_visuals_only": true,
+    "reference_audio_used": false,
+    "target_account_media_used": false,
+    "target_account_voice_copied_or_cloned": false
+  },
+  "style": "原创2.5D生活数据场景+程序化中文与图表互动",
+  "subtitle_cues": [
+    {
+      "end_seconds": 1.369,
+      "sequence": 1,
+      "start_seconds": 0.15,
+      "text": "上班点外卖，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 3.57,
+      "sequence": 2,
+      "start_seconds": 1.369,
+      "text": "不用先背一堆卡路里。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 4.789,
+      "sequence": 3,
+      "start_seconds": 3.57,
+      "text": "打开菜单时，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 6.204,
+      "sequence": 4,
+      "start_seconds": 4.789,
+      "text": "可以先找蔬菜，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 9.389,
+      "sequence": 5,
+      "start_seconds": 6.204,
+      "text": "再找一份鱼、蛋、豆制品或瘦肉类食物，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 10.804,
+      "sequence": 6,
+      "start_seconds": 9.389,
+      "text": "主食保留适量，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 13.399,
+      "sequence": 7,
+      "start_seconds": 10.804,
+      "text": "饮料尽量选水或无糖选项。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 16.78,
+      "sequence": 8,
+      "start_seconds": 13.399,
+      "text": "炸物、浓汁和高盐加工肉不必彻底禁止，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 19.571,
+      "sequence": 9,
+      "start_seconds": 16.78,
+      "text": "但别让它们每次都占满餐盒。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 22.756,
+      "sequence": 10,
+      "start_seconds": 19.571,
+      "text": "这个方法强调食物种类和可持续性，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 24.171,
+      "sequence": 11,
+      "start_seconds": 22.756,
+      "text": "不是统一处方；",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 27.945,
+      "sequence": 12,
+      "start_seconds": 24.171,
+      "text": "有特殊疾病或饮食限制的人应听从医疗专",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 29.95,
+      "sequence": 13,
+      "start_seconds": 27.945,
+      "text": "业人员或专业建议。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    }
+  ],
+  "voice_direction": "原创的中年中文男声，低而温和，稳定、随和、可信，像在跟一个熟人解释生活里的健康常识，不是照稿念。开头带一点关切；转折前后留短停顿；列举时自然分组；结尾提醒稍慢、克制收住。避免新闻主播、广告推销、夸张表演或模仿任何真人。",
+  "voice_selection": "试听-02",
+  "work_canvas": [
+    540,
+    960
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "assessment": {
+    "length_ratio": 1.0,
+    "normalized_expected_length": 132,
+    "normalized_recognized_length": 132,
+    "sequence_similarity": 0.939394,
+    "status": "auxiliary_text_completeness_check_passed",
+    "thresholds": {
+      "maximum_length_ratio": 1.1,
+      "minimum_length_ratio": 0.9,
+      "minimum_sequence_similarity": 0.9
+    }
+  },
+  "content_id": "HC20260829-004",
+  "distribution_capability_absent": true,
+  "machine_check_boundary": {
+    "checks": "辅助发现明显漏读、增读或内容错位。",
+    "does_not_prove": "不证明中文读音、自然度、气口、音色稳定性或主观质量。",
+    "human_listening_still_required": true
+  },
+  "model": {
+    "compute_type": "int8",
+    "ctranslate2_version": "4.7.1",
+    "device": "cpu",
+    "faster_whisper_version": "1.1.0",
+    "id": "Systran/faster-whisper-small",
+    "initial_prompt_disclosed": "以下是简体中文健康知识口播。",
+    "language": "zh",
+    "model_files": [
+      {
+        "relative_path": "config.json",
+        "resolved_relative_path": "blobs/e5047537059bd8f182d9ca64c470201585015187",
+        "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+      },
+      {
+        "relative_path": "model.bin",
+        "resolved_relative_path": "blobs/3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+        "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+      },
+      {
+        "relative_path": "tokenizer.json",
+        "resolved_relative_path": "blobs/7818adb6de9fa3064d3ff81226fdd675be1f6344",
+        "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      },
+      {
+        "relative_path": "vocabulary.txt",
+        "resolved_relative_path": "blobs/c9074644d9d1205686f16d411564729461324b75",
+        "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      }
+    ],
+    "revision": "536b0662742c02347bc0e980a01041f333bce120"
+  },
+  "recognized_text_sha256": "e88991e0cae5ccdb9f5f05c77f2a2a5a2ede4d4353ba5ab7cf22ea5cd70a1742",
+  "schema": "benchmark-five-topic-local-asr-v2",
+  "script_sha256": "e4166e5ea73733716a58b3bd216656a89f17d089fc434f8a10cc8f8b94a48938",
+  "segments": [
+    {
+      "end_seconds": 4.2,
+      "start_seconds": 0.0,
+      "text": "简直期一提蛋白质,很多人马上想到鸡胸肉和蛋白粉。"
+    },
+    {
+      "end_seconds": 11.3,
+      "start_seconds": 4.2,
+      "text": "其实蛋白质来源不止一种,鱼、蛋、奶、豆类、坚果和瘦肉都可以轮换。"
+    },
+    {
+      "end_seconds": 19.7,
+      "start_seconds": 11.3,
+      "text": "重点不是越多越好,也不是把主食和蔬菜挤掉,而是在整体均衡里给蛋白质类食物留位置。"
+    },
+    {
+      "end_seconds": 25.8,
+      "start_seconds": 19.7,
+      "text": "具体需要量会受年龄、体型、活动量和健康状况影响。"
+    },
+    {
+      "end_seconds": 31.6,
+      "start_seconds": 25.8,
+      "text": "腎臟疾病等特殊情况,不要照搬网络数字,因此寻医疗专业人员。"
+    }
+  ],
+  "segments_sha256": "c4cb3281f1774a08c94ab21283858184c1d9d27508be42e404b66699cef34596",
+  "source_audio_sha256": "f4759b9c7b671a2150b0df905821f20550604d471f48f5321cae548d63e30ef9",
+  "status": "auxiliary_text_completeness_check_passed"
+}

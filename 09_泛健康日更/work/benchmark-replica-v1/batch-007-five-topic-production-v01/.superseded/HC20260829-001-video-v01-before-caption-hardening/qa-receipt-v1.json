@@ -1,0 +1,46 @@
+{
+  "chart_values_are_non_medical_illustrations": true,
+  "content_id": "HC20260829-001",
+  "distribution_capability_absent": true,
+  "independent_human_final_review": "pending",
+  "loudness": {
+    "integrated_loudness_lufs": -19.16,
+    "true_peak_dbtp": -1.99
+  },
+  "media": {
+    "audio_codec": "aac",
+    "bytes": 1330391,
+    "channels": 1,
+    "duration_seconds": 32.64,
+    "fps": 24.0,
+    "has_audio": true,
+    "height": 1920,
+    "pixel_format": "yuv420p",
+    "sample_rate": 48000,
+    "sha256": "dbfe914639221883ec76a57f7fec35dd244a6afdef6d057d85db6d13e6750145",
+    "video_codec": "h264",
+    "width": 1080
+  },
+  "medical_review": {
+    "reviewer": "胡秋生",
+    "status": "approved"
+  },
+  "preview": {
+    "bytes": 129070,
+    "height": 640,
+    "sha256": "8a90fef54e3aa2ab7223b49a117be1d8992a19d8be33d627f88c544010be78bb",
+    "source": "decoded_final_mp4",
+    "timestamps_seconds": [
+      5.875,
+      16.32,
+      26.765
+    ],
+    "width": 1080
+  },
+  "preview_sha256": "8a90fef54e3aa2ab7223b49a117be1d8992a19d8be33d627f88c544010be78bb",
+  "publish_ready": false,
+  "schema": "benchmark-five-topic-automatic-qa-v1",
+  "status": "automatic_qa_passed",
+  "subtitle_full_script_coverage": true,
+  "subtitle_line_max_characters": 18
+}

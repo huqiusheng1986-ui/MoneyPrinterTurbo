@@ -1,0 +1,28 @@
+{
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio_mix": "voice_only_no_music_review_draft",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "caption_timing_method": "approved-script character-weighted draft alignment",
+  "content_id": "HC20260829-004",
+  "distribution_capability_absent": true,
+  "fps": 24,
+  "music_used": false,
+  "no_music_fallback_available": true,
+  "reference_audio_used": false,
+  "renderer": "deterministic_pillow_programmatic_2p5d_plus_local_ffmpeg",
+  "schema": "benchmark-five-topic-2p5d-render-v1",
+  "script_sha256": "e4166e5ea73733716a58b3bd216656a89f17d089fc434f8a10cc8f8b94a48938",
+  "status": "draft_render_complete",
+  "storyboard_sha256": "0ca3473c5b23a98e2607d9242042628b444e6dac43fab7b23b6dff5a4bf37f78",
+  "subtitle_sha256": "c37153ccf5da03c05aec4e5b5c8bf64d1c8ac6179684f0e7b2ac88de4fc337a5",
+  "target_account_media_used": false,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "减脂期为什么不能忽略蛋白质",
+  "video_bytes": 1299119,
+  "video_sha256": "657d131198c50661051da349d641f1feb1b48e0e8e54f5f3200a4bc4e4b40d01",
+  "voice_receipt_sha256": "681c13ab6a0052b4fe435806bff8417c8dcb051a4ee5b772daefa48e6b1ff22f",
+  "voice_sha256": "f4759b9c7b671a2150b0df905821f20550604d471f48f5321cae548d63e30ef9"
+}

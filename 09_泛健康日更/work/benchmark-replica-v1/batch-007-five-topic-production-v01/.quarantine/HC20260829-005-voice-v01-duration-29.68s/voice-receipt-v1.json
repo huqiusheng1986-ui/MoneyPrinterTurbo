@@ -1,0 +1,54 @@
+{
+  "ai_disclosure": "本视频使用人工智能合成配音。",
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio": {
+    "mp3_file": "voice.mp3",
+    "mp3_media": {
+      "bit_rate": 192374,
+      "channels": 1,
+      "codec": "mp3",
+      "duration_seconds": 29.68,
+      "sample_rate": 48000
+    },
+    "mp3_sha256": "3d36d2253dbd8bc2e2866914020ba729bc7393c9bda74f0161d447a02295784f",
+    "normalization": {
+      "measured_integrated_loudness_lufs": -19.06,
+      "measured_true_peak_dbtp": -2.0,
+      "target_integrated_loudness_lufs": -19.0,
+      "target_true_peak_dbtp": -2.0
+    },
+    "raw_file": "raw.wav",
+    "raw_media": {
+      "bit_rate": 576011,
+      "channels": 1,
+      "codec": "pcm_s24le",
+      "duration_seconds": 29.68,
+      "sample_rate": 24000
+    },
+    "raw_sha256": "69f966c14d808e8cef3c2e21e9448e91d1aacfd2bc16650c2c2244962eaf6235",
+    "wav_file": "voice.wav",
+    "wav_media": {
+      "bit_rate": 1152027,
+      "channels": 1,
+      "codec": "pcm_s24le",
+      "duration_seconds": 29.68,
+      "sample_rate": 48000
+    },
+    "wav_sha256": "576f1d9037c861d1fcc8619705688d9007ebff7eb48890c50b4b6be234ca53b3"
+  },
+  "audio_time_stretching_used": false,
+  "content_id": "HC20260829-005",
+  "distribution_capability_absent": true,
+  "generation_seconds": 210.266,
+  "network_audio_transfer": false,
+  "paid_cloud_calls": false,
+  "reference_audio_used": false,
+  "schema": "benchmark-five-topic-qwen3-voice-v1",
+  "script_sha256": "48aead6a4248874882978c5a833a64619f4212286a600d2d237bb103d406e6e5",
+  "selected_blind_label": "试听-02",
+  "status": "voice_complete",
+  "synthetic_voice": true,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "体重一段时间不动，先排查哪些干扰",
+  "voice_model_receipt_sha256": "43a0205b10089f36c943effa42fef49ca24dcebd818810ded6339ba381ca6a5b"
+}
