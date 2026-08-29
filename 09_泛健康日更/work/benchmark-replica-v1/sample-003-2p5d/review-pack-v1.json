@@ -1,0 +1,69 @@
+{
+  "contact_sheet": "preview/contact-sheet.png",
+  "critical_frame_qa": {
+    "bytes": 621268,
+    "height": 640,
+    "path": "preview/critical-frame-qa.png",
+    "sha256": "b9e0e6a9ccd3dbcb72e1ce8c1d88a21dd4af8290d957e5d9f5f8932779ca130a",
+    "source": "decoded_final_mp4",
+    "timestamps_seconds": [
+      20.0,
+      34.2,
+      36.2
+    ],
+    "width": 1080
+  },
+  "draft": {
+    "audio_codec": "aac",
+    "bytes": 4696034,
+    "channels": 1,
+    "duration_seconds": 36.5,
+    "fps": 24.0,
+    "has_audio": true,
+    "height": 1920,
+    "path": "render/draft.mp4",
+    "pixel_format": "yuv420p",
+    "sample_rate": 48000,
+    "sha256": "6369a75ba17944ebdbdcd62ee8b7ecb0c0a1bb29af92175a8edeced1355d2cf1",
+    "video_codec": "h264",
+    "width": 1080
+  },
+  "evidence": [
+    {
+      "supports": "tiredness can have multiple contributors and persistent unexplained tiredness warrants professional advice",
+      "title": "NHS tiredness and fatigue",
+      "url": "https://www.nhs.uk/symptoms/tiredness-and-fatigue/"
+    },
+    {
+      "supports": "sleep and physical activity are relevant general-wellness context",
+      "title": "CDC taking care overview",
+      "url": "https://www.cdc.gov/howrightnow/taking-care/index.html"
+    }
+  ],
+  "human_review_required": true,
+  "music": {
+    "reason": "No music is required for this real-voice sample.",
+    "used": false
+  },
+  "request_sha256": "54056614e64cb9bd3e8ec63abbe14822b50b17f8754aeceb16fd077b9b531272",
+  "safety_footer": "若白天困倦持续、原因不明或影响生活，请咨询医生或医疗专业人员。",
+  "schema": "benchmark-2p5d-review-pack-v1",
+  "scope": "general wellness observation; not diagnosis or treatment",
+  "status": "draft_ready_for_human_review",
+  "title": "饭后犯困，先别只怪这一顿：连续观察3个变量",
+  "visual_depth_contract": {
+    "destination_partition": "mutually_exclusive_full_coverage",
+    "image_depth_tracks": [
+      "background",
+      "subject_table",
+      "foreground_props"
+    ],
+    "mesh_grid": [
+      9,
+      16
+    ],
+    "programmatic_panel_independent_z_speed": true,
+    "shared_source_boundaries": true,
+    "source_image_count": 1
+  }
+}

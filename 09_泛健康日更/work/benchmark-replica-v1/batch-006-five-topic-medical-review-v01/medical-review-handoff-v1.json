@@ -1,0 +1,47 @@
+{
+  "schema": "benchmark-five-topic-medical-review-handoff-v1",
+  "batch_id": "HB20260829",
+  "status": "medical_review_pending",
+  "reviewer_requested": "胡秋生",
+  "approval_record_present": false,
+  "distribution_capability_absent": true,
+  "review_scope": "逐条核对核心结论、边界、就医提醒、口语稿及来源；批准、退回或注明修改。",
+  "approval_warning": "此交接包没有任何医学批准记录；上一条样片的批准不适用于本批次。",
+  "items": [
+    {
+      "content_id": "HC20260829-001",
+      "topic": "体重突然涨了一两斤，就是长胖了吗",
+      "source_topic_id": "topic-56de7e1e8ab06cdef40ac4ac",
+      "source_raw_title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！",
+      "medical_review_status": "pending"
+    },
+    {
+      "content_id": "HC20260829-002",
+      "topic": "体重没变、围度变了，算不算在进步",
+      "source_topic_id": "topic-seed-13",
+      "source_raw_title": "减肥时是体重秤的变化重要，还是围度的变化重要？",
+      "medical_review_status": "pending"
+    },
+    {
+      "content_id": "HC20260829-003",
+      "topic": "上班族点外卖，怎样搭配更均衡",
+      "source_topic_id": "topic-da287ea36721c4f8e9ac96b5",
+      "source_raw_title": "上班族减肥，外卖这样点...",
+      "medical_review_status": "pending"
+    },
+    {
+      "content_id": "HC20260829-004",
+      "topic": "减脂期为什么不能忽略蛋白质",
+      "source_topic_id": "topic-3e5470dd91271bda7b419577",
+      "source_raw_title": "为什么减肥一定要吃够蛋白质？",
+      "medical_review_status": "pending"
+    },
+    {
+      "content_id": "HC20260829-005",
+      "topic": "体重一段时间不动，先排查哪些干扰",
+      "source_topic_id": "topic-afe9fe694f274217c72dd436",
+      "source_raw_title": "体重不动也许是遇到了平台期，试试以下4个小技巧",
+      "medical_review_status": "pending"
+    }
+  ]
+}

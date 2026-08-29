@@ -1,0 +1,17 @@
+{
+  "schema": "benchmark-adjacent-editorial-style-v2",
+  "brand_name": "体重节奏研究所",
+  "canvas": {"width": 1080, "height": 1920},
+  "safe_text_region": [80, 100, 1000, 1780],
+  "palette": {
+    "cream": "#EFEFEB",
+    "deep_teal": "#111111",
+    "coral": "#C94F45",
+    "mustard": "#B8A25A",
+    "sage": "#71817C",
+    "ink": "#090909"
+  },
+  "accent_cycle": ["coral", "mustard", "sage"],
+  "texture": {"kind": "generated-paper-grain-v2", "seed": 240825, "density": 1500},
+  "geometry": {"kind": "editorial-band-diagram-v2"}
+}

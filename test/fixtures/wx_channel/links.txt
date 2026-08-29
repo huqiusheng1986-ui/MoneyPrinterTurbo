@@ -1,0 +1,4 @@
+# wx_channel TXT link export
+https://channels.weixin.qq.com/pages/first?token=private
+not a URL
+https://channels.weixin.qq.com/pages/second

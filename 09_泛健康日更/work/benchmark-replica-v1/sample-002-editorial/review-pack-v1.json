@@ -1,0 +1,120 @@
+{
+  "artifacts": [
+    {
+      "bytes": 4074,
+      "path": "medical-evidence-receipt-v1.json",
+      "sha256": "e51ede647fc788fb267779d50090b6b020bed2564b45b664649dfd31d4b1c603"
+    },
+    {
+      "bytes": 973,
+      "path": "originality-receipt-v1.json",
+      "sha256": "cb26e4a0c5da442861c997971019e0d5e6bc8d1dfbfe1c72777bd0166a08c269"
+    },
+    {
+      "bytes": 94552,
+      "path": "render/cards/card-01.png",
+      "sha256": "77882b64b54b86cecce1eeb6195b70a72d4a04b10d6a91d37812f8821f67f9e6"
+    },
+    {
+      "bytes": 124082,
+      "path": "render/cards/card-02.png",
+      "sha256": "34ccc12c141bfb546a22303d427c7db8655158aa3948260c3f623ceb9220b34d"
+    },
+    {
+      "bytes": 106250,
+      "path": "render/cards/card-03.png",
+      "sha256": "96fbb2c4d3b968b8fe9159982a32cfcf8b6be05d3866c224830fbf5ede5d1039"
+    },
+    {
+      "bytes": 94428,
+      "path": "render/cards/card-04.png",
+      "sha256": "9f75f324d37300a8a24021a8ae04b01d192f66c51d5e05c966481235b04d461a"
+    },
+    {
+      "bytes": 107260,
+      "path": "render/cards/card-05.png",
+      "sha256": "3c5abb27e5cff4d255c424b2a4a71dcadd3307225ec64d0532d9f96e97c235d9"
+    },
+    {
+      "bytes": 106522,
+      "path": "render/cards/card-06.png",
+      "sha256": "c41a930bc685f7787f975d5aee1ab50b248bcb90f3050bd8612eaae8038f2bda"
+    },
+    {
+      "bytes": 2839304,
+      "path": "render/draft.mp4",
+      "sha256": "f57dc0df197e7c2f9a44885c6921da4a8e90217051f79081f02053fe73071ecb"
+    },
+    {
+      "bytes": 2768,
+      "path": "render/render-receipt-v1.json",
+      "sha256": "3bb3b22265b29a4f25c4229fc046c970ec1b94c17fe82a066c6506eb10f993e5"
+    },
+    {
+      "bytes": 1225,
+      "path": "render/timing-v1.json",
+      "sha256": "065342b95385bd88c6074b611c3a4602ee4f2ffeb615341e27c894374a8fed71"
+    },
+    {
+      "bytes": 4669,
+      "path": "rewrite-brief-v1.json",
+      "sha256": "df876875af725164344c71f2d288c9f4fc91fe426a8a46157a6e987698730544"
+    },
+    {
+      "bytes": 928,
+      "path": "selection-receipt-v1.json",
+      "sha256": "603c84c14f86cbc7627a6567f401b1960328396bd4f9d8de177150539e1cdfa5"
+    }
+  ],
+  "automatic_publishing": false,
+  "card_count": 6,
+  "draft": {
+    "bytes": 2839304,
+    "duration_seconds": 49.0,
+    "fps": 24.0,
+    "height": 1920,
+    "path": "render/draft.mp4",
+    "sha256": "f57dc0df197e7c2f9a44885c6921da4a8e90217051f79081f02053fe73071ecb",
+    "width": 1080
+  },
+  "failures": [],
+  "medical_evidence_receipt": {
+    "bytes": 4074,
+    "path": "medical-evidence-receipt-v1.json",
+    "sha256": "e51ede647fc788fb267779d50090b6b020bed2564b45b664649dfd31d4b1c603",
+    "status": "approved"
+  },
+  "originality_receipt": {
+    "approved": true,
+    "bytes": 973,
+    "path": "originality-receipt-v1.json",
+    "sha256": "cb26e4a0c5da442861c997971019e0d5e6bc8d1dfbfe1c72777bd0166a08c269"
+  },
+  "public_title": "秤上的突然变化先别急着下结论",
+  "publication_capability": "not_implemented",
+  "render_receipt": {
+    "bytes": 2768,
+    "path": "render/render-receipt-v1.json",
+    "sha256": "3bb3b22265b29a4f25c4229fc046c970ec1b94c17fe82a066c6506eb10f993e5"
+  },
+  "request_sha256": "6cd6a2e1721aecc2b0272eaa2dcbcda20e194ec705136d01461fa1b198d617f8",
+  "review_lifecycle": "fresh_approved",
+  "review_tasks": [
+    "final_editorial_review",
+    "rights_and_originality_review",
+    "manual_publish_decision_outside_this_pipeline"
+  ],
+  "schema": "benchmark-replica-review-pack-v1",
+  "selected_topic": {
+    "abstract_topic": "短期体重上涨不等于脂肪增加",
+    "duration": "01:15",
+    "duration_seconds": 75,
+    "observed_at": "2026-08-24T17:16:55+08:00",
+    "public_metric": 92,
+    "risk_flags": [],
+    "source_label": "微信视频号公开账号页面",
+    "title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！"
+  },
+  "status": "draft_ready_for_human_review",
+  "transition_history": null
+}

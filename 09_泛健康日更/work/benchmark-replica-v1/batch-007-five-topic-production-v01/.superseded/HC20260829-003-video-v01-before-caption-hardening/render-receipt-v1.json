@@ -1,0 +1,28 @@
+{
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio_mix": "voice_only_no_music_review_draft",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "caption_timing_method": "approved-script character-weighted draft alignment",
+  "content_id": "HC20260829-003",
+  "distribution_capability_absent": true,
+  "fps": 24,
+  "music_used": false,
+  "no_music_fallback_available": true,
+  "reference_audio_used": false,
+  "renderer": "deterministic_pillow_programmatic_2p5d_plus_local_ffmpeg",
+  "schema": "benchmark-five-topic-2p5d-render-v1",
+  "script_sha256": "8b2763854ebec488f42584edaaefe58cc3783d96f1d07178cbaddf6352f241f8",
+  "status": "draft_render_complete",
+  "storyboard_sha256": "b084fdd199c2a30eec83bdc510cdbcc986cd4b4a6cacff1c6a956ec594de80c0",
+  "subtitle_sha256": "4d07f966dbd26d99a238d3fb96d497d01307c603f4aeb79a34b5df00cfa54f8f",
+  "target_account_media_used": false,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "上班族点外卖，怎样搭配更均衡",
+  "video_bytes": 1187013,
+  "video_sha256": "5b0b07f84e6e6ea69779691c5a99b3ddb414e4148a82a3266f084cac01264c06",
+  "voice_receipt_sha256": "0cc3b4c180db3d03d62c986fab448ceb998c93d873473779a4ffe115cfa6c8b6",
+  "voice_sha256": "cef5d2b2d980db1394eacf57edbf91a376e30830661640c41b1e89979a4a29ba"
+}

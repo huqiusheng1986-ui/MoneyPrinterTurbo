@@ -1,0 +1,41 @@
+{
+  "schema": "benchmark-review-transition-history-v1",
+  "transitions": [
+    {
+      "approved_request_sha256": "70885a4161fdc07a7eca349cd2b8bb4e1105137cad9369b577a0cea324f9ed9e",
+      "from_status": "pending_human_review",
+      "prior_canonical_artifacts": [
+        {
+          "bytes": 928,
+          "path": "prior-state/selection-receipt-v1.json",
+          "sha256": "603c84c14f86cbc7627a6567f401b1960328396bd4f9d8de177150539e1cdfa5"
+        },
+        {
+          "bytes": 4195,
+          "path": "prior-state/rewrite-brief-v1.json",
+          "sha256": "f6e490b4f4c5f0ebc1ca20e53884486d056ebfba878c6d581f2d000c644297b1"
+        },
+        {
+          "bytes": 973,
+          "path": "prior-state/originality-receipt-v1.json",
+          "sha256": "d4521dd1ecd010f1b0d40383b12640ffa91325d6026999703d6b547152510e08"
+        },
+        {
+          "bytes": 3611,
+          "path": "prior-state/medical-evidence-receipt-v1.json",
+          "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14"
+        }
+      ],
+      "prior_request_sha256": "e95fb3ba6228cefc00d9f29d8d5e0e3344dd4ce73a902181305d183130fa5fc7",
+      "prior_review_pack_bytes": 2129,
+      "prior_review_pack_manifest_bytes": 227,
+      "prior_review_pack_manifest_path": "prior-state/review-pack-manifest-v1.json",
+      "prior_review_pack_manifest_sha256": "46e1aca0ebeba27aba5ac08d21e6ea5fa1271eec27c02b3e0bc07ddbded9193a",
+      "prior_review_pack_path": "prior-state/review-pack-v1.json",
+      "prior_review_pack_sha256": "f3b35f6ecfdb7bd37bfdb9c78fc66c05fd1c036554fc63379b489216eb56a7cd",
+      "review_subject_sha256": "89cff713cbc8f3387c3905bdb64fb6133a719acb8d8fba1233e176e2c4020834",
+      "sequence": 1,
+      "to_status": "draft_ready_for_human_review"
+    }
+  ]
+}

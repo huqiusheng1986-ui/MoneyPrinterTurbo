@@ -1,0 +1,57 @@
+{
+  "content_id": "HC20260829-002",
+  "batch_id": "HB20260829",
+  "category": "progress_measurement",
+  "audience": "中国大陆35—60岁关注体重管理的成年人",
+  "topic": "体重没变、围度变了，算不算在进步",
+  "scenario": "体重数字没有变化，但衣服腰部变得宽松",
+  "hook": "体重没动，裤腰松了，这当然值得记录。",
+  "core_claim": "体重和腰围提供不同信息，结合多项连续记录比单看一个数字更完整。",
+  "mechanism": "体重反映总体重量，腰围帮助描述腹部尺寸，两者都受测量条件和短期波动影响。",
+  "action": "固定时间、位置和方法，连续记录体重、腰围、活动耐力和习惯变化。",
+  "interaction": "画面让体重、腰围、活动耐力和习惯四张数据卡合并成一张趋势面板。",
+  "applicable_to": [
+    "正在记录生活方式变化且希望观察多维进展的成年人"
+  ],
+  "not_applicable_to": [
+    "需要专业营养治疗、术后康复或特殊疾病管理的人群"
+  ],
+  "medical_attention": "如需判断个人健康风险，应由医疗专业人员结合病史和其他指标评估。",
+  "sources": [
+    {
+      "title": "Healthy Weight",
+      "publisher": "U.S. Centers for Disease Control and Prevention",
+      "url": "https://www.cdc.gov/diabetes/living-with/healthy-weight.html",
+      "published_at": "2024-05-15"
+    },
+    {
+      "title": "Intensive Weight Management Programme",
+      "publisher": "Cambridge University Hospitals NHS Foundation Trust",
+      "url": "https://www.cuh.nhs.uk/patient-information/intensive-weight-management-programme-phase-i-initial-weight-loss-plan-solid-food/",
+      "published_at": "2026-02-25"
+    }
+  ],
+  "medical_review": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": "",
+    "notes": "等待真实医学人工审核；不得将批次范围确认视为医学批准。"
+  },
+  "automated_qa": {
+    "status": "pending",
+    "checked_at": ""
+  },
+  "final_qa": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": ""
+  },
+  "quality": {
+    "topic_value": 19,
+    "medical_credibility": 18,
+    "retention": 18,
+    "visual_explanation": 14,
+    "save_value": 14,
+    "follow_conversion": 8
+  }
+}

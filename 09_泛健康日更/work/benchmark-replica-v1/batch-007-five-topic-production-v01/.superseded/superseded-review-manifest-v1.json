@@ -1,0 +1,488 @@
+{
+  "artifacts": [
+    {
+      "bytes": 306109,
+      "path": "final-review-v01-before-asr-segment-binding/batch-contact-sheet.png",
+      "sha256": "b3f12926837ddb033a0eb18385a89ba36428cdd6d1adcc3cf9e8c0e1a657c6b8"
+    },
+    {
+      "bytes": 10750,
+      "path": "final-review-v01-before-asr-segment-binding/final-review-handoff-v1.json",
+      "sha256": "ad891f86d3ac910a27d4906671157c5c5c0a8de63905a6c477686de36196f1cb"
+    },
+    {
+      "bytes": 306109,
+      "path": "final-review-v01-before-chart-label-hardening/batch-contact-sheet.png",
+      "sha256": "b3f12926837ddb033a0eb18385a89ba36428cdd6d1adcc3cf9e8c0e1a657c6b8"
+    },
+    {
+      "bytes": 10750,
+      "path": "final-review-v01-before-chart-label-hardening/final-review-handoff-v1.json",
+      "sha256": "3e5a8154c3f33068abb7300ad67ebb572d34af057027d8182ab1a806ff1f0a45"
+    },
+    {
+      "bytes": 306088,
+      "path": "final-review-v01-before-security-hardening/batch-contact-sheet.png",
+      "sha256": "d8a341fd82089bc9c111b6eb344dc8e0bd84c4d298ef5663fa81f644a07a9158"
+    },
+    {
+      "bytes": 7111,
+      "path": "final-review-v01-before-security-hardening/final-review-handoff-v1.json",
+      "sha256": "b17ed09ca62038ce837abca6d08f984f7a2005c7a20c4d8b1238ec2fa19b7bda"
+    },
+    {
+      "bytes": 3084,
+      "path": "HC20260829-001-asr-v01-before-segment-binding/asr-receipt-v1.json",
+      "sha256": "ec4720f0e61c258afc31fa0372ad4645c297674588a0a5e5f0c3b286b73d3e70"
+    },
+    {
+      "bytes": 433,
+      "path": "HC20260829-001-asr-v01-before-segment-binding/recognized-text-v1.txt",
+      "sha256": "ce8b50bde006f1f9ca92d8ff711a766c1d222a2f4a8e90dafb5740ef90c861ba"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-001-video-v01-before-caption-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 129070,
+      "path": "HC20260829-001-video-v01-before-caption-hardening/preview-critical.png",
+      "sha256": "8a90fef54e3aa2ab7223b49a117be1d8992a19d8be33d627f88c544010be78bb"
+    },
+    {
+      "bytes": 1259,
+      "path": "HC20260829-001-video-v01-before-caption-hardening/qa-receipt-v1.json",
+      "sha256": "918d794e10e3cc404e4b58636b6fb6d4ded22cff8c67eb1e4a9e258d649e47c7"
+    },
+    {
+      "bytes": 1326,
+      "path": "HC20260829-001-video-v01-before-caption-hardening/render-receipt-v1.json",
+      "sha256": "e328156edaa2c2f47245324914df15f51c68ea786ac8af9348b2b5362f2273a0"
+    },
+    {
+      "bytes": 451,
+      "path": "HC20260829-001-video-v01-before-caption-hardening/script-v1.txt",
+      "sha256": "e082bec84a5b6aa7f453f90cb51bfa3b2343c870aa2f4d8eaa29ca799d120595"
+    },
+    {
+      "bytes": 5956,
+      "path": "HC20260829-001-video-v01-before-caption-hardening/storyboard-v1.json",
+      "sha256": "e8509b0a06abd87f5743fbb35c54fb811fc4698e36817e88a0ea10e77116298a"
+    },
+    {
+      "bytes": 1024,
+      "path": "HC20260829-001-video-v01-before-caption-hardening/subtitles.srt",
+      "sha256": "d7eafbd6ed83a947ffb8339934ab00387bec022e4997847fc12cb9b4af2f76c6"
+    },
+    {
+      "bytes": 1330391,
+      "path": "HC20260829-001-video-v01-before-caption-hardening/video.mp4",
+      "sha256": "dbfe914639221883ec76a57f7fec35dd244a6afdef6d057d85db6d13e6750145"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-001-video-v02-before-chart-label-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 128978,
+      "path": "HC20260829-001-video-v02-before-chart-label-hardening/preview-critical.png",
+      "sha256": "ab44009bcf4fa0599cf57f63ae865fb9963cd06b9a118f16bdc51d1b6b44cd13"
+    },
+    {
+      "bytes": 1259,
+      "path": "HC20260829-001-video-v02-before-chart-label-hardening/qa-receipt-v1.json",
+      "sha256": "6cc87d737940195cbcb3ede82886097007dc40e7d08a5d5ae45540397f2d24e6"
+    },
+    {
+      "bytes": 1326,
+      "path": "HC20260829-001-video-v02-before-chart-label-hardening/render-receipt-v1.json",
+      "sha256": "3e16e0be9f594bb404fd0394bf24d6440a2722f15b468dc640c9bd7c960be03b"
+    },
+    {
+      "bytes": 451,
+      "path": "HC20260829-001-video-v02-before-chart-label-hardening/script-v1.txt",
+      "sha256": "e082bec84a5b6aa7f453f90cb51bfa3b2343c870aa2f4d8eaa29ca799d120595"
+    },
+    {
+      "bytes": 5956,
+      "path": "HC20260829-001-video-v02-before-chart-label-hardening/storyboard-v1.json",
+      "sha256": "e028deaa80a78b58a34515824d7b471f84087cb2c0dd4120dfedddd91d229e53"
+    },
+    {
+      "bytes": 1024,
+      "path": "HC20260829-001-video-v02-before-chart-label-hardening/subtitles.srt",
+      "sha256": "35aa451b6c80bb8197df0f2f7ef1738745b252c3ab7db39ec805804ca5d6ad37"
+    },
+    {
+      "bytes": 1328603,
+      "path": "HC20260829-001-video-v02-before-chart-label-hardening/video.mp4",
+      "sha256": "6fcb70b6ca10de5ddd661b97aeb39aedf1e3be8f10be9e2303692081ac7bd64d"
+    },
+    {
+      "bytes": 3422,
+      "path": "HC20260829-002-asr-v01-before-segment-binding/asr-receipt-v1.json",
+      "sha256": "1d5c7e0341159e41fd2655e56b1375f5664b045e9ab52ef90ce2a359437f2a2d"
+    },
+    {
+      "bytes": 422,
+      "path": "HC20260829-002-asr-v01-before-segment-binding/recognized-text-v1.txt",
+      "sha256": "d5fa1bca924ff2d95af59db3d5fbf3772e8090e1089df2b2983d60e61ed77a4d"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-002-video-v01-before-caption-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 136849,
+      "path": "HC20260829-002-video-v01-before-caption-hardening/preview-critical.png",
+      "sha256": "3de9772619672f0429f706986333bdec3eff2fae460a06b9d5b918882f0bb189"
+    },
+    {
+      "bytes": 1262,
+      "path": "HC20260829-002-video-v01-before-caption-hardening/qa-receipt-v1.json",
+      "sha256": "1fb49f5c02bf44dc9231aa65d81680c34b6673c2ecdd494a71bbfb91ba48ac87"
+    },
+    {
+      "bytes": 1326,
+      "path": "HC20260829-002-video-v01-before-caption-hardening/render-receipt-v1.json",
+      "sha256": "7213847d17a7fe3a01857eac947dcf5c89f17ba018c5e784372af9c6f83ea8aa"
+    },
+    {
+      "bytes": 436,
+      "path": "HC20260829-002-video-v01-before-caption-hardening/script-v1.txt",
+      "sha256": "13018d2ee0c88fff52d55ac5c97bb604135617231a050264dc18e46203c4bcda"
+    },
+    {
+      "bytes": 5701,
+      "path": "HC20260829-002-video-v01-before-caption-hardening/storyboard-v1.json",
+      "sha256": "cf8ba848b5f736fd0757bdc6a0ac9ba265d9676b9f3b299558d5ad2e400a2dac"
+    },
+    {
+      "bytes": 970,
+      "path": "HC20260829-002-video-v01-before-caption-hardening/subtitles.srt",
+      "sha256": "acb2eff6f0a18d19ce4bbb03491b76b3d14f920fdfcfde1473b0cbb1254281c9"
+    },
+    {
+      "bytes": 1295799,
+      "path": "HC20260829-002-video-v01-before-caption-hardening/video.mp4",
+      "sha256": "9c212cc8fcaff008f53305352676819744681e28cc3d2287a03f031888228b3a"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-002-video-v02-before-chart-label-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 137187,
+      "path": "HC20260829-002-video-v02-before-chart-label-hardening/preview-critical.png",
+      "sha256": "c3cf87e5a834efadc1c69f9dff4449ef560044072c14e83bc0bf5f1bd689a43a"
+    },
+    {
+      "bytes": 1262,
+      "path": "HC20260829-002-video-v02-before-chart-label-hardening/qa-receipt-v1.json",
+      "sha256": "4abdd59fd4ddb4f6534bef9eef5f1d6cd874154754447b4c616d35022b43b9cd"
+    },
+    {
+      "bytes": 1326,
+      "path": "HC20260829-002-video-v02-before-chart-label-hardening/render-receipt-v1.json",
+      "sha256": "b6b7d8e7eb9536c9eda7d41e9716e5150f2aba5b68122dcf99a70894f494f338"
+    },
+    {
+      "bytes": 436,
+      "path": "HC20260829-002-video-v02-before-chart-label-hardening/script-v1.txt",
+      "sha256": "13018d2ee0c88fff52d55ac5c97bb604135617231a050264dc18e46203c4bcda"
+    },
+    {
+      "bytes": 5701,
+      "path": "HC20260829-002-video-v02-before-chart-label-hardening/storyboard-v1.json",
+      "sha256": "af71538b96c796e8498d0540d09c925c3898e1bf634c72f0892099b0e84fe866"
+    },
+    {
+      "bytes": 970,
+      "path": "HC20260829-002-video-v02-before-chart-label-hardening/subtitles.srt",
+      "sha256": "61dd5c2ef5e7112b22cb48540cd41c68584e2f11632464c661d970585ccb6adc"
+    },
+    {
+      "bytes": 1294696,
+      "path": "HC20260829-002-video-v02-before-chart-label-hardening/video.mp4",
+      "sha256": "eeb1735218149999b00a47500c3da0d8dadcba4590acc55721cacc82f5da476c"
+    },
+    {
+      "bytes": 3156,
+      "path": "HC20260829-003-asr-v01-before-segment-binding/asr-receipt-v1.json",
+      "sha256": "be35840f7bab50355554b57ce942273487bbb1ac9afa09c18f9199e8d483a364"
+    },
+    {
+      "bytes": 422,
+      "path": "HC20260829-003-asr-v01-before-segment-binding/recognized-text-v1.txt",
+      "sha256": "721020f4bcbec36da4987073d5bcd5c1ffc3c5e61cfbc9d0b5b117d04abf61ac"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-003-video-v01-before-caption-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 147257,
+      "path": "HC20260829-003-video-v01-before-caption-hardening/preview-critical.png",
+      "sha256": "217395b90d0e2a7345a87df906715e114042ac1b351fb5057e4653ad66aa9542"
+    },
+    {
+      "bytes": 1258,
+      "path": "HC20260829-003-video-v01-before-caption-hardening/qa-receipt-v1.json",
+      "sha256": "fc44602c2d79818b8eede99a61c446357dac11315bee20409052bbaddf02f410"
+    },
+    {
+      "bytes": 1320,
+      "path": "HC20260829-003-video-v01-before-caption-hardening/render-receipt-v1.json",
+      "sha256": "b2d2b430015fa823a7b35e85aa7dc06632c83b1c022219e93d1b78b72287a893"
+    },
+    {
+      "bytes": 442,
+      "path": "HC20260829-003-video-v01-before-caption-hardening/script-v1.txt",
+      "sha256": "8b2763854ebec488f42584edaaefe58cc3783d96f1d07178cbaddf6352f241f8"
+    },
+    {
+      "bytes": 5440,
+      "path": "HC20260829-003-video-v01-before-caption-hardening/storyboard-v1.json",
+      "sha256": "b084fdd199c2a30eec83bdc510cdbcc986cd4b4a6cacff1c6a956ec594de80c0"
+    },
+    {
+      "bytes": 937,
+      "path": "HC20260829-003-video-v01-before-caption-hardening/subtitles.srt",
+      "sha256": "4d07f966dbd26d99a238d3fb96d497d01307c603f4aeb79a34b5df00cfa54f8f"
+    },
+    {
+      "bytes": 1187013,
+      "path": "HC20260829-003-video-v01-before-caption-hardening/video.mp4",
+      "sha256": "5b0b07f84e6e6ea69779691c5a99b3ddb414e4148a82a3266f084cac01264c06"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-003-video-v02-before-chart-label-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 147257,
+      "path": "HC20260829-003-video-v02-before-chart-label-hardening/preview-critical.png",
+      "sha256": "217395b90d0e2a7345a87df906715e114042ac1b351fb5057e4653ad66aa9542"
+    },
+    {
+      "bytes": 1258,
+      "path": "HC20260829-003-video-v02-before-chart-label-hardening/qa-receipt-v1.json",
+      "sha256": "74df0df2f34bd7b44ecbcc6b95ab799ba9d5c87c7ceb312474ab06eb94da9c93"
+    },
+    {
+      "bytes": 1320,
+      "path": "HC20260829-003-video-v02-before-chart-label-hardening/render-receipt-v1.json",
+      "sha256": "5a40b94f37fb27034e3d0c97ddbeeaa18354a253b0b71bc86127b09321d308af"
+    },
+    {
+      "bytes": 442,
+      "path": "HC20260829-003-video-v02-before-chart-label-hardening/script-v1.txt",
+      "sha256": "8b2763854ebec488f42584edaaefe58cc3783d96f1d07178cbaddf6352f241f8"
+    },
+    {
+      "bytes": 5440,
+      "path": "HC20260829-003-video-v02-before-chart-label-hardening/storyboard-v1.json",
+      "sha256": "b084fdd199c2a30eec83bdc510cdbcc986cd4b4a6cacff1c6a956ec594de80c0"
+    },
+    {
+      "bytes": 937,
+      "path": "HC20260829-003-video-v02-before-chart-label-hardening/subtitles.srt",
+      "sha256": "4d07f966dbd26d99a238d3fb96d497d01307c603f4aeb79a34b5df00cfa54f8f"
+    },
+    {
+      "bytes": 1187013,
+      "path": "HC20260829-003-video-v02-before-chart-label-hardening/video.mp4",
+      "sha256": "5b0b07f84e6e6ea69779691c5a99b3ddb414e4148a82a3266f084cac01264c06"
+    },
+    {
+      "bytes": 3255,
+      "path": "HC20260829-004-asr-v01-before-segment-binding/asr-receipt-v1.json",
+      "sha256": "f491e7df4f4e48c2523bfa8e5b9bda00b7f4ef69b35b0db13a42e53985acd63c"
+    },
+    {
+      "bytes": 436,
+      "path": "HC20260829-004-asr-v01-before-segment-binding/recognized-text-v1.txt",
+      "sha256": "eb0d76edfddb1b7ed4728ea35dfd685b96d7efd90dc02abf3cf91eb3412c00cc"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-004-video-v01-before-caption-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 139838,
+      "path": "HC20260829-004-video-v01-before-caption-hardening/preview-critical.png",
+      "sha256": "a9e62d060a172af161541633f63c2852b3044080dd3f8ce50b7fab99d190491a"
+    },
+    {
+      "bytes": 1257,
+      "path": "HC20260829-004-video-v01-before-caption-hardening/qa-receipt-v1.json",
+      "sha256": "0f0a515ddcddb67caf671582430a392717d4a108f5298c4e6893f99245b97528"
+    },
+    {
+      "bytes": 1317,
+      "path": "HC20260829-004-video-v01-before-caption-hardening/render-receipt-v1.json",
+      "sha256": "688d1f7c8c79425d29b7c65852fe52ec36d87797e6d8b7a51b5ae7617a8d7dd1"
+    },
+    {
+      "bytes": 448,
+      "path": "HC20260829-004-video-v01-before-caption-hardening/script-v1.txt",
+      "sha256": "e4166e5ea73733716a58b3bd216656a89f17d089fc434f8a10cc8f8b94a48938"
+    },
+    {
+      "bytes": 5721,
+      "path": "HC20260829-004-video-v01-before-caption-hardening/storyboard-v1.json",
+      "sha256": "0ca3473c5b23a98e2607d9242042628b444e6dac43fab7b23b6dff5a4bf37f78"
+    },
+    {
+      "bytes": 982,
+      "path": "HC20260829-004-video-v01-before-caption-hardening/subtitles.srt",
+      "sha256": "c37153ccf5da03c05aec4e5b5c8bf64d1c8ac6179684f0e7b2ac88de4fc337a5"
+    },
+    {
+      "bytes": 1299119,
+      "path": "HC20260829-004-video-v01-before-caption-hardening/video.mp4",
+      "sha256": "657d131198c50661051da349d641f1feb1b48e0e8e54f5f3200a4bc4e4b40d01"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-004-video-v02-before-chart-label-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 139838,
+      "path": "HC20260829-004-video-v02-before-chart-label-hardening/preview-critical.png",
+      "sha256": "4cab85be5c3934643cbbca33296bed5b2c16779089c6d1f79e16999ac807b157"
+    },
+    {
+      "bytes": 1257,
+      "path": "HC20260829-004-video-v02-before-chart-label-hardening/qa-receipt-v1.json",
+      "sha256": "c5d37508e27a84c25300f38a9e0d9ec464a2485d2579e4baa1448017561d7929"
+    },
+    {
+      "bytes": 1317,
+      "path": "HC20260829-004-video-v02-before-chart-label-hardening/render-receipt-v1.json",
+      "sha256": "6895ffce022413d1ec74d1b491b2874b37c2c3abc9b9726a41a350f71610a5b4"
+    },
+    {
+      "bytes": 448,
+      "path": "HC20260829-004-video-v02-before-chart-label-hardening/script-v1.txt",
+      "sha256": "e4166e5ea73733716a58b3bd216656a89f17d089fc434f8a10cc8f8b94a48938"
+    },
+    {
+      "bytes": 5721,
+      "path": "HC20260829-004-video-v02-before-chart-label-hardening/storyboard-v1.json",
+      "sha256": "a054cb7f6f1977576425bfc3d7df43765e13bfc1696100d0aeaa41f511594f31"
+    },
+    {
+      "bytes": 982,
+      "path": "HC20260829-004-video-v02-before-chart-label-hardening/subtitles.srt",
+      "sha256": "84315d1d1d885f4917b5aff00d708a1a594b381c3bb51b6039b2f841f31a45d1"
+    },
+    {
+      "bytes": 1299095,
+      "path": "HC20260829-004-video-v02-before-chart-label-hardening/video.mp4",
+      "sha256": "e6a1ff475f3971aca8c2986fb31d2980236b61598d6b5ebe4ca0989ec47671e1"
+    },
+    {
+      "bytes": 3337,
+      "path": "HC20260829-005-asr-v01-before-segment-binding/asr-receipt-v1.json",
+      "sha256": "61eb67f2936dceb7c459ab4330db74be17a27ef7a60b7d759a490158adf19ab1"
+    },
+    {
+      "bytes": 432,
+      "path": "HC20260829-005-asr-v01-before-segment-binding/recognized-text-v1.txt",
+      "sha256": "c03bea72d2a5500891e342d7108ec48de6efebd526531ac2f3ea674fa45573d8"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-005-video-v01-before-caption-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 140991,
+      "path": "HC20260829-005-video-v01-before-caption-hardening/preview-critical.png",
+      "sha256": "66773ade43c227a08cf64a431b99a61300f816c615de69e917448c56b3b6fed9"
+    },
+    {
+      "bytes": 1258,
+      "path": "HC20260829-005-video-v01-before-caption-hardening/qa-receipt-v1.json",
+      "sha256": "6592a878c26a4e0e03d5e1ac00794989008dbf2ec615c75896a2b4157bd3152c"
+    },
+    {
+      "bytes": 1326,
+      "path": "HC20260829-005-video-v01-before-caption-hardening/render-receipt-v1.json",
+      "sha256": "9b2ef50181b4c56cedc7118fb12130e24034aa8c807145b50d3c6fdfd862c8f0"
+    },
+    {
+      "bytes": 454,
+      "path": "HC20260829-005-video-v01-before-caption-hardening/script-v1.txt",
+      "sha256": "48aead6a4248874882978c5a833a64619f4212286a600d2d237bb103d406e6e5"
+    },
+    {
+      "bytes": 5497,
+      "path": "HC20260829-005-video-v01-before-caption-hardening/storyboard-v1.json",
+      "sha256": "ac0855f5282ce3d5c56e1c332281c0f02f8985d82a54ae7ba75c49a0e3b5a32a"
+    },
+    {
+      "bytes": 949,
+      "path": "HC20260829-005-video-v01-before-caption-hardening/subtitles.srt",
+      "sha256": "7a7d2ac60d8a02d4ea84502e07150847e8b6415ae4a2d6da89db5ba881c53f66"
+    },
+    {
+      "bytes": 1177158,
+      "path": "HC20260829-005-video-v01-before-caption-hardening/video.mp4",
+      "sha256": "032683064ba113beb158458c0581ad25b5c0a720d97525d85bef1e857cec28e1"
+    },
+    {
+      "bytes": 43,
+      "path": "HC20260829-005-video-v02-before-chart-label-hardening/AI-披露.txt",
+      "sha256": "559acf1141346f5d3e7474de86038d60e6a7f555fdca0f6b56eaaa0ec43f2ac9"
+    },
+    {
+      "bytes": 140991,
+      "path": "HC20260829-005-video-v02-before-chart-label-hardening/preview-critical.png",
+      "sha256": "66773ade43c227a08cf64a431b99a61300f816c615de69e917448c56b3b6fed9"
+    },
+    {
+      "bytes": 1258,
+      "path": "HC20260829-005-video-v02-before-chart-label-hardening/qa-receipt-v1.json",
+      "sha256": "b1d1d0af6e60a2957b328b7eaf27e8fc6386112b1606955a76e8e98c1872a8fa"
+    },
+    {
+      "bytes": 1326,
+      "path": "HC20260829-005-video-v02-before-chart-label-hardening/render-receipt-v1.json",
+      "sha256": "590802decbad8eefa2a780ba219c164866b938f5ea58dd03de958109a46de537"
+    },
+    {
+      "bytes": 454,
+      "path": "HC20260829-005-video-v02-before-chart-label-hardening/script-v1.txt",
+      "sha256": "48aead6a4248874882978c5a833a64619f4212286a600d2d237bb103d406e6e5"
+    },
+    {
+      "bytes": 5497,
+      "path": "HC20260829-005-video-v02-before-chart-label-hardening/storyboard-v1.json",
+      "sha256": "ac0855f5282ce3d5c56e1c332281c0f02f8985d82a54ae7ba75c49a0e3b5a32a"
+    },
+    {
+      "bytes": 949,
+      "path": "HC20260829-005-video-v02-before-chart-label-hardening/subtitles.srt",
+      "sha256": "7a7d2ac60d8a02d4ea84502e07150847e8b6415ae4a2d6da89db5ba881c53f66"
+    },
+    {
+      "bytes": 1177158,
+      "path": "HC20260829-005-video-v02-before-chart-label-hardening/video.mp4",
+      "sha256": "032683064ba113beb158458c0581ad25b5c0a720d97525d85bef1e857cec28e1"
+    }
+  ],
+  "distribution_capability_absent": true,
+  "reason": "replaced_before_human_final_review_after_security_caption_asr_and_chart_hardening",
+  "schema": "benchmark-five-topic-superseded-review-manifest-v1",
+  "status": "superseded_not_for_review_or_publish"
+}

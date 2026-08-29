@@ -1,0 +1,115 @@
+{
+  "schema": "artifact-receipts-v1",
+  "artifacts": [
+    {
+      "path": "medical-review-handoff-v1.json",
+      "sha256": "70b3826792ee22d9cafb6bc5642e68e5adaf1f0a52fd5e2c03817f4ca5d425e0",
+      "bytes": 2052
+    },
+    {
+      "path": "medical-review-handoff.md",
+      "sha256": "449a0f028359c6039165e275a931f988fe4f2f4133ada531055143479ac33b47",
+      "bytes": 3029
+    },
+    {
+      "path": "topics/HC20260829-001/evidence-v01.json",
+      "sha256": "b81e5711eb68c6c95c865b19c3f72e2e24f52eb6f23d40e8f31c247710389f14",
+      "bytes": 1972
+    },
+    {
+      "path": "topics/HC20260829-001/manifest-v01.json",
+      "sha256": "5d8c388f7b63c9f5769c214b7cdebd60214b80591a8b0478b3b372af2bb261ef",
+      "bytes": 2173
+    },
+    {
+      "path": "topics/HC20260829-001/narration-script-v01.txt",
+      "sha256": "e082bec84a5b6aa7f453f90cb51bfa3b2343c870aa2f4d8eaa29ca799d120595",
+      "bytes": 451
+    },
+    {
+      "path": "topics/HC20260829-001/storyboard-outline-v01.json",
+      "sha256": "f697cfcf81921a703e0caa543f6f14dca537ac42cf818c3bdc6568b83dd162b1",
+      "bytes": 1839
+    },
+    {
+      "path": "topics/HC20260829-002/evidence-v01.json",
+      "sha256": "df5ece12679e0fb947a98db63a8773eca312c419148e7457da1d3eb2fa18c438",
+      "bytes": 2129
+    },
+    {
+      "path": "topics/HC20260829-002/manifest-v01.json",
+      "sha256": "0e0995d3200903ed3ec34c48f44c76219b59a104edc660a8fb07652b5dd5036d",
+      "bytes": 2259
+    },
+    {
+      "path": "topics/HC20260829-002/narration-script-v01.txt",
+      "sha256": "13018d2ee0c88fff52d55ac5c97bb604135617231a050264dc18e46203c4bcda",
+      "bytes": 436
+    },
+    {
+      "path": "topics/HC20260829-002/storyboard-outline-v01.json",
+      "sha256": "e7ee1798300e7bf5f02d4e202492ae64f60af1f32737ef0c6d2ba89b55a1ac6a",
+      "bytes": 1798
+    },
+    {
+      "path": "topics/HC20260829-003/evidence-v01.json",
+      "sha256": "91e50431aa2af501941d9d93027bcd982bcbed17193f1f427fcdcab229a1709c",
+      "bytes": 2545
+    },
+    {
+      "path": "topics/HC20260829-003/manifest-v01.json",
+      "sha256": "b21b87c6e5e5b84ea11fc56eaab6dbcbdd9e8d31bfd1fdf88cedb13073781228",
+      "bytes": 2524
+    },
+    {
+      "path": "topics/HC20260829-003/narration-script-v01.txt",
+      "sha256": "8b2763854ebec488f42584edaaefe58cc3783d96f1d07178cbaddf6352f241f8",
+      "bytes": 442
+    },
+    {
+      "path": "topics/HC20260829-003/storyboard-outline-v01.json",
+      "sha256": "61b963173d362f167684720eef94289a87523d79ecfd8f15edc423f73beab217",
+      "bytes": 1736
+    },
+    {
+      "path": "topics/HC20260829-004/evidence-v01.json",
+      "sha256": "1601093328142f0459bc3cf226dc8d205b09b6844a4496f93e25290e75ecd465",
+      "bytes": 2004
+    },
+    {
+      "path": "topics/HC20260829-004/manifest-v01.json",
+      "sha256": "e0c05fdcc171c48a53668cbfcf25dc074fab918cccbb19087d5ec0182adfb853",
+      "bytes": 2202
+    },
+    {
+      "path": "topics/HC20260829-004/narration-script-v01.txt",
+      "sha256": "e4166e5ea73733716a58b3bd216656a89f17d089fc434f8a10cc8f8b94a48938",
+      "bytes": 448
+    },
+    {
+      "path": "topics/HC20260829-004/storyboard-outline-v01.json",
+      "sha256": "f14b8f8e722d45a3f665330274e9b6c86b4749774ce39b78be3e1d3c9837946c",
+      "bytes": 1790
+    },
+    {
+      "path": "topics/HC20260829-005/evidence-v01.json",
+      "sha256": "9fb01e998341871302447f5c7a9a975fb653850696b7645dda46348bd039e3e5",
+      "bytes": 2388
+    },
+    {
+      "path": "topics/HC20260829-005/manifest-v01.json",
+      "sha256": "4c6d8037de8c029e7c3256ddbb7151f9503ad8ed09c03fe0a1c58e2289832bae",
+      "bytes": 2479
+    },
+    {
+      "path": "topics/HC20260829-005/narration-script-v01.txt",
+      "sha256": "48aead6a4248874882978c5a833a64619f4212286a600d2d237bb103d406e6e5",
+      "bytes": 454
+    },
+    {
+      "path": "topics/HC20260829-005/storyboard-outline-v01.json",
+      "sha256": "4aadb13337e5e143f30a007447b9b13b95f06400eddc7921740f018b4058fac2",
+      "bytes": 1781
+    }
+  ]
+}

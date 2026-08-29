@@ -1,0 +1,53 @@
+{
+  "schema": "benchmark-original-topic-evidence-v1",
+  "content_id": "HC20260829-002",
+  "selection_method": "目标账号公开题面启发，重新核验并原创表达",
+  "benchmark": {
+    "account": "心上解忧铺减脂观",
+    "source_topic_id": "topic-seed-13",
+    "raw_title": "减肥时是体重秤的变化重要，还是围度的变化重要？",
+    "source_evidence": [
+      {
+        "kind": "seed_observation",
+        "observed_at": "2026-08-26T19:04:12+08:00",
+        "row_numbers": [
+          15
+        ],
+        "source_file": "public-ui-observation-20260826.json",
+        "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+      }
+    ]
+  },
+  "verified_claims": [
+    {
+      "claim": "体重与腰围是不同的观察维度。",
+      "source_urls": [
+        "https://www.cdc.gov/diabetes/living-with/healthy-weight.html",
+        "https://www.cuh.nhs.uk/patient-information/intensive-weight-management-programme-phase-i-initial-weight-loss-plan-solid-food/"
+      ]
+    },
+    {
+      "claim": "除体重外，还可以记录生活方式和日常能力方面的变化。",
+      "source_urls": [
+        "https://www.cdc.gov/diabetes/living-with/healthy-weight.html",
+        "https://www.cuh.nhs.uk/patient-information/intensive-weight-management-programme-phase-i-initial-weight-loss-plan-solid-food/"
+      ]
+    }
+  ],
+  "authoritative_sources": [
+    {
+      "title": "Healthy Weight",
+      "publisher": "U.S. Centers for Disease Control and Prevention",
+      "url": "https://www.cdc.gov/diabetes/living-with/healthy-weight.html",
+      "published_at": "2024-05-15"
+    },
+    {
+      "title": "Intensive Weight Management Programme",
+      "publisher": "Cambridge University Hospitals NHS Foundation Trust",
+      "url": "https://www.cuh.nhs.uk/patient-information/intensive-weight-management-programme-phase-i-initial-weight-loss-plan-solid-food/",
+      "published_at": "2026-02-25"
+    }
+  ],
+  "medical_status": "pending_human_review",
+  "copying_boundary": "不得复用对标脚本、画面、声音、角色、封面或视觉识别组合。"
+}

@@ -1,0 +1,6 @@
+{
+  "review_pack_bytes": 5295,
+  "review_pack_path": "review-pack-v1.json",
+  "review_pack_sha256": "48f1acbb42f0b1f6eeaf623018e39d9fa0b06064de92bdee5470628db60a50e0",
+  "schema": "benchmark-review-pack-detached-manifest-v1"
+}

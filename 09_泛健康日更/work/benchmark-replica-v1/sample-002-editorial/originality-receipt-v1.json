@@ -1,0 +1,25 @@
+{
+  "algorithm": "unicode-nfkc-casefold-longest-common-substring+normalized-12-codepoint-sha256-intersection",
+  "algorithm_version": "2",
+  "approved": true,
+  "benchmark_text_count": 3,
+  "canonical_rewrite_brief_sha256": "6eae7af60dae3807c57408772ccb57d2e55e6f365d565fead32b0cf71c68af41",
+  "checked_by": "codex-originality-precheck",
+  "normalized_comparison_text_sha256s": [
+    "51be94d646c56e55d062dc0943c28fee5af1101fa216c3769413f6cace519ad5",
+    "afb9c0420d71412e43ba503fa6400037ff524378e71859a9fbc6f46570eb3afe",
+    "63b4636033e805e3b8d9b5d1ac495f989aa897dcb994ae36fdcf96ce6585a15a"
+  ],
+  "reasons": [],
+  "schema": "benchmark-originality-receipt-v1",
+  "source_fingerprint_check": {
+    "fingerprint_count": 0,
+    "fingerprint_set_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "matched_sha256s": [],
+    "ngram_size": 12
+  },
+  "thresholds": {
+    "long_common_substring": 12,
+    "normalized_title_overlap": "exact"
+  }
+}

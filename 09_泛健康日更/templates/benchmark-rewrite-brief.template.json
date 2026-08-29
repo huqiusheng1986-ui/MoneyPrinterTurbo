@@ -1,0 +1,57 @@
+{
+  "schema": "benchmark-rewrite-brief-v1",
+  "public_title": "",
+  "target_duration_seconds": 50,
+  "evidence": [
+    {
+      "title": "",
+      "publisher": "",
+      "url": "",
+      "published_at": "YYYY-MM-DD",
+      "source_snapshot": "",
+      "source_snapshot_hash": "",
+      "verification_status": "verified",
+      "checked_by": "",
+      "checked_at": "YYYY-MM-DDTHH:MM:SS+00:00",
+      "supporting_passages": [
+        ""
+      ],
+      "human_medical_review_required": true,
+      "medical_review_status": "pending",
+      "medical_review_receipt": null,
+      "source_kind": "independent_authority"
+    }
+  ],
+  "items": [
+    {
+      "claim": "",
+      "evidence_index": 0,
+      "supporting_passage": ""
+    },
+    {
+      "claim": "",
+      "evidence_index": 0,
+      "supporting_passage": ""
+    },
+    {
+      "claim": "",
+      "evidence_index": 0,
+      "supporting_passage": ""
+    },
+    {
+      "claim": "",
+      "evidence_index": 0,
+      "supporting_passage": ""
+    },
+    {
+      "claim": "",
+      "evidence_index": 0,
+      "supporting_passage": ""
+    },
+    {
+      "claim": "",
+      "evidence_index": 0,
+      "supporting_passage": ""
+    }
+  ]
+}

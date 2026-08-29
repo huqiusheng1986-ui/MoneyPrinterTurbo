@@ -1,0 +1,77 @@
+{
+  "artifacts": [
+    {
+      "bytes": 813,
+      "path": "evidence-receipt-v1.json",
+      "sha256": "5e3ca354b0b4cbe182b1873223a080af2cc205358573f9815d4b93b4649ce362"
+    },
+    {
+      "bytes": 1449513,
+      "path": "preview/contact-sheet.png",
+      "sha256": "05c3b9e2ea6c4eccbfec276da63a0eced866af4ffa89133e833db7e49b24ae08"
+    },
+    {
+      "bytes": 621268,
+      "path": "preview/critical-frame-qa.png",
+      "sha256": "b9e0e6a9ccd3dbcb72e1ce8c1d88a21dd4af8290d957e5d9f5f8932779ca130a"
+    },
+    {
+      "bytes": 3815,
+      "path": "qa-report-v1.json",
+      "sha256": "d59037fcaa59a7d976dc0bb0373947434fc9dacdf3a7f4bebe8d02730e47dfb8"
+    },
+    {
+      "bytes": 4696034,
+      "path": "render/draft.mp4",
+      "sha256": "6369a75ba17944ebdbdcd62ee8b7ecb0c0a1bb29af92175a8edeced1355d2cf1"
+    },
+    {
+      "bytes": 1813,
+      "path": "render/render-receipt-v1.json",
+      "sha256": "93a9b22954368668027aa26a45815399195f15cf2ba820dc8e3b712f7c2c54a1"
+    },
+    {
+      "bytes": 2254,
+      "path": "review-pack-v1.json",
+      "sha256": "3cc5d867409e648f6ce76961a38af768829f002de542d523c34555f64f60dc0f"
+    },
+    {
+      "bytes": 676,
+      "path": "risk-gate-receipt-v1.json",
+      "sha256": "13220ab85abb7febe2d5e7682961e5266793c252ae96aecb58e11eb605f73830"
+    },
+    {
+      "bytes": 2885,
+      "path": "storyboard-v1.json",
+      "sha256": "58f7c826da7e368fb68814ddc2dab97d30b3d751bd55d340e356bd7f77ecdbe7"
+    },
+    {
+      "bytes": 721,
+      "path": "subtitles.srt",
+      "sha256": "ea9386cc386ffb5b4faea1e23797c7e519b11aa95c7c7b07aea0f5943d832620"
+    },
+    {
+      "bytes": 2012,
+      "path": "topic-rewrite-receipt-v1.json",
+      "sha256": "8e9fd7c98f965fce64b6eb5e665bcc320b9139f4b7c6d0cb2c47abd88fc37a8c"
+    },
+    {
+      "bytes": 2847,
+      "path": "transcript-v1.json",
+      "sha256": "7b6a71e7bf133bf7c7e2fc57c348c35e67a031a0e82f7a92d13300a0e11e2d16"
+    },
+    {
+      "bytes": 1380,
+      "path": "visual-asset-manifest-v1.json",
+      "sha256": "f3703135e81e05c4b3376482db58d39b7f2258fa22a8e2b7c6fcf0b0b14e0ed2"
+    },
+    {
+      "bytes": 1259,
+      "path": "voice-provenance-v1.json",
+      "sha256": "9660e0b3edb8157ee18d982aa183ef092bcb33cf1520e2ca25a9988e2f231f73"
+    }
+  ],
+  "request_sha256": "54056614e64cb9bd3e8ec63abbe14822b50b17f8754aeceb16fd077b9b531272",
+  "schema": "benchmark-2p5d-review-pack-manifest-v1",
+  "status": "render_complete"
+}

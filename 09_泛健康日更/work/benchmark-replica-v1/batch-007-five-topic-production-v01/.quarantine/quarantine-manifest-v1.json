@@ -1,0 +1,25 @@
+{
+  "distribution_capability_absent": true,
+  "items": [
+    {
+      "content_id": "HC20260829-003",
+      "directory": "HC20260829-003-voice-v01-duration-28.56s",
+      "duration_seconds": 28.56,
+      "excluded_from_handoff_and_publish": true,
+      "reason": "duration_below_30_seconds",
+      "receipt_sha256": "c13558792293c998cf3305c74cbd48e43339ae755c06db4cfe60eb833cb2b89d",
+      "wav_sha256": "a7e65835ad5a7f01e2320b67b5ef97481f5f2742372cd4adff25605facf9a905"
+    },
+    {
+      "content_id": "HC20260829-005",
+      "directory": "HC20260829-005-voice-v01-duration-29.68s",
+      "duration_seconds": 29.68,
+      "excluded_from_handoff_and_publish": true,
+      "reason": "duration_below_30_seconds",
+      "receipt_sha256": "7e7f7763e7f2d164a613f8300f27443c460cdee64a8435e08309abc54940ca85",
+      "wav_sha256": "576f1d9037c861d1fcc8619705688d9007ebff7eb48890c50b4b6be234ca53b3"
+    }
+  ],
+  "schema": "benchmark-five-topic-quarantine-manifest-v1",
+  "status": "excluded_failed_attempts"
+}

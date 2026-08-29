@@ -1,0 +1,158 @@
+{
+  "delivery": {
+    "audio_time_stretching_used": false,
+    "leading_silence_seconds": 0.45,
+    "method": "semantic sections with dynamic native synthesis",
+    "mode": "conversational",
+    "sections": [
+      {
+        "approved_cue_sequences": [
+          1,
+          2
+        ],
+        "approved_text_sha256": "11e2b00e4a63de6bf062205d4eb95d88f9f8f3a935854d0e883e8038176aff28",
+        "duration_seconds": 6.048,
+        "pause_after_seconds": 0.28,
+        "pitch_hz": -9,
+        "rate_percent": 5,
+        "section_id": "hook"
+      },
+      {
+        "approved_cue_sequences": [
+          3,
+          4,
+          5
+        ],
+        "approved_text_sha256": "e3947e78bf6e45deee0f719791f45f52fa7db4436b4b8a8623651f2d248c2cd7",
+        "duration_seconds": 7.104,
+        "pause_after_seconds": 0.4,
+        "pitch_hz": -8,
+        "rate_percent": 2,
+        "section_id": "reaction"
+      },
+      {
+        "approved_cue_sequences": [
+          6,
+          7,
+          8
+        ],
+        "approved_text_sha256": "6f38a328b847c00481341653b33531c7f016edbea4705c5fdcb685782dd61942",
+        "duration_seconds": 7.272,
+        "pause_after_seconds": 0.35,
+        "pitch_hz": -8,
+        "rate_percent": 4,
+        "section_id": "context"
+      },
+      {
+        "approved_cue_sequences": [
+          9,
+          10,
+          11
+        ],
+        "approved_text_sha256": "31c7e732e7a1ed622280387ca4d03e9424bb0ab320d5167fa39a8d4aab77102a",
+        "duration_seconds": 7.968,
+        "pause_after_seconds": 0.4,
+        "pitch_hz": -9,
+        "rate_percent": 0,
+        "section_id": "action"
+      },
+      {
+        "approved_cue_sequences": [
+          12,
+          13
+        ],
+        "approved_text_sha256": "bc4bbb35bbbc959155641bdbd34324a02295d79d92fc48acaacbc62b0099585c",
+        "duration_seconds": 6.48,
+        "pause_after_seconds": 0.5,
+        "pitch_hz": -9,
+        "rate_percent": -2,
+        "section_id": "clue"
+      },
+      {
+        "approved_cue_sequences": [
+          14,
+          15
+        ],
+        "approved_text_sha256": "538d3143b4f47e3ed1d7a8460f9980a69626d301d603d623c3ed71e2d9531f47",
+        "duration_seconds": 5.328,
+        "pause_after_seconds": 0.45,
+        "pitch_hz": -10,
+        "rate_percent": -5,
+        "section_id": "boundary"
+      },
+      {
+        "approved_cue_sequences": [
+          16,
+          17,
+          18
+        ],
+        "approved_text_sha256": "6f7b6a271082b2f22d5d4e504d43d68c843ffde93de0d7fe2eb27f295461acca",
+        "duration_seconds": 10.464,
+        "pause_after_seconds": 0.8,
+        "pitch_hz": -10,
+        "rate_percent": -9,
+        "section_id": "safety"
+      }
+    ],
+    "subtitle_timing": "generated from real speech boundaries"
+  },
+  "distribution_capability_absent": true,
+  "medical_gate": {
+    "classification": "green",
+    "meaning_preserved": true,
+    "medical_escalation_is_spoken": true,
+    "production_allowed": true,
+    "production_text_sha256": "2ed2d7aacf8fa036cb169ea6d012d7a01668104f017903c4eb8b2320282133f1",
+    "reviewer": "胡秋生",
+    "source_words_rewritten": true
+  },
+  "normalization": {
+    "bytes": 7818418,
+    "channels": 1,
+    "codec": "pcm_s24le",
+    "duration_seconds": 54.293854,
+    "integrated_loudness_lufs": -19.03,
+    "pitch_or_speed_change": false,
+    "sample_rate": 48000,
+    "sha256": "d218af7aa4c619fa2c41976be11a2dab950cb8c774e4cef2763c028940ed5e29",
+    "target_integrated_loudness_lufs": -19.0,
+    "target_true_peak_dbtp": -2.0,
+    "trim_end_seconds": 54.294,
+    "trim_start_seconds": 0.0,
+    "true_peak_dbtp": -2.0
+  },
+  "original_user_voice_sample_modified": false,
+  "render": {
+    "audio_codec": "aac",
+    "bytes": 6587316,
+    "channels": 1,
+    "duration_seconds": 54.293854,
+    "fps": 24.0,
+    "has_audio": true,
+    "height": 1920,
+    "integrated_loudness_lufs": -19.05,
+    "path": "render/draft.mp4",
+    "pixel_format": "yuv420p",
+    "sample_rate": 48000,
+    "sha256": "ee056765b66200f0bc9246ea4ca6103b1b04abbef3e6bed6f97582603ef5dbd3",
+    "true_peak_dbtp": -1.88,
+    "video_codec": "h264",
+    "width": 1080
+  },
+  "request_sha256": "d469b635c066ba877f76a0c0533c65ce1b66da3faf5474013d28fcb603e5b756",
+  "schema": "benchmark-2p5d-neural-voice-audition-v1",
+  "status": "ready_for_human_listening_review",
+  "visual": {
+    "asset_sha256": "8356780d390ce466d7a8a1ab6aedc7fe9c8c178b4d9ccca97de67fab2f8e03a1",
+    "original_project_visual_reused": true,
+    "target_account_media_used": false
+  },
+  "voice": {
+    "disclosure_required": "本视频使用人工智能合成配音。",
+    "name": "zh-CN-YunjianNeural",
+    "network_transfer": "approved narration text only",
+    "provider": "Microsoft Edge neural speech",
+    "synthetic_voice": true,
+    "target_account_voice_copied_or_cloned": false
+  }
+}

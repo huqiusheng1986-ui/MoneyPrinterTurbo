@@ -1,0 +1,58 @@
+{
+  "ai_disclosure": "本视频使用人工智能合成配音。",
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio": {
+    "mp3_file": "voice.mp3",
+    "mp3_media": {
+      "bit_rate": 192351,
+      "channels": 1,
+      "codec": "mp3",
+      "duration_seconds": 31.6,
+      "sample_rate": 48000
+    },
+    "mp3_sha256": "e669d4b2c6a0b247484483f0742b8b79674b37e728c9729f818a8b76d31b10aa",
+    "normalization": {
+      "audio_time_stretching_used": false,
+      "end_padding_seconds": 0.0,
+      "measured_integrated_loudness_lufs": -19.04,
+      "measured_true_peak_dbtp": -1.99,
+      "original_duration_seconds": 31.6,
+      "padding_method": "append_silence_only",
+      "target_integrated_loudness_lufs": -19.0,
+      "target_true_peak_dbtp": -2.0
+    },
+    "raw_file": "raw.wav",
+    "raw_media": {
+      "bit_rate": 576011,
+      "channels": 1,
+      "codec": "pcm_s24le",
+      "duration_seconds": 31.6,
+      "sample_rate": 24000
+    },
+    "raw_sha256": "831afe41d58be67ddcdbf69f7fc057cdacdec9616925bfe071067d885b3a7187",
+    "wav_file": "voice.wav",
+    "wav_media": {
+      "bit_rate": 1152025,
+      "channels": 1,
+      "codec": "pcm_s24le",
+      "duration_seconds": 31.6,
+      "sample_rate": 48000
+    },
+    "wav_sha256": "f4759b9c7b671a2150b0df905821f20550604d471f48f5321cae548d63e30ef9"
+  },
+  "audio_time_stretching_used": false,
+  "content_id": "HC20260829-004",
+  "distribution_capability_absent": true,
+  "generation_seconds": 232.077,
+  "network_audio_transfer": false,
+  "paid_cloud_calls": false,
+  "reference_audio_used": false,
+  "schema": "benchmark-five-topic-qwen3-voice-v1",
+  "script_sha256": "e4166e5ea73733716a58b3bd216656a89f17d089fc434f8a10cc8f8b94a48938",
+  "selected_blind_label": "试听-02",
+  "status": "voice_complete",
+  "synthetic_voice": true,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "减脂期为什么不能忽略蛋白质",
+  "voice_model_receipt_sha256": "43a0205b10089f36c943effa42fef49ca24dcebd818810ded6339ba381ca6a5b"
+}

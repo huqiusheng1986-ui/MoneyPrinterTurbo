@@ -1,0 +1,63 @@
+{
+  "artifacts": [
+    {
+      "bytes": 3611,
+      "path": "medical-evidence-receipt-v1.json",
+      "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14"
+    },
+    {
+      "bytes": 973,
+      "path": "originality-receipt-v1.json",
+      "sha256": "d4521dd1ecd010f1b0d40383b12640ffa91325d6026999703d6b547152510e08"
+    },
+    {
+      "bytes": 4195,
+      "path": "rewrite-brief-v1.json",
+      "sha256": "f6e490b4f4c5f0ebc1ca20e53884486d056ebfba878c6d581f2d000c644297b1"
+    },
+    {
+      "bytes": 928,
+      "path": "selection-receipt-v1.json",
+      "sha256": "603c84c14f86cbc7627a6567f401b1960328396bd4f9d8de177150539e1cdfa5"
+    }
+  ],
+  "automatic_publishing": false,
+  "card_count": 6,
+  "draft": null,
+  "failures": [],
+  "medical_evidence_receipt": {
+    "bytes": 3611,
+    "path": "medical-evidence-receipt-v1.json",
+    "sha256": "7e31b45cd807991f290b0b45e8946477a80164af7c8fb653c289c2215dd25c14",
+    "status": "pending_human_review"
+  },
+  "originality_receipt": {
+    "approved": true,
+    "bytes": 973,
+    "path": "originality-receipt-v1.json",
+    "sha256": "d4521dd1ecd010f1b0d40383b12640ffa91325d6026999703d6b547152510e08"
+  },
+  "public_title": "秤上的突然变化先别急着下结论",
+  "publication_capability": "not_implemented",
+  "render_receipt": null,
+  "request_sha256": "e95fb3ba6228cefc00d9f29d8d5e0e3344dd4ce73a902181305d183130fa5fc7",
+  "review_lifecycle": "pending_created",
+  "review_tasks": [
+    "human_medical_review",
+    "rights_and_originality_review",
+    "manual_publish_decision_outside_this_pipeline"
+  ],
+  "schema": "benchmark-replica-review-pack-v1",
+  "selected_topic": {
+    "abstract_topic": "短期体重上涨不等于脂肪增加",
+    "duration": "01:15",
+    "duration_seconds": 75,
+    "observed_at": "2026-08-24T17:16:55+08:00",
+    "public_metric": 92,
+    "risk_flags": [],
+    "source_label": "微信视频号公开账号页面",
+    "title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！"
+  },
+  "status": "pending_human_review",
+  "transition_history": null
+}

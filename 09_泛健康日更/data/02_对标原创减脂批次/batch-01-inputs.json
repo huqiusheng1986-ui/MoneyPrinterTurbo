@@ -1,0 +1,66 @@
+{
+  "schema": "health-topic-input-v1",
+  "content_profile": "general_wellness_uncredentialed",
+  "topics": [
+    {
+      "slot": 1,
+      "category": "weight_fluctuation",
+      "topic": "体重突然涨了一两斤，就是长胖了吗",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 2,
+      "category": "progress_measurement",
+      "topic": "体重没变、围度变了，算不算在进步",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 3,
+      "category": "takeout_balance",
+      "topic": "上班族点外卖，怎样搭配更均衡",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 4,
+      "category": "protein_variety",
+      "topic": "减脂期为什么不能忽略蛋白质",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 5,
+      "category": "weight_trend_review",
+      "topic": "体重一段时间不动，先排查哪些干扰",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 6,
+      "category": "drink_swap",
+      "topic": "想改善饮食，先从无糖饮水替换开始",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 7,
+      "category": "setback_recovery",
+      "topic": "一次计划外进食，不等于整个计划失败",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 8,
+      "category": "non_scale_progress",
+      "topic": "体重之外，还能记录哪些可持续改变",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 9,
+      "category": "dinner_context",
+      "topic": "晚餐本身不是唯一变量，先看全天节奏",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    },
+    {
+      "slot": 10,
+      "category": "sustainable_habits",
+      "topic": "能长期坚持的习惯，比短期极端更重要",
+      "audience": "中国大陆35—60岁关注体重管理的成年人"
+    }
+  ]
+}

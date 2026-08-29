@@ -1,0 +1,13 @@
+{
+  "classification": "green",
+  "production_allowed": true,
+  "production_text_count": 69,
+  "production_text_sha256": "b42d1253650df767e1a6ebb65024cbfe33ccbdb1f80cbdea07a47a09f1ea40aa",
+  "production_text_validator": "app.services.benchmark_2p5d_sample.build_production_text_inventory",
+  "reason": "green_no_medical_approval_required",
+  "rewritten_title": "饭后犯困，先别只怪这一顿：连续观察3个变量",
+  "schema": "benchmark-2p5d-risk-gate-receipt-v1",
+  "source_title": "决定减肥前最应该做的是什么？",
+  "source_topic_id": "topic-seed-06",
+  "validator": "app.services.benchmark_complete_topic_catalog.gate_for_production"
+}

@@ -1,0 +1,60 @@
+{
+  "schema": "benchmark-original-storyboard-outline-v1",
+  "content_id": "HC20260829-004",
+  "format": "1080x1920",
+  "style": "2.5D生活场景+程序化数据互动",
+  "originality": {
+    "benchmark_reuse": "仅使用公开题面作为选题证据",
+    "prohibited": [
+      "对标原视频画面",
+      "对标原音轨",
+      "对标角色",
+      "对标视觉识别组合"
+    ],
+    "asset_plan": "原创生成式生活场景与人物；中文、数字、图表由程序渲染"
+  },
+  "cards": [
+    {
+      "index": 1,
+      "role": "钩子",
+      "on_screen_text": "蛋白质不只鸡胸肉",
+      "visual_interaction": "鸡胸肉与蛋白粉站在单一聚光灯下"
+    },
+    {
+      "index": 2,
+      "role": "扩展",
+      "on_screen_text": "鱼、蛋、奶、豆、坚果、瘦肉",
+      "visual_interaction": "六类食物围成可旋转选择盘"
+    },
+    {
+      "index": 3,
+      "role": "原则",
+      "on_screen_text": "来源可以轮换",
+      "visual_interaction": "选择盘每日切换不同图标"
+    },
+    {
+      "index": 4,
+      "role": "数据互动",
+      "on_screen_text": "不是越多越好",
+      "visual_interaction": "蛋白质滑杆超过合适区后停止"
+    },
+    {
+      "index": 5,
+      "role": "均衡",
+      "on_screen_text": "别把蔬菜和主食挤掉",
+      "visual_interaction": "三类食物拼合为完整餐盘"
+    },
+    {
+      "index": 6,
+      "role": "个体差异",
+      "on_screen_text": "年龄、体型、活动量会影响需要",
+      "visual_interaction": "三项参数改变需求指示器"
+    },
+    {
+      "index": 7,
+      "role": "边界",
+      "on_screen_text": "特殊情况别照搬网络数字",
+      "visual_interaction": "网络数字模糊，专业咨询提示清晰"
+    }
+  ]
+}

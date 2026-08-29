@@ -1,0 +1,1519 @@
+{
+  "account_original_content_count": 79,
+  "account_original_content_count_evidence": {
+    "kind": "account_original_content_count",
+    "observed_at": "2026-08-26T19:04:12+08:00",
+    "source_file": "public-ui-observation-20260826.json",
+    "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+  },
+  "collected_count": 88,
+  "duplicate_audit": [],
+  "is_complete": false,
+  "schema": "benchmark-complete-topic-catalog-v2",
+  "search_index_video_count": 88,
+  "search_index_video_count_evidence": {
+    "kind": "search_index_video_count",
+    "observed_at": "2026-08-26T19:04:12+08:00",
+    "source_file": "public-ui-observation-20260826.json",
+    "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+  },
+  "target_account": "心上解忧铺减脂观",
+  "topics": [
+    {
+      "normalized_title": "减肥的黄金40天要来了!为什么三伏天是减脂的黄金期?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥的黄金40天要来了！为什么三伏天是减脂的黄金期？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            1
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-01"
+    },
+    {
+      "normalized_title": "减肥减到多少算成功?看这4个指标就够了,这4个指标的变化,才是你真正的健康减肥成功!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥减到多少算成功？看这4个指标就够了，这4个指标的变化，才是你真正的健康减肥成功！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            2
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-02"
+    },
+    {
+      "normalized_title": "体脂率科学下降的正确顺序?",
+      "observation_kind": "seed_observation",
+      "raw_title": "体脂率科学下降的正确顺序？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            3
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-03"
+    },
+    {
+      "normalized_title": "觉得减肥太难吗?那就从每天多喝一杯水开始!",
+      "observation_kind": "seed_observation",
+      "raw_title": "觉得减肥太难吗？那就从每天多喝一杯水开始！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            4
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-178ccc72405991435bbf8de9"
+    },
+    {
+      "normalized_title": "减肥成功后,怕一吃就反弹吗?这套维持思路请收好!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥成功后，怕一吃就反弹吗？这套维持思路请收好！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            5
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-be330b52cda6c3f7fbf15d5e"
+    },
+    {
+      "normalized_title": "减肥必看,4个容易长胖的时间点!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥必看，4个容易长胖的时间点！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            6
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-04"
+    },
+    {
+      "normalized_title": "偶尔摆烂,才是长期减脂的关键!",
+      "observation_kind": "seed_observation",
+      "raw_title": "偶尔摆烂，才是长期减脂的关键！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            7
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-05"
+    },
+    {
+      "normalized_title": "决定减肥前最应该做的是什么?",
+      "observation_kind": "seed_observation",
+      "raw_title": "决定减肥前最应该做的是什么？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            8
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-06"
+    },
+    {
+      "normalized_title": "减肥时比起掉秤,那些微小的坚持更应该被看见!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥时比起掉秤，那些微小的坚持更应该被看见！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            9
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-07"
+    },
+    {
+      "normalized_title": "少吃也瘦不下来?",
+      "observation_kind": "seed_observation",
+      "raw_title": "少吃也瘦不下来？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            10
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-08"
+    },
+    {
+      "normalized_title": "减肥体重下降变慢时,才是你真正变瘦的开始!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥体重下降变慢时，才是你真正变瘦的开始！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            11
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-09"
+    },
+    {
+      "normalized_title": "减肥一定是要饿,怎样的饿才是正确的?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥一定是要饿，怎样的饿才是正确的？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            12
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-10"
+    },
+    {
+      "normalized_title": "减肥的几个真相!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥的几个真相！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            13
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-11"
+    },
+    {
+      "normalized_title": "十个易胖的小习惯,你踩中了几个?",
+      "observation_kind": "seed_observation",
+      "raw_title": "十个易胖的小习惯，你踩中了几个？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            14
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-12"
+    },
+    {
+      "normalized_title": "减肥时是体重秤的变化重要,还是围度的变化重要?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥时是体重秤的变化重要，还是围度的变化重要？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            15
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-13"
+    },
+    {
+      "normalized_title": "减肥时想要减掉2斤的纯脂肪到底需要多长的时间?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥时想要减掉2斤的纯脂肪到底需要多长的时间？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            16
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-14"
+    },
+    {
+      "normalized_title": "减重时多久不吃东西才会开始消耗脂肪?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减重时多久不吃东西才会开始消耗脂肪？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            17
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-seed-15"
+    },
+    {
+      "normalized_title": "体重突然涨了1-2斤,就是长胖了吗?90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口!",
+      "observation_kind": "seed_observation",
+      "raw_title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            18
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-56de7e1e8ab06cdef40ac4ac"
+    },
+    {
+      "normalized_title": "立秋来了,秋后更容易长秋膘是真的吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "立秋来了，秋后更容易长秋膘是真的吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            19
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-a173ea9fa357550c9fcb5840"
+    },
+    {
+      "normalized_title": "体脂率下降的5个阶段,看懂这些规律你才不会在减脂的路上半途而废!",
+      "observation_kind": "seed_observation",
+      "raw_title": "体脂率下降的5个阶段，看懂这些规律你才不会在减脂的路上半途而废！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            20
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-af53c7ac81342d1cdb6762ea"
+    },
+    {
+      "normalized_title": "减重总是瘦不下去,也许是因为这几个易胖行为在悄悄拖你后腿!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减重总是瘦不下去，也许是因为这几个易胖行为在悄悄拖你后腿！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            21
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-ee04e68adea9f487bcd63e70"
+    },
+    {
+      "normalized_title": "晚餐更容易让人长胖吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "晚餐更容易让人长胖吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            22
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-bef8c5344109000bbf0b47a5"
+    },
+    {
+      "normalized_title": "听说现在减肥分5大派了,你属于哪一派呢?",
+      "observation_kind": "seed_observation",
+      "raw_title": "听说现在减肥分5大派了，你属于哪一派呢？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            23
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-a9a099572372be2f8ce7c059"
+    },
+    {
+      "normalized_title": "能成功瘦下来的人,只做这5件事!",
+      "observation_kind": "seed_observation",
+      "raw_title": "能成功瘦下来的人，只做这5件事！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            24
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-3d0653b002002641c3307dba"
+    },
+    {
+      "normalized_title": "减重为什么一定要坚持90天以上?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减重为什么一定要坚持90天以上？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            25
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-dda18eaeebb8cb3dd86faf95"
+    },
+    {
+      "normalized_title": "想瘦下来,一定要养成瘦子的习惯!",
+      "observation_kind": "seed_observation",
+      "raw_title": "想瘦下来，一定要养成瘦子的习惯！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            26
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-29f0825d66bead8a8396b3f8"
+    },
+    {
+      "normalized_title": "那些看起来很有趣的减肥知识,你知道多少?",
+      "observation_kind": "seed_observation",
+      "raw_title": "那些看起来很有趣的减肥知识，你知道多少？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            27
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-9030d665d55472eec8ba9042"
+    },
+    {
+      "normalized_title": "对减肥人群来说,熬夜等于喝油?",
+      "observation_kind": "seed_observation",
+      "raw_title": "对减肥人群来说，熬夜等于喝油？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            28
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-b3b870a636e5fce399d341c6"
+    },
+    {
+      "normalized_title": "减肥一般哪里先瘦?答案可能和你想的不一样...",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥一般哪里先瘦？答案可能和你想的不一样...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            29
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-570bc3f3f24e8f401a3c0ffa"
+    },
+    {
+      "normalized_title": "瘦不下来的原因,终于找到了!",
+      "observation_kind": "seed_observation",
+      "raw_title": "瘦不下来的原因，终于找到了！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            30
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-6f9d8c16777a5125c6254e09"
+    },
+    {
+      "normalized_title": "想越来越瘦,一定不能碰的4件事!",
+      "observation_kind": "seed_observation",
+      "raw_title": "想越来越瘦，一定不能碰的4件事！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            31
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-50c57b61402c3a434526a548"
+    },
+    {
+      "normalized_title": "减肥一定要知道的事!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥一定要知道的事！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            32
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-476118b54888836c9a944f6a"
+    },
+    {
+      "normalized_title": "“少吃多动”却一直瘦不下来?也许是因为你正在面临压力肥!",
+      "observation_kind": "seed_observation",
+      "raw_title": "“少吃多动”却一直瘦不下来？也许是因为你正在面临压力肥！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            33
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-b0b2ab84bd191a5011d66a2c"
+    },
+    {
+      "normalized_title": "三伏天减肥,这4个雷区千万别碰!",
+      "observation_kind": "seed_observation",
+      "raw_title": "三伏天减肥，这4个雷区千万别碰！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            34
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-ef7255a4c043758c02669280"
+    },
+    {
+      "normalized_title": "你以为减肥只是在减体重吗?减脂成功的人改变的远不止镜子里的模样,还会获得什么?",
+      "observation_kind": "seed_observation",
+      "raw_title": "你以为减肥只是在减体重吗？减脂成功的人改变的远不止镜子里的模样，还会获得什么？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            35
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-56a4c16436d39c0cd6d8782f"
+    },
+    {
+      "normalized_title": "饱腹又低卡的减脂晚餐,可以这样吃!",
+      "observation_kind": "seed_observation",
+      "raw_title": "饱腹又低卡的减脂晚餐，可以这样吃！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            36
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-7382c9b207cc8d6032f9f295"
+    },
+    {
+      "normalized_title": "减肥有一条铁律,你知道吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥有一条铁律，你知道吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            37
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-ca162faad2ae2cba99ca2c3b"
+    },
+    {
+      "normalized_title": "生活化减脂才是减肥的终点!看看你是在节食减肥还是在生活化减脂?",
+      "observation_kind": "seed_observation",
+      "raw_title": "生活化减脂才是减肥的终点！看看你是在节食减肥还是在生活化减脂？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            38
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-2b5f71a60e7e1cbd7aebc09d"
+    },
+    {
+      "normalized_title": "减肥瘦5斤、10斤、20斤.....会有什么变化呢?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥瘦5斤、10斤、20斤.....会有什么变化呢？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            39
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-047a897cf40af4fc45e39325"
+    },
+    {
+      "normalized_title": "三伏天是减脂黄金期,想减肥在这掉秤最快的40天里,我们应该做些什么呢?",
+      "observation_kind": "seed_observation",
+      "raw_title": "三伏天是减脂黄金期，想减肥在这掉秤最快的40天里，我们应该做些什么呢？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            40
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-be9d14573f80c561d89843fb"
+    },
+    {
+      "normalized_title": "总觉得减脂很难,可能是你一直在做的是无效减肥!",
+      "observation_kind": "seed_observation",
+      "raw_title": "总觉得减脂很难，可能是你一直在做的是无效减肥！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            41
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-a8b043beee04cced0bf8d622"
+    },
+    {
+      "normalized_title": "减肥时不想运动也能瘦下来的4个方法!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥时不想运动也能瘦下来的4个方法！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            42
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-d2767aecaf96b3f97a322f43"
+    },
+    {
+      "normalized_title": "减肥时大多数人都会经历的4个阶段,你知道吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥时大多数人都会经历的4个阶段，你知道吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            43
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-8206b6c8ce0f481f2480dd43"
+    },
+    {
+      "normalized_title": "减肥时体重是每天下降还是先上升再下降?体重的4种波动方式,你知道吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥时体重是每天下降还是先上升再下降？体重的4种波动方式，你知道吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            44
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-2b8eb26c2c473c118ab1d5e9"
+    },
+    {
+      "normalized_title": "减肥时遇到体重停滞期,应该怎么做?4个调整思路,助你逐步打破体重停滞期!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥时遇到体重停滞期，应该怎么做？4个调整思路，助你逐步打破体重停滞期！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            45
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-7667dd2f68a3d4314f0082c5"
+    },
+    {
+      "normalized_title": "减脂三不要,90%的人都中招了!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减脂三不要，90%的人都中招了！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            46
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-4f32dd29f7d9c2a0030d1b3c"
+    },
+    {
+      "normalized_title": "脂肪燃烧是什么感觉?出现这3个信号,说明你正在悄悄的变瘦!",
+      "observation_kind": "seed_observation",
+      "raw_title": "脂肪燃烧是什么感觉？出现这3个信号，说明你正在悄悄的变瘦！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            47
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-adb3f40e02b95cf8459d03a8"
+    },
+    {
+      "normalized_title": "减肥期间正确的称体重方式,你知道吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥期间正确的称体重方式，你知道吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            48
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-fd2ad6bc214ea3191eb3fef9"
+    },
+    {
+      "normalized_title": "不掉称的原因,你知道吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "不掉称的原因，你知道吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            49
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-d1b8bb5f24bf3424b5401bce"
+    },
+    {
+      "normalized_title": "腰腹脂肪最怕的7种食物,常吃轻松瘦肚子!",
+      "observation_kind": "seed_observation",
+      "raw_title": "腰腹脂肪最怕的7种食物，常吃轻松瘦肚子！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            50
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-f9f693f4608d0903fe9311a6"
+    },
+    {
+      "normalized_title": "减肥一定要养成“瘦子思维”,瘦子吃饭都有一些共同点!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥一定要养成“瘦子思维”，瘦子吃饭都有一些共同点！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            51
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-ae59284d28935a1d8ef95e07"
+    },
+    {
+      "normalized_title": "减肥一定要知道的冷知识!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥一定要知道的冷知识！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            52
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-bf6ebc55fb1df201e17d97cd"
+    },
+    {
+      "normalized_title": "7个科学方法助你代谢飙升,加速掉秤!",
+      "observation_kind": "seed_observation",
+      "raw_title": "7个科学方法助你代谢飙升，加速掉秤！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            53
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-3cd6d479ce81755d215eb30c"
+    },
+    {
+      "normalized_title": "7个代谢差的表现!代谢是减脂的加速器,代谢越高,减脂越轻松,代谢差,则容易让减脂陷入停滞期!",
+      "observation_kind": "seed_observation",
+      "raw_title": "7个代谢差的表现！代谢是减脂的加速器，代谢越高，减脂越轻松，代谢差，则容易让减脂陷入停滞期！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            54
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-e0172ecf438628d56f69c61d"
+    },
+    {
+      "normalized_title": "减肥一定要一次性减到位,黄金减重时间千万别错过!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥一定要一次性减到位，黄金减重时间千万别错过！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            55
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-a0fdf05bc51580af98b153cf"
+    },
+    {
+      "normalized_title": "减脂期到底能不能吃粽子?",
+      "observation_kind": "seed_observation",
+      "raw_title": "减脂期到底能不能吃粽子？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            56
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-110b010f77a627a35e7ace14"
+    },
+    {
+      "normalized_title": "这3个误区,也许是5+2轻断食的人总失败的原因!",
+      "observation_kind": "seed_observation",
+      "raw_title": "这3个误区，也许是5+2轻断食的人总失败的原因！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            57
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-b72697b4ec556a70f4bc456c"
+    },
+    {
+      "normalized_title": "容易长期坚持的减肥法,5+2轻断食!",
+      "observation_kind": "seed_observation",
+      "raw_title": "容易长期坚持的减肥法，5+2轻断食！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            58
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-5717270ecd2caf2a9b0e3621"
+    },
+    {
+      "normalized_title": "跟风16+8轻断食,你可能真的做错了!",
+      "observation_kind": "seed_observation",
+      "raw_title": "跟风16+8轻断食，你可能真的做错了！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            59
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-e024bf4e49f818e097cc1b49"
+    },
+    {
+      "normalized_title": "211减肥法,不运动不用计算热量,助你轻松瘦身,快速恢复...",
+      "observation_kind": "seed_observation",
+      "raw_title": "211减肥法，不运动不用计算热量，助你轻松瘦身，快速恢复...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            60
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-1ff0f20d91f72c5a13d06e46"
+    },
+    {
+      "normalized_title": "瘦下来后,到底该怎么稳住体重?",
+      "observation_kind": "seed_observation",
+      "raw_title": "瘦下来后，到底该怎么稳住体重？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            61
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-d81dbc81e0e23ddf860a0089"
+    },
+    {
+      "normalized_title": "想要减肥,就要少吃!管不住嘴,再努力运动都是胖子...",
+      "observation_kind": "seed_observation",
+      "raw_title": "想要减肥，就要少吃！管不住嘴，再努力运动都是胖子...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            62
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-91719b8b307e9966bb5db3b0"
+    },
+    {
+      "normalized_title": "国家版减肥指南到底讲了什么?",
+      "observation_kind": "seed_observation",
+      "raw_title": "国家版减肥指南到底讲了什么？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            63
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-7d62bb047036592a25d179e7"
+    },
+    {
+      "normalized_title": "为什么减肥必须坚持三个月以上?",
+      "observation_kind": "seed_observation",
+      "raw_title": "为什么减肥必须坚持三个月以上？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            64
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-daf2ad51e80a6149330f521b"
+    },
+    {
+      "normalized_title": "局部减脂,真的存在吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "局部减脂，真的存在吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            65
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-87b83f135818f7108f1c2c2f"
+    },
+    {
+      "normalized_title": "减肥一直没有效果?可能是进入了“假胖”的误区...",
+      "observation_kind": "seed_observation",
+      "raw_title": "减肥一直没有效果？可能是进入了“假胖”的误区...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            66
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-31ebf97b9ef6b40d3c54df64"
+    },
+    {
+      "normalized_title": "180斤的人在减肥,100斤的人也在减肥,是否觉得自己胖,就需要减肥呢?",
+      "observation_kind": "seed_observation",
+      "raw_title": "180斤的人在减肥，100斤的人也在减肥，是否觉得自己胖，就需要减肥呢？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            67
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-026dc048cad8ece03db103f1"
+    },
+    {
+      "normalized_title": "减脂很难减下去,可能是它在作怪...",
+      "observation_kind": "seed_observation",
+      "raw_title": "减脂很难减下去，可能是它在作怪...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            68
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-106dfad13c4e02e1cab4e4aa"
+    },
+    {
+      "normalized_title": "人为什么会长胖?90%的人都搞错了真正的原因!",
+      "observation_kind": "seed_observation",
+      "raw_title": "人为什么会长胖？90%的人都搞错了真正的原因！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            69
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-5bb493b3b3fc1cb5bf28adc1"
+    },
+    {
+      "normalized_title": "为什么节食减肥的人注定失败...",
+      "observation_kind": "seed_observation",
+      "raw_title": "为什么节食减肥的人注定失败...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            70
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-57361db2d9a84195deb195a0"
+    },
+    {
+      "normalized_title": "一辈子不长胖的7个好习惯...",
+      "observation_kind": "seed_observation",
+      "raw_title": "一辈子不长胖的7个好习惯...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            71
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-9cf9f739e6b92a7f575c2ffe"
+    },
+    {
+      "normalized_title": "为什么减肥一定要吃够蛋白质?",
+      "observation_kind": "seed_observation",
+      "raw_title": "为什么减肥一定要吃够蛋白质？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            72
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-3e5470dd91271bda7b419577"
+    },
+    {
+      "normalized_title": "减脂失败的人,都败在了身体的一场阴谋里...",
+      "observation_kind": "seed_observation",
+      "raw_title": "减脂失败的人，都败在了身体的一场阴谋里...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            73
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-c5a5c78f6bd8b0f35d45b88a"
+    },
+    {
+      "normalized_title": "上班族减肥,外卖这样点...",
+      "observation_kind": "seed_observation",
+      "raw_title": "上班族减肥，外卖这样点...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            74
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-da287ea36721c4f8e9ac96b5"
+    },
+    {
+      "normalized_title": "怎么吃饱还能掉秤?",
+      "observation_kind": "seed_observation",
+      "raw_title": "怎么吃饱还能掉秤？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            75
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-f705a1fe3eed326b4c938468"
+    },
+    {
+      "normalized_title": "减脂别再瞎戒碳水,一分钟教会你分清快碳慢碳!",
+      "observation_kind": "seed_observation",
+      "raw_title": "减脂别再瞎戒碳水，一分钟教会你分清快碳慢碳！",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            76
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-ca22b627f1c7ce6a8bdae66d"
+    },
+    {
+      "normalized_title": "降低体脂率最快的7个小习惯...",
+      "observation_kind": "seed_observation",
+      "raw_title": "降低体脂率最快的7个小习惯...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            77
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-e6028e4e4691c53b2aa500fc"
+    },
+    {
+      "normalized_title": "体脂率下降的7个信号",
+      "observation_kind": "seed_observation",
+      "raw_title": "体脂率下降的7个信号",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            78
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-5661d60974c2f2da69e78141"
+    },
+    {
+      "normalized_title": "聚餐、外卖不忌口,也能稳稳掉体重的吃法...",
+      "observation_kind": "seed_observation",
+      "raw_title": "聚餐、外卖不忌口，也能稳稳掉体重的吃法...",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            79
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-57d4e6fcdfbbbc8c58cc4438"
+    },
+    {
+      "normalized_title": "想瘦就得学会放纵,放纵餐在减脂过程中的重要性,你知道吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "想瘦就得学会放纵，放纵餐在减脂过程中的重要性，你知道吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            80
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-434bcb9660747a325b887dea"
+    },
+    {
+      "normalized_title": "看看你是在盲目的减肥还是用心的减脂,两者的不同,你知道吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "看看你是在盲目的减肥还是用心的减脂，两者的不同，你知道吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            81
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-d30ebae81d6477d8db1653e4"
+    },
+    {
+      "normalized_title": "瘦不下来的根源,也许是“减肥脑”在作祟......",
+      "observation_kind": "seed_observation",
+      "raw_title": "瘦不下来的根源，也许是“减肥脑”在作祟……",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            82
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-546ce6550bef31f1c0d0fd13"
+    },
+    {
+      "normalized_title": "体重不动也许是遇到了平台期,试试以下4个小技巧",
+      "observation_kind": "seed_observation",
+      "raw_title": "体重不动也许是遇到了平台期，试试以下4个小技巧",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            83
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-afe9fe694f274217c72dd436"
+    },
+    {
+      "normalized_title": "先吃饭还是先吃菜?吃饭顺序对血糖的影响?你知道吗",
+      "observation_kind": "seed_observation",
+      "raw_title": "先吃饭还是先吃菜？吃饭顺序对血糖的影响？你知道吗",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            84
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-2c5f1571df490d69d7d20be4"
+    },
+    {
+      "normalized_title": "一月瘦10斤和两月瘦10斤的人,有什么不同?",
+      "observation_kind": "seed_observation",
+      "raw_title": "一月瘦10斤和两月瘦10斤的人，有什么不同？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            85
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-b847070d0778fefc000c227a"
+    },
+    {
+      "normalized_title": "肚子慢慢变小时,你知道脂肪是怎么离开身体的吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "肚子慢慢变小时，你知道脂肪是怎么离开身体的吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            86
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-0feb3d5a042edfed58386570"
+    },
+    {
+      "normalized_title": "想要瘦下来又不反弹,只需牢记这3点......",
+      "observation_kind": "seed_observation",
+      "raw_title": "想要瘦下来又不反弹，只需牢记这3点……",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            87
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-8c75ddb8f22a617728890212"
+    },
+    {
+      "normalized_title": "天天喊着减肥,你真的是在减肥吗?",
+      "observation_kind": "seed_observation",
+      "raw_title": "天天喊着减肥，你真的是在减肥吗？",
+      "source_evidence": [
+        {
+          "kind": "seed_observation",
+          "observed_at": "2026-08-26T19:04:12+08:00",
+          "row_numbers": [
+            88
+          ],
+          "source_file": "public-ui-observation-20260826.json",
+          "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+        }
+      ],
+      "source_topic_id": "topic-95ae1eeafb5998656a8395a5"
+    }
+  ]
+}

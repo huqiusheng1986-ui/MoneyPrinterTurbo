@@ -1,0 +1,132 @@
+{
+  "alignment": {
+    "machine_check_only": true,
+    "method": "offline faster-whisper word timestamps grouped into safe subtitle lines",
+    "model": "Systran/faster-whisper-small",
+    "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "receipt_path": "word-alignment-v1.json",
+    "receipt_sha256": "84eaefa1a6b455b9e894e67234e9566b8f747bd3a012080d044fa95924d29212"
+  },
+  "cues": [
+    {
+      "end_seconds": 1.38,
+      "sequence": 1,
+      "start_seconds": 0.0,
+      "text": "你是不是也有过这种时候"
+    },
+    {
+      "end_seconds": 4.78,
+      "sequence": 2,
+      "start_seconds": 2.16,
+      "text": "中午饭刚吃完，眼皮就开始打架"
+    },
+    {
+      "end_seconds": 7.26,
+      "sequence": 3,
+      "start_seconds": 5.86,
+      "text": "很多人第一反应就是"
+    },
+    {
+      "end_seconds": 9.26,
+      "sequence": 4,
+      "start_seconds": 7.98,
+      "text": "是不是这顿饭吃错了"
+    },
+    {
+      "end_seconds": 11.6,
+      "sequence": 5,
+      "start_seconds": 10.04,
+      "text": "先别急，真不一定"
+    },
+    {
+      "end_seconds": 13.84,
+      "sequence": 6,
+      "start_seconds": 12.88,
+      "text": "昨晚没睡踏实"
+    },
+    {
+      "end_seconds": 15.1,
+      "sequence": 7,
+      "start_seconds": 14.18,
+      "text": "上午又一直坐着"
+    },
+    {
+      "end_seconds": 18.3,
+      "sequence": 8,
+      "start_seconds": 16.0,
+      "text": "人到了中午，本来就容易没精神"
+    },
+    {
+      "end_seconds": 21.54,
+      "sequence": 9,
+      "start_seconds": 19.62,
+      "text": "所以，先别急着给自己下结论"
+    },
+    {
+      "end_seconds": 23.38,
+      "sequence": 10,
+      "start_seconds": 22.36,
+      "text": "连续记上三天"
+    },
+    {
+      "end_seconds": 24.72,
+      "sequence": 11,
+      "start_seconds": 23.92,
+      "text": "昨晚睡得怎么样"
+    },
+    {
+      "end_seconds": 25.74,
+      "sequence": 12,
+      "start_seconds": 25.26,
+      "text": "吃了什么"
+    },
+    {
+      "end_seconds": 26.76,
+      "sequence": 13,
+      "start_seconds": 26.14,
+      "text": "上午动没动"
+    },
+    {
+      "end_seconds": 29.74,
+      "sequence": 14,
+      "start_seconds": 28.14,
+      "text": "把这几件事放在一起看"
+    },
+    {
+      "end_seconds": 31.56,
+      "sequence": 15,
+      "start_seconds": 30.2,
+      "text": "通常更容易找到线索"
+    },
+    {
+      "end_seconds": 33.64,
+      "sequence": 16,
+      "start_seconds": 32.28,
+      "text": "如果白天总是犯困"
+    },
+    {
+      "end_seconds": 34.68,
+      "sequence": 17,
+      "start_seconds": 34.02,
+      "text": "原因不清楚"
+    },
+    {
+      "end_seconds": 36.5,
+      "sequence": 18,
+      "start_seconds": 35.32,
+      "text": "或者已经影响生活"
+    },
+    {
+      "end_seconds": 39.1,
+      "sequence": 19,
+      "start_seconds": 37.08,
+      "text": "最好咨询医生或医疗专业人员"
+    }
+  ],
+  "language": "zh-CN",
+  "medical_escalation_spoken": true,
+  "schema": "benchmark-qwen3-selected-transcript-v1",
+  "script": "你是不是也有过这种时候？中午饭刚吃完，眼皮就开始打架。很多人第一反应就是：是不是这顿饭吃错了？先别急，真不一定。昨晚没睡踏实，上午又一直坐着，人到了中午，本来就容易没精神。所以，先别急着给自己下结论。连续记上三天：昨晚睡得怎么样，吃了什么，上午动没动。把这几件事放在一起看，通常更容易找到线索。如果白天总是犯困、原因不清楚，或者已经影响生活，最好咨询医生或医疗专业人员。",
+  "script_sha256": "17eb5c181db93f9b152d7e1d90e9fc79745168383dbfca2da3ea21a34f981661",
+  "selected_blind_label": "试听-02"
+}

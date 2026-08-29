@@ -1,0 +1,190 @@
+{
+  "ai_voice_disclosure": "AI配音",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "content_id": "HC20260829-001",
+  "distribution_capability_absent": true,
+  "duration_seconds": 32.64,
+  "fps": 24,
+  "phases": [
+    {
+      "end_seconds": 4.663,
+      "headline": "一天 +1—2斤，就全是脂肪？",
+      "index": 1,
+      "role": "钩子",
+      "start_seconds": 0.0,
+      "visual_interaction": "体重数字快速上跳，脂肪图标保持不变"
+    },
+    {
+      "end_seconds": 9.326,
+      "headline": "先看短期变量",
+      "index": 2,
+      "role": "拆解",
+      "start_seconds": 4.663,
+      "visual_interaction": "水杯、盐勺、餐盘、排便四个图标依次入场"
+    },
+    {
+      "end_seconds": 13.989,
+      "headline": "同一数字，多种来源",
+      "index": 3,
+      "role": "数据互动",
+      "start_seconds": 9.326,
+      "visual_interaction": "四条变量滑杆推动体重数字上下浮动"
+    },
+    {
+      "end_seconds": 18.651,
+      "headline": "固定称重条件",
+      "index": 4,
+      "role": "正确观察",
+      "start_seconds": 13.989,
+      "visual_interaction": "同一台秤、晨间、相似穿着逐项打勾"
+    },
+    {
+      "end_seconds": 23.314,
+      "headline": "别让一天替你下结论",
+      "index": 5,
+      "role": "趋势",
+      "start_seconds": 18.651,
+      "visual_interaction": "七日折线替代单个红色数字"
+    },
+    {
+      "end_seconds": 27.977,
+      "headline": "不极端节食，不临时加练",
+      "index": 6,
+      "role": "避免误区",
+      "start_seconds": 23.314,
+      "visual_interaction": "两个冲动按钮被柔和锁定"
+    },
+    {
+      "end_seconds": 32.64,
+      "headline": "异常持续变化，要专业判断",
+      "index": 7,
+      "role": "边界",
+      "start_seconds": 27.977,
+      "visual_interaction": "趋势持续异常时出现咨询提示"
+    }
+  ],
+  "schema": "benchmark-five-topic-2p5d-production-storyboard-v1",
+  "source_media_policy": {
+    "programmatic_visuals_only": true,
+    "reference_audio_used": false,
+    "target_account_media_used": false,
+    "target_account_voice_copied_or_cloned": false
+  },
+  "style": "原创2.5D生活数据场景+程序化中文与图表互动",
+  "subtitle_cues": [
+    {
+      "end_seconds": 1.221,
+      "sequence": 1,
+      "start_seconds": 0.15,
+      "text": "今天上秤，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 2.91,
+      "sequence": 2,
+      "start_seconds": 1.221,
+      "text": "突然多了一两斤，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 5.629,
+      "sequence": 3,
+      "start_seconds": 2.91,
+      "text": "先别急着把它全算成脂肪。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 8.142,
+      "sequence": 4,
+      "start_seconds": 5.629,
+      "text": "短期数字还会受饮水、盐分、",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 10.243,
+      "sequence": 5,
+      "start_seconds": 8.142,
+      "text": "进食和排便等影响。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 11.726,
+      "sequence": 6,
+      "start_seconds": 10.243,
+      "text": "更有用的做法，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 13.21,
+      "sequence": 7,
+      "start_seconds": 11.726,
+      "text": "是用同一台秤，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 16.135,
+      "sequence": 8,
+      "start_seconds": 13.21,
+      "text": "在相近时间和相似穿着下记录，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 18.442,
+      "sequence": 9,
+      "start_seconds": 16.135,
+      "text": "每周看一次连续趋势。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 22.191,
+      "sequence": 10,
+      "start_seconds": 18.442,
+      "text": "不要因为一个数字就极端节食或临时加",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 22.85,
+      "sequence": 11,
+      "start_seconds": 22.191,
+      "text": "练。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 26.393,
+      "sequence": 12,
+      "start_seconds": 22.85,
+      "text": "若体重在没有明显原因的情况下快速、",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 27.464,
+      "sequence": 13,
+      "start_seconds": 26.393,
+      "text": "持续变化，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 30.183,
+      "sequence": 14,
+      "start_seconds": 27.464,
+      "text": "或同时出现水肿、气短等不适，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 32.49,
+      "sequence": 15,
+      "start_seconds": 30.183,
+      "text": "应咨询医疗专业人员。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    }
+  ],
+  "voice_direction": "原创的中年中文男声，低而温和，稳定、随和、可信，像在跟一个熟人解释生活里的健康常识，不是照稿念。开头带一点关切；转折前后留短停顿；列举时自然分组；结尾提醒稍慢、克制收住。避免新闻主播、广告推销、夸张表演或模仿任何真人。",
+  "voice_selection": "试听-02",
+  "work_canvas": [
+    540,
+    960
+  ]
+}

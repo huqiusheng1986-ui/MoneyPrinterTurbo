@@ -1,0 +1,108 @@
+{
+  "checks": {
+    "all_bound_production_text_green": "passed",
+    "audio_48khz_mono": "passed",
+    "audio_loudness_and_peak": "passed",
+    "canvas_1080x1920": "passed",
+    "catalog_dual_public_count_claims": "passed",
+    "charts_labeled_illustrative": "passed",
+    "continuous_semantic_depth_mesh_parallax": "passed",
+    "depth_mesh_mutually_exclusive_full_coverage": "passed",
+    "depth_mesh_shared_boundaries_no_seams": "passed",
+    "distribution_capability_absent": "passed",
+    "duration_35_to_70_seconds": "passed",
+    "encoded_critical_frames_20_34_2_36_2": "passed",
+    "fps_24": "passed",
+    "h264_yuv420p": "passed",
+    "idempotent_hash_bound_existing_output": "passed",
+    "no_music_declared": "passed",
+    "no_private_wav_in_package": "passed",
+    "programmatic_panel_independent_z_speed": "passed",
+    "safety_footer_names_doctor_or_medical_professional": "passed",
+    "single_source_pixel_layer_no_subject_table_mattes": "passed",
+    "subtitle_shift_and_bounds": "passed",
+    "subtitles_burned_readable_safe_region": "passed",
+    "task2_production_gate_green": "passed",
+    "task2_rewrite_validator": "passed",
+    "three_distinct_nonzero_image_depth_transforms": "passed",
+    "visual_asset_sha256": "passed",
+    "voice_authorization_manifest_sha256": "passed",
+    "voice_source_sha256": "passed"
+  },
+  "limitations": [
+    "Chart values are illustrative programmatic records, not measurements.",
+    "Evidence links were supplied by the task brief and not refetched offline."
+  ],
+  "measured": {
+    "catalog_public_count_claims": {
+      "account_original_content_count": 79,
+      "account_original_content_count_evidence_kind": "account_original_content_count",
+      "is_complete": false,
+      "search_index_video_count": 88,
+      "search_index_video_count_evidence_kind": "search_index_video_count"
+    },
+    "chart_label": "示意记录",
+    "draft": {
+      "audio_codec": "aac",
+      "bytes": 4696034,
+      "channels": 1,
+      "duration_seconds": 36.5,
+      "fps": 24.0,
+      "has_audio": true,
+      "height": 1920,
+      "pixel_format": "yuv420p",
+      "sample_rate": 48000,
+      "sha256": "6369a75ba17944ebdbdcd62ee8b7ecb0c0a1bb29af92175a8edeced1355d2cf1",
+      "video_codec": "h264",
+      "width": 1080
+    },
+    "encoded_critical_frame_qa": {
+      "bytes": 621268,
+      "height": 640,
+      "sha256": "b9e0e6a9ccd3dbcb72e1ce8c1d88a21dd4af8290d957e5d9f5f8932779ca130a",
+      "source": "decoded_final_mp4",
+      "timestamps_seconds": [
+        20.0,
+        34.2,
+        36.2
+      ],
+      "width": 1080
+    },
+    "final_audio": {
+      "integrated_loudness_lufs": -19.15,
+      "true_peak_dbtp": -1.94
+    },
+    "parallax_tracks_at_20_seconds": {
+      "background": {
+        "dx": -0.7400962618858881,
+        "dy": -0.17755816643416109,
+        "scale": 1.0191895814470282,
+        "z_speed": 0.18
+      },
+      "foreground_props": {
+        "dx": -3.7827142274167613,
+        "dy": -0.9075195173301567,
+        "scale": 1.0217147861478235,
+        "z_speed": 0.92
+      },
+      "programmatic_panel": {
+        "dx": -1.2364231800895795,
+        "dy": -0.011149797116601504,
+        "scale": 1.0,
+        "z_speed": 1.22
+      },
+      "subject_table": {
+        "dx": -2.384754621632306,
+        "dy": -0.5721318696211857,
+        "scale": 1.0205545569609715,
+        "z_speed": 0.58
+      }
+    },
+    "production_text_count": 69,
+    "production_text_sha256": "b42d1253650df767e1a6ebb65024cbfe33ccbdb1f80cbdea07a47a09f1ea40aa",
+    "subtitle_count": 10,
+    "voice_manifest_sha256": "74c4070aa779226ccf09a678fc44d12a3e936e07f80fdc8aa3a9484010023614"
+  },
+  "schema": "benchmark-2p5d-qa-report-v1",
+  "status": "passed"
+}

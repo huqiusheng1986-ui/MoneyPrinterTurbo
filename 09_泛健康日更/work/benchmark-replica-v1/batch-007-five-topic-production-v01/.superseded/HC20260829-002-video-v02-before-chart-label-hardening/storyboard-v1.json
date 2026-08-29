@@ -1,0 +1,183 @@
+{
+  "ai_voice_disclosure": "AI配音",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "content_id": "HC20260829-002",
+  "distribution_capability_absent": true,
+  "duration_seconds": 33.04,
+  "fps": 24,
+  "phases": [
+    {
+      "end_seconds": 4.72,
+      "headline": "体重没动，裤腰松了",
+      "index": 1,
+      "role": "钩子",
+      "start_seconds": 0.0,
+      "visual_interaction": "人物拉开裤腰，秤面数字保持不变"
+    },
+    {
+      "end_seconds": 9.44,
+      "headline": "算进步吗？值得记录",
+      "index": 2,
+      "role": "判断",
+      "start_seconds": 4.72,
+      "visual_interaction": "进度章出现，但不显示夸张成功承诺"
+    },
+    {
+      "end_seconds": 14.16,
+      "headline": "体重 ≠ 腰围",
+      "index": 3,
+      "role": "双指标",
+      "start_seconds": 9.44,
+      "visual_interaction": "秤面和软尺在左右两侧独立变化"
+    },
+    {
+      "end_seconds": 18.88,
+      "headline": "再加两张生活数据卡",
+      "index": 4,
+      "role": "数据互动",
+      "start_seconds": 14.16,
+      "visual_interaction": "活动耐力与习惯卡滑入仪表盘"
+    },
+    {
+      "end_seconds": 23.6,
+      "headline": "同位置、同时间、同方法",
+      "index": 5,
+      "role": "统一测量",
+      "start_seconds": 18.88,
+      "visual_interaction": "三个量尺校准点依次锁定"
+    },
+    {
+      "end_seconds": 28.32,
+      "headline": "几周变化，比单次更完整",
+      "index": 6,
+      "role": "看趋势",
+      "start_seconds": 23.6,
+      "visual_interaction": "四条小趋势线同步展开"
+    },
+    {
+      "end_seconds": 33.04,
+      "headline": "健康风险要综合评估",
+      "index": 7,
+      "role": "边界",
+      "start_seconds": 28.32,
+      "visual_interaction": "数据面板收拢为专业咨询提示"
+    }
+  ],
+  "schema": "benchmark-five-topic-2p5d-production-storyboard-v1",
+  "source_media_policy": {
+    "programmatic_visuals_only": true,
+    "reference_audio_used": false,
+    "target_account_media_used": false,
+    "target_account_voice_copied_or_cloned": false
+  },
+  "style": "原创2.5D生活数据场景+程序化中文与图表互动",
+  "subtitle_cues": [
+    {
+      "end_seconds": 1.279,
+      "sequence": 1,
+      "start_seconds": 0.15,
+      "text": "体重没变，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 2.625,
+      "sequence": 2,
+      "start_seconds": 1.279,
+      "text": "裤腰却松了，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 4.405,
+      "sequence": 3,
+      "start_seconds": 2.625,
+      "text": "这算不算进步？",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 5.969,
+      "sequence": 4,
+      "start_seconds": 4.405,
+      "text": "当然值得记录，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 9.051,
+      "sequence": 5,
+      "start_seconds": 5.969,
+      "text": "但也别把围度当成唯一答案。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 12.786,
+      "sequence": 6,
+      "start_seconds": 9.051,
+      "text": "体重、腰围和日常状态提供的是不同信",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 13.263,
+      "sequence": 7,
+      "start_seconds": 12.786,
+      "text": "息，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 16.563,
+      "sequence": 8,
+      "start_seconds": 13.263,
+      "text": "测量时最好固定位置、时间和方法，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 18.561,
+      "sequence": 9,
+      "start_seconds": 16.563,
+      "text": "再看几周的变化。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 22.295,
+      "sequence": 10,
+      "start_seconds": 18.561,
+      "text": "把体重趋势、腰围、活动耐力和生活习惯",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 23.424,
+      "sequence": 11,
+      "start_seconds": 22.295,
+      "text": "放在一起，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 26.073,
+      "sequence": 12,
+      "start_seconds": 23.424,
+      "text": "比盯着单次数字更完整。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 28.939,
+      "sequence": 13,
+      "start_seconds": 26.073,
+      "text": "若你需要判断个人健康风险，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 32.89,
+      "sequence": 14,
+      "start_seconds": 28.939,
+      "text": "应由医疗专业人员结合具体情况评估。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    }
+  ],
+  "voice_direction": "原创的中年中文男声，低而温和，稳定、随和、可信，像在跟一个熟人解释生活里的健康常识，不是照稿念。开头带一点关切；转折前后留短停顿；列举时自然分组；结尾提醒稍慢、克制收住。避免新闻主播、广告推销、夸张表演或模仿任何真人。",
+  "voice_selection": "试听-02",
+  "work_canvas": [
+    540,
+    960
+  ]
+}

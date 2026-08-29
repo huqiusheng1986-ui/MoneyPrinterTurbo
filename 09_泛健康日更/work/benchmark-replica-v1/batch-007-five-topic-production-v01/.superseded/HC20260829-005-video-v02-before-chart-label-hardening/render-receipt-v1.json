@@ -1,0 +1,28 @@
+{
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio_mix": "voice_only_no_music_review_draft",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "caption_timing_method": "approved-script character-weighted draft alignment",
+  "content_id": "HC20260829-005",
+  "distribution_capability_absent": true,
+  "fps": 24,
+  "music_used": false,
+  "no_music_fallback_available": true,
+  "reference_audio_used": false,
+  "renderer": "deterministic_pillow_programmatic_2p5d_plus_local_ffmpeg",
+  "schema": "benchmark-five-topic-2p5d-render-v2",
+  "script_sha256": "48aead6a4248874882978c5a833a64619f4212286a600d2d237bb103d406e6e5",
+  "status": "draft_render_complete",
+  "storyboard_sha256": "ac0855f5282ce3d5c56e1c332281c0f02f8985d82a54ae7ba75c49a0e3b5a32a",
+  "subtitle_sha256": "7a7d2ac60d8a02d4ea84502e07150847e8b6415ae4a2d6da89db5ba881c53f66",
+  "target_account_media_used": false,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "体重一段时间不动，先排查哪些干扰",
+  "video_bytes": 1177158,
+  "video_sha256": "032683064ba113beb158458c0581ad25b5c0a720d97525d85bef1e857cec28e1",
+  "voice_receipt_sha256": "1ad9a6537cec9fd5f2b1c03348a28c1c2d9f9b94291c3662ad8486db973fccd6",
+  "voice_sha256": "5b3a981647e607c2f64313cdbba515198f368f00aff459d9e46ac64bd4bfe18c"
+}

@@ -1,0 +1,35 @@
+{
+  "authorization_manifest_filename": "authorized-voice-manifest-v1.json",
+  "authorization_manifest_sha256": "74c4070aa779226ccf09a678fc44d12a3e936e07f80fdc8aa3a9484010023614",
+  "authorization_manifest_validation": "passed",
+  "cloned": false,
+  "intermediate_committed": false,
+  "intermediate_retained_in_package": false,
+  "network_transfer_performed": false,
+  "network_used": false,
+  "normalization": {
+    "bytes": 5256102,
+    "channels": 1,
+    "codec": "pcm_s24le",
+    "duration_seconds": 36.5,
+    "integrated_loudness_lufs": -19.12,
+    "pitch_or_speed_change": false,
+    "sample_rate": 48000,
+    "sha256": "ed545d6a7b6364031622b422fc827cbcfdb8394e0240d3fb968002b3d005dfda",
+    "target_integrated_loudness_lufs": -19.0,
+    "target_true_peak_dbtp": -2.0,
+    "trim_end_seconds": 41.2,
+    "trim_start_seconds": 4.7,
+    "true_peak_dbtp": -2.0
+  },
+  "schema": "benchmark-2p5d-direct-voice-provenance-v1",
+  "selected_take": "take05-full",
+  "source_filename": "take05-full.wav",
+  "source_sha256": "81aea16e29b90fef6639187fba5b5ee34b1c83782bd49ba4d481d832be592ed1",
+  "trim": {
+    "end_seconds": 41.2,
+    "preserved_duration_seconds": 36.5,
+    "start_seconds": 4.7
+  },
+  "usage": "direct narration"
+}

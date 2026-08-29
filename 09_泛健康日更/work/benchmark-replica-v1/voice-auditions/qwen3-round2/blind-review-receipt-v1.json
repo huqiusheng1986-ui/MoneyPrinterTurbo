@@ -1,0 +1,79 @@
+{
+  "schema": "qwen3-tts-round2-blind-review-v1",
+  "status": "ready_for_manual_blind_listening",
+  "disclosure": {
+    "ai_generated_voice": true,
+    "text": "本试听包使用人工智能合成配音。"
+  },
+  "candidate_count": 3,
+  "anonymous_method": {
+    "delivery_directory": "blind-delivery",
+    "delivery_files": [
+      "AI-披露.txt",
+      "blind-playback-order-v1.m3u",
+      "blind-scorecard-v1.md",
+      "hashes-v1.json",
+      "试听-01.mp3",
+      "试听-02.mp3",
+      "试听-03.mp3"
+    ],
+    "reviewer_instruction": "评分者只获得 blind-delivery 目录；评分锁定前不获得本内部收据或外层来源材料。",
+    "identity_fields_excluded_from_delivery": [
+      "engine",
+      "model",
+      "generation_method",
+      "prompt_direction",
+      "seed",
+      "revision",
+      "source_candidate_name"
+    ]
+  },
+  "playbacks": [
+    {
+      "order": 1,
+      "blind_label": "试听-01",
+      "blind_mp3_file": "试听-01.mp3",
+      "source_mp3_file": "candidate-b.mp3",
+      "mp3_sha256": "a0d3a315b27664a4b430b3460315e6ebe24868d562e43edc3ca2f2f8122989ef",
+      "wav_sha256": "808b069448fa03b559c5dea478c1dc364980994acd7d68f73e26c55a884d6c11",
+      "text_sha256": "3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee"
+    },
+    {
+      "order": 2,
+      "blind_label": "试听-02",
+      "blind_mp3_file": "试听-02.mp3",
+      "source_mp3_file": "candidate-c.mp3",
+      "mp3_sha256": "bc7a469ad2c59a54b6c8e66429d0579c529027e1f1a28104fcff1d40291cf168",
+      "wav_sha256": "0f38bf26a4b510641dab967d8ae5d0e920cc5e2b220d056673221fc93b594bde",
+      "text_sha256": "3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee"
+    },
+    {
+      "order": 3,
+      "blind_label": "试听-03",
+      "blind_mp3_file": "试听-03.mp3",
+      "source_mp3_file": "candidate-a.mp3",
+      "mp3_sha256": "16fd9b113d134eb81b170ea5ef4a4c83174db6a84155f7dd969cbfb9674f266f",
+      "wav_sha256": "dc354d5658923bde6f3cf71050b50484900f0024910d9b7b042fb654bcebe70b",
+      "text_sha256": "3f961a0c6200902c468eaabacabd44b4b861967cdcdb11598fde353a97af67ee"
+    }
+  ],
+  "formal_sample_bindings": {
+    "authorized_voice_manifest_sha256": "74c4070aa779226ccf09a678fc44d12a3e936e07f80fdc8aa3a9484010023614",
+    "official_draft_sha256": "6369a75ba17944ebdbdcd62ee8b7ecb0c0a1bb29af92175a8edeced1355d2cf1",
+    "official_review_pack_manifest_sha256": "3461aaee8fb97a4a83c928cfd5dd48a04c2dcbc9c4eeb3c193177c7db2163594",
+    "official_review_pack_sha256": "3cc5d867409e648f6ce76961a38af768829f002de542d523c34555f64f60dc0f",
+    "official_voice_provenance_sha256": "9660e0b3edb8157ee18d982aa183ef092bcb33cf1520e2ca25a9988e2f231f73",
+    "take05_full_sha256": "81aea16e29b90fef6639187fba5b5ee34b1c83782bd49ba4d481d832be592ed1"
+  },
+  "machine_check_boundary": {
+    "pass": [
+      "blind-delivery 仅含白名单匿名文件，且每条匿名 MP3 字节哈希绑定内部来源条目。",
+      "对评分者实际播放的匿名 MP3 独立测量 LUFS 和真峰值，并按相互差值门槛验收。",
+      "正式样片六项哈希与试听生成前后记录一致。"
+    ],
+    "not_claimed": [
+      "机器检查不证明实际朗读文本完整性、中文读音、自然度或任何六维主观质量。",
+      "不得根据本收据、ASR 或声学指标自动选出胜者。"
+    ]
+  }
+}

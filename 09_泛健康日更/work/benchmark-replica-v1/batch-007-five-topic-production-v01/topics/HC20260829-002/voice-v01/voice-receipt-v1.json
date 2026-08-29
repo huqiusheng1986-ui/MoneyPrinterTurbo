@@ -1,0 +1,58 @@
+{
+  "ai_disclosure": "本视频使用人工智能合成配音。",
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio": {
+    "mp3_file": "voice.mp3",
+    "mp3_media": {
+      "bit_rate": 192336,
+      "channels": 1,
+      "codec": "mp3",
+      "duration_seconds": 33.04,
+      "sample_rate": 48000
+    },
+    "mp3_sha256": "654fa2e1e7b3302662cbb51bf9790d92746de15e34b7162f797a33fad0bdacbc",
+    "normalization": {
+      "audio_time_stretching_used": false,
+      "end_padding_seconds": 0.0,
+      "measured_integrated_loudness_lufs": -19.1,
+      "measured_true_peak_dbtp": -2.0,
+      "original_duration_seconds": 33.04,
+      "padding_method": "append_silence_only",
+      "target_integrated_loudness_lufs": -19.0,
+      "target_true_peak_dbtp": -2.0
+    },
+    "raw_file": "raw.wav",
+    "raw_media": {
+      "bit_rate": 576010,
+      "channels": 1,
+      "codec": "pcm_s24le",
+      "duration_seconds": 33.04,
+      "sample_rate": 24000
+    },
+    "raw_sha256": "35a9d522be80a693164878017dc14b59b388bcfe81c8268afc164e8c99f55fb7",
+    "wav_file": "voice.wav",
+    "wav_media": {
+      "bit_rate": 1152024,
+      "channels": 1,
+      "codec": "pcm_s24le",
+      "duration_seconds": 33.04,
+      "sample_rate": 48000
+    },
+    "wav_sha256": "58df0fea34510656d5db78bad2cce64f1f28e12df5229c3d8f11955173de29c8"
+  },
+  "audio_time_stretching_used": false,
+  "content_id": "HC20260829-002",
+  "distribution_capability_absent": true,
+  "generation_seconds": 263.309,
+  "network_audio_transfer": false,
+  "paid_cloud_calls": false,
+  "reference_audio_used": false,
+  "schema": "benchmark-five-topic-qwen3-voice-v1",
+  "script_sha256": "13018d2ee0c88fff52d55ac5c97bb604135617231a050264dc18e46203c4bcda",
+  "selected_blind_label": "试听-02",
+  "status": "voice_complete",
+  "synthetic_voice": true,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "体重没变、围度变了，算不算在进步",
+  "voice_model_receipt_sha256": "43a0205b10089f36c943effa42fef49ca24dcebd818810ded6339ba381ca6a5b"
+}

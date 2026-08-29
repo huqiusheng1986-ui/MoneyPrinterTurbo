@@ -1,0 +1,60 @@
+{
+  "schema": "benchmark-original-storyboard-outline-v1",
+  "content_id": "HC20260829-001",
+  "format": "1080x1920",
+  "style": "2.5D生活场景+程序化数据互动",
+  "originality": {
+    "benchmark_reuse": "仅使用公开题面作为选题证据",
+    "prohibited": [
+      "对标原视频画面",
+      "对标原音轨",
+      "对标角色",
+      "对标视觉识别组合"
+    ],
+    "asset_plan": "原创生成式生活场景与人物；中文、数字、图表由程序渲染"
+  },
+  "cards": [
+    {
+      "index": 1,
+      "role": "钩子",
+      "on_screen_text": "一天 +1—2斤，就全是脂肪？",
+      "visual_interaction": "体重数字快速上跳，脂肪图标保持不变"
+    },
+    {
+      "index": 2,
+      "role": "拆解",
+      "on_screen_text": "先看短期变量",
+      "visual_interaction": "水杯、盐勺、餐盘、排便四个图标依次入场"
+    },
+    {
+      "index": 3,
+      "role": "数据互动",
+      "on_screen_text": "同一数字，多种来源",
+      "visual_interaction": "四条变量滑杆推动体重数字上下浮动"
+    },
+    {
+      "index": 4,
+      "role": "正确观察",
+      "on_screen_text": "固定称重条件",
+      "visual_interaction": "同一台秤、晨间、相似穿着逐项打勾"
+    },
+    {
+      "index": 5,
+      "role": "趋势",
+      "on_screen_text": "别让一天替你下结论",
+      "visual_interaction": "七日折线替代单个红色数字"
+    },
+    {
+      "index": 6,
+      "role": "避免误区",
+      "on_screen_text": "不极端节食，不临时加练",
+      "visual_interaction": "两个冲动按钮被柔和锁定"
+    },
+    {
+      "index": 7,
+      "role": "边界",
+      "on_screen_text": "异常持续变化，要专业判断",
+      "visual_interaction": "趋势持续异常时出现咨询提示"
+    }
+  ]
+}

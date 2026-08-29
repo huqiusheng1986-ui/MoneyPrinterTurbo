@@ -1,0 +1,58 @@
+{
+  "ai_disclosure": "本视频使用人工智能合成配音。",
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio": {
+    "mp3_file": "voice.mp3",
+    "mp3_media": {
+      "bit_rate": 192445,
+      "channels": 1,
+      "codec": "mp3",
+      "duration_seconds": 30.1,
+      "sample_rate": 48000
+    },
+    "mp3_sha256": "8ea49341fcbdcfa2d2abe7fe590c37927eac59a161423fbb144174014d96e688",
+    "normalization": {
+      "audio_time_stretching_used": false,
+      "end_padding_seconds": 1.54,
+      "measured_integrated_loudness_lufs": -19.12,
+      "measured_true_peak_dbtp": -1.99,
+      "original_duration_seconds": 28.56,
+      "padding_method": "append_silence_only",
+      "target_integrated_loudness_lufs": -19.0,
+      "target_true_peak_dbtp": -2.0
+    },
+    "raw_file": "raw.wav",
+    "raw_media": {
+      "bit_rate": 576012,
+      "channels": 1,
+      "codec": "pcm_s24le",
+      "duration_seconds": 28.56,
+      "sample_rate": 24000
+    },
+    "raw_sha256": "abaee10bf638d880ec6654c707d5b9627e7dbedfe560c136163a9b91556bd9cb",
+    "wav_file": "voice.wav",
+    "wav_media": {
+      "bit_rate": 1152027,
+      "channels": 1,
+      "codec": "pcm_s24le",
+      "duration_seconds": 30.1,
+      "sample_rate": 48000
+    },
+    "wav_sha256": "cef5d2b2d980db1394eacf57edbf91a376e30830661640c41b1e89979a4a29ba"
+  },
+  "audio_time_stretching_used": false,
+  "content_id": "HC20260829-003",
+  "distribution_capability_absent": true,
+  "generation_seconds": 201.474,
+  "network_audio_transfer": false,
+  "paid_cloud_calls": false,
+  "reference_audio_used": false,
+  "schema": "benchmark-five-topic-qwen3-voice-v1",
+  "script_sha256": "8b2763854ebec488f42584edaaefe58cc3783d96f1d07178cbaddf6352f241f8",
+  "selected_blind_label": "试听-02",
+  "status": "voice_complete",
+  "synthetic_voice": true,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "上班族点外卖，怎样搭配更均衡",
+  "voice_model_receipt_sha256": "43a0205b10089f36c943effa42fef49ca24dcebd818810ded6339ba381ca6a5b"
+}

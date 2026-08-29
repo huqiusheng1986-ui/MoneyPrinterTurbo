@@ -1,0 +1,95 @@
+{
+  "assessment": {
+    "length_ratio": 1.0,
+    "normalized_expected_length": 129,
+    "normalized_recognized_length": 129,
+    "sequence_similarity": 0.976744,
+    "status": "auxiliary_text_completeness_check_passed",
+    "thresholds": {
+      "maximum_length_ratio": 1.1,
+      "minimum_length_ratio": 0.9,
+      "minimum_sequence_similarity": 0.9
+    }
+  },
+  "content_id": "HC20260829-002",
+  "distribution_capability_absent": true,
+  "machine_check_boundary": {
+    "checks": "辅助发现明显漏读、增读或内容错位。",
+    "does_not_prove": "不证明中文读音、自然度、气口、音色稳定性或主观质量。",
+    "human_listening_still_required": true
+  },
+  "model": {
+    "compute_type": "int8",
+    "ctranslate2_version": "4.7.1",
+    "device": "cpu",
+    "faster_whisper_version": "1.1.0",
+    "id": "Systran/faster-whisper-small",
+    "initial_prompt_disclosed": "以下是简体中文健康知识口播。",
+    "language": "zh",
+    "model_files": [
+      {
+        "relative_path": "config.json",
+        "resolved_relative_path": "blobs/e5047537059bd8f182d9ca64c470201585015187",
+        "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+      },
+      {
+        "relative_path": "model.bin",
+        "resolved_relative_path": "blobs/3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+        "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+      },
+      {
+        "relative_path": "tokenizer.json",
+        "resolved_relative_path": "blobs/7818adb6de9fa3064d3ff81226fdd675be1f6344",
+        "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      },
+      {
+        "relative_path": "vocabulary.txt",
+        "resolved_relative_path": "blobs/c9074644d9d1205686f16d411564729461324b75",
+        "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      }
+    ],
+    "revision": "536b0662742c02347bc0e980a01041f333bce120"
+  },
+  "recognized_text_sha256": "a8ed21a28dc268e93f68cfdf31486b6e44919aaae1646c0cc62ab3b374add63a",
+  "schema": "benchmark-five-topic-local-asr-v1",
+  "script_sha256": "13018d2ee0c88fff52d55ac5c97bb604135617231a050264dc18e46203c4bcda",
+  "segments": [
+    {
+      "end_seconds": 4.0,
+      "start_seconds": 0.0,
+      "text": "体重没变,酷腰却松了,这算不算进步?"
+    },
+    {
+      "end_seconds": 8.8,
+      "start_seconds": 5.36,
+      "text": "当然值得记录,但也别把维度当成为一答案。"
+    },
+    {
+      "end_seconds": 13.08,
+      "start_seconds": 9.52,
+      "text": "体重、腰围和日常状态提供的是不同信息。"
+    },
+    {
+      "end_seconds": 18.28,
+      "start_seconds": 13.48,
+      "text": "测量时最好固定位置、时间和方法,再看几周的变化。"
+    },
+    {
+      "end_seconds": 23.92,
+      "start_seconds": 19.04,
+      "text": "把体重趋势、腰围、活动耐力和生活习惯放在一起,"
+    },
+    {
+      "end_seconds": 26.36,
+      "start_seconds": 24.44,
+      "text": "比盯着单次数字更完整。"
+    },
+    {
+      "end_seconds": 33.04,
+      "start_seconds": 26.36,
+      "text": "若你需要判断个人健康风险,应由医疗专业人员结合具体情况评估。"
+    }
+  ],
+  "source_audio_sha256": "58df0fea34510656d5db78bad2cce64f1f28e12df5229c3d8f11955173de29c8",
+  "status": "auxiliary_text_completeness_check_passed"
+}

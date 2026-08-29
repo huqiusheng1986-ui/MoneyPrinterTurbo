@@ -1,0 +1,28 @@
+{
+  "approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "audio_mix": "voice_only_no_music_review_draft",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "caption_timing_method": "approved-script character-weighted draft alignment",
+  "content_id": "HC20260829-002",
+  "distribution_capability_absent": true,
+  "fps": 24,
+  "music_used": false,
+  "no_music_fallback_available": true,
+  "reference_audio_used": false,
+  "renderer": "deterministic_pillow_programmatic_2p5d_plus_local_ffmpeg",
+  "schema": "benchmark-five-topic-2p5d-render-v2",
+  "script_sha256": "13018d2ee0c88fff52d55ac5c97bb604135617231a050264dc18e46203c4bcda",
+  "status": "draft_render_complete",
+  "storyboard_sha256": "af71538b96c796e8498d0540d09c925c3898e1bf634c72f0892099b0e84fe866",
+  "subtitle_sha256": "61dd5c2ef5e7112b22cb48540cd41c68584e2f11632464c661d970585ccb6adc",
+  "target_account_media_used": false,
+  "target_account_voice_copied_or_cloned": false,
+  "topic": "体重没变、围度变了，算不算在进步",
+  "video_bytes": 1294696,
+  "video_sha256": "eeb1735218149999b00a47500c3da0d8dadcba4590acc55721cacc82f5da476c",
+  "voice_receipt_sha256": "1bc319e5a6ba507690a0d3e3db7d241bdaf76d6ad37373dacd3f0f2279083f87",
+  "voice_sha256": "58df0fea34510656d5db78bad2cce64f1f28e12df5229c3d8f11955173de29c8"
+}

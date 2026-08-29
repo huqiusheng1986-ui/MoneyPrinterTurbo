@@ -1,0 +1,53 @@
+{
+  "schema": "benchmark-original-topic-evidence-v1",
+  "content_id": "HC20260829-001",
+  "selection_method": "目标账号公开题面启发，重新核验并原创表达",
+  "benchmark": {
+    "account": "心上解忧铺减脂观",
+    "source_topic_id": "topic-56de7e1e8ab06cdef40ac4ac",
+    "raw_title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！",
+    "source_evidence": [
+      {
+        "kind": "seed_observation",
+        "observed_at": "2026-08-26T19:04:12+08:00",
+        "row_numbers": [
+          18
+        ],
+        "source_file": "public-ui-observation-20260826.json",
+        "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+      }
+    ]
+  },
+  "verified_claims": [
+    {
+      "claim": "同一台秤、相近时间和相似穿着有助于提高多次记录的可比性。",
+      "source_urls": [
+        "https://www.england.nhs.uk/long-read/how-to-record-your-weight/",
+        "https://health.clevelandclinic.org/weight-fluctuations"
+      ]
+    },
+    {
+      "claim": "水分、饮食和消化等因素可造成短期体重波动。",
+      "source_urls": [
+        "https://www.england.nhs.uk/long-read/how-to-record-your-weight/",
+        "https://health.clevelandclinic.org/weight-fluctuations"
+      ]
+    }
+  ],
+  "authoritative_sources": [
+    {
+      "title": "How to record your weight",
+      "publisher": "NHS England",
+      "url": "https://www.england.nhs.uk/long-read/how-to-record-your-weight/",
+      "published_at": "2023-12-01"
+    },
+    {
+      "title": "7 Possible Reasons Why Your Weight Fluctuates",
+      "publisher": "Cleveland Clinic",
+      "url": "https://health.clevelandclinic.org/weight-fluctuations",
+      "published_at": "2024-07-26"
+    }
+  ],
+  "medical_status": "pending_human_review",
+  "copying_boundary": "不得复用对标脚本、画面、声音、角色、封面或视觉识别组合。"
+}

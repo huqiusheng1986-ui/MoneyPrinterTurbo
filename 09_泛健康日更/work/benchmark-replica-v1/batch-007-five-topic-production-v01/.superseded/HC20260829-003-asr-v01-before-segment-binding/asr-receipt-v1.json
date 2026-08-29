@@ -1,0 +1,80 @@
+{
+  "assessment": {
+    "length_ratio": 1.0,
+    "normalized_expected_length": 132,
+    "normalized_recognized_length": 132,
+    "sequence_similarity": 0.94697,
+    "status": "auxiliary_text_completeness_check_passed",
+    "thresholds": {
+      "maximum_length_ratio": 1.1,
+      "minimum_length_ratio": 0.9,
+      "minimum_sequence_similarity": 0.9
+    }
+  },
+  "content_id": "HC20260829-003",
+  "distribution_capability_absent": true,
+  "machine_check_boundary": {
+    "checks": "辅助发现明显漏读、增读或内容错位。",
+    "does_not_prove": "不证明中文读音、自然度、气口、音色稳定性或主观质量。",
+    "human_listening_still_required": true
+  },
+  "model": {
+    "compute_type": "int8",
+    "ctranslate2_version": "4.7.1",
+    "device": "cpu",
+    "faster_whisper_version": "1.1.0",
+    "id": "Systran/faster-whisper-small",
+    "initial_prompt_disclosed": "以下是简体中文健康知识口播。",
+    "language": "zh",
+    "model_files": [
+      {
+        "relative_path": "config.json",
+        "resolved_relative_path": "blobs/e5047537059bd8f182d9ca64c470201585015187",
+        "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+      },
+      {
+        "relative_path": "model.bin",
+        "resolved_relative_path": "blobs/3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+        "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+      },
+      {
+        "relative_path": "tokenizer.json",
+        "resolved_relative_path": "blobs/7818adb6de9fa3064d3ff81226fdd675be1f6344",
+        "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      },
+      {
+        "relative_path": "vocabulary.txt",
+        "resolved_relative_path": "blobs/c9074644d9d1205686f16d411564729461324b75",
+        "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      }
+    ],
+    "revision": "536b0662742c02347bc0e980a01041f333bce120"
+  },
+  "recognized_text_sha256": "6886b049ab52154a48a749da500f58963d3fee00b2cf3ac84bbb8bce6c24d74a",
+  "schema": "benchmark-five-topic-local-asr-v1",
+  "script_sha256": "8b2763854ebec488f42584edaaefe58cc3783d96f1d07178cbaddf6352f241f8",
+  "segments": [
+    {
+      "end_seconds": 12.0,
+      "start_seconds": 0.0,
+      "text": "上班点外卖不用先背一堆卡路里,打开菜单时可以先找蔬菜,再找一份鱼蛋、豆制品或瘦肉类食物,主食保留适量,饮料尽量选水或无糖选项。"
+    },
+    {
+      "end_seconds": 18.0,
+      "start_seconds": 12.0,
+      "text": "杂物、农汁和高盐加工肉不必彻底进质,但别让它们每次都站满餐盒。"
+    },
+    {
+      "end_seconds": 23.0,
+      "start_seconds": 18.0,
+      "text": "这个方法强调食物种类和可持续性,不是统一处方。"
+    },
+    {
+      "end_seconds": 29.0,
+      "start_seconds": 23.0,
+      "text": "有特殊疾病或隐尸限制的人,应听从医疗专业人员或专业建议。"
+    }
+  ],
+  "source_audio_sha256": "cef5d2b2d980db1394eacf57edbf91a376e30830661640c41b1e89979a4a29ba",
+  "status": "auxiliary_text_completeness_check_passed"
+}

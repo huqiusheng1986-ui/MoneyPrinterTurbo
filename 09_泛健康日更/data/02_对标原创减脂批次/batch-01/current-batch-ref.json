@@ -1,0 +1,8 @@
+{
+  "schema": "health-batch-ref-v1",
+  "batch_id": "HB20260829",
+  "date": "20260829",
+  "path": "batches/20260829/active-batch.json",
+  "sha256": "21761a10d1e69b6b699bf8dcbcc7414c507d263d11677941f25adec9a581b590",
+  "active_sha256": "21761a10d1e69b6b699bf8dcbcc7414c507d263d11677941f25adec9a581b590"
+}

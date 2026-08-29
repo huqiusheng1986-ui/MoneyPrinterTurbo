@@ -1,0 +1,35 @@
+{
+  "batch_id": "HB20260829",
+  "distribution_capability_absent": true,
+  "items": [
+    {
+      "content_id": "HC20260829-001",
+      "next_action": "independent_human_review",
+      "state": "automatic_qa_complete"
+    },
+    {
+      "content_id": "HC20260829-002",
+      "next_action": "independent_human_review",
+      "state": "automatic_qa_complete"
+    },
+    {
+      "content_id": "HC20260829-003",
+      "next_action": "independent_human_review",
+      "state": "automatic_qa_complete"
+    },
+    {
+      "content_id": "HC20260829-004",
+      "next_action": "independent_human_review",
+      "state": "automatic_qa_complete"
+    },
+    {
+      "content_id": "HC20260829-005",
+      "next_action": "independent_human_review",
+      "state": "automatic_qa_complete"
+    }
+  ],
+  "medical_approval": "approved",
+  "medical_approval_receipt_sha256": "92341d4e3878ecb3285dae947176093832fc8fe1784493601cc5079fc47f8b78",
+  "schema": "benchmark-five-topic-production-status-v1",
+  "voice_selection": "试听-02"
+}

@@ -1,0 +1,63 @@
+{
+  "content_id": "HC20260829-005",
+  "batch_id": "HB20260829",
+  "category": "weight_trend_review",
+  "audience": "中国大陆35—60岁关注体重管理的成年人",
+  "topic": "体重一段时间不动，先排查哪些干扰",
+  "scenario": "连续几次称重数字相近，开始怀疑进入平台期",
+  "hook": "体重一段时间没动，先别急着给自己贴上平台期标签。",
+  "core_claim": "判断趋势前应先统一测量条件，并排查饮食、睡眠、活动和记录偏差。",
+  "mechanism": "称重时间、近期盐分和进食量、睡眠、活动以及观察窗口都可能影响表面趋势。",
+  "action": "核对测量条件与近期生活记录，再观察连续几周，而不是根据少数几天定性。",
+  "interaction": "平台期标签被四张排查卡拆开，校准后由连续趋势线重新给出观察结果。",
+  "applicable_to": [
+    "希望排查普通生活因素并改善体重记录质量的成年人"
+  ],
+  "not_applicable_to": [
+    "存在明显不适、近期快速变化或正在接受相关医疗治疗的人群"
+  ],
+  "medical_attention": "若体重异常变化、伴随明显不适或正在使用可能影响体重的药物，应咨询医疗专业人员。",
+  "sources": [
+    {
+      "title": "Steps for Losing Weight",
+      "publisher": "U.S. Centers for Disease Control and Prevention",
+      "url": "https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html",
+      "published_at": "2025-01-17"
+    },
+    {
+      "title": "How to record your weight",
+      "publisher": "NHS England",
+      "url": "https://www.england.nhs.uk/long-read/how-to-record-your-weight/",
+      "published_at": "2023-12-01"
+    },
+    {
+      "title": "体重管理年，这些核心知识请记牢",
+      "publisher": "中国疾病预防控制中心",
+      "url": "https://www.chinacdc.cn/jkkp/mxfcrb/fpdx/202506/t20250603_307226.html",
+      "published_at": "2025-06-03"
+    }
+  ],
+  "medical_review": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": "",
+    "notes": "等待真实医学人工审核；不得将批次范围确认视为医学批准。"
+  },
+  "automated_qa": {
+    "status": "pending",
+    "checked_at": ""
+  },
+  "final_qa": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": ""
+  },
+  "quality": {
+    "topic_value": 19,
+    "medical_credibility": 18,
+    "retention": 18,
+    "visual_explanation": 14,
+    "save_value": 14,
+    "follow_conversion": 8
+  }
+}

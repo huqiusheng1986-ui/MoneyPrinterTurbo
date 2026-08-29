@@ -1,0 +1,83 @@
+{
+  "approved_words_changed": false,
+  "cues": [
+    {
+      "end_seconds": 2.831,
+      "sequence": 1,
+      "start_seconds": 0.55,
+      "text": "你有没有这样的一种感觉"
+    },
+    {
+      "end_seconds": 5.858,
+      "sequence": 2,
+      "start_seconds": 2.781,
+      "text": "吃完饭之后整个人就开始犯困"
+    },
+    {
+      "end_seconds": 9.825,
+      "sequence": 3,
+      "start_seconds": 6.342,
+      "text": "其实呢不一定是真的饭出了什么问题"
+    },
+    {
+      "end_seconds": 13.303,
+      "sequence": 4,
+      "start_seconds": 10.392,
+      "text": "有时候呢前一天晚上没睡好"
+    },
+    {
+      "end_seconds": 15.364,
+      "sequence": 5,
+      "start_seconds": 13.253,
+      "text": "或者上午坐得太久"
+    },
+    {
+      "end_seconds": 17.342,
+      "sequence": 6,
+      "start_seconds": 15.364,
+      "text": "人也会没什么精神"
+    },
+    {
+      "end_seconds": 20.904,
+      "sequence": 7,
+      "start_seconds": 17.876,
+      "text": "所以呢先别给自己下结论"
+    },
+    {
+      "end_seconds": 24.47,
+      "sequence": 8,
+      "start_seconds": 21.52,
+      "text": "连续观察几天，看看睡眠"
+    },
+    {
+      "end_seconds": 27.107,
+      "sequence": 9,
+      "start_seconds": 24.42,
+      "text": "吃饭和活动有没有变化"
+    },
+    {
+      "end_seconds": 31.08,
+      "sequence": 10,
+      "start_seconds": 27.676,
+      "text": "可能更容易找出到底是什么原因"
+    },
+    {
+      "end_seconds": 36.736,
+      "sequence": 11,
+      "start_seconds": 31.73,
+      "text": "若白天困倦持续、原因不明或影响生活，"
+    },
+    {
+      "end_seconds": 40.323,
+      "sequence": 12,
+      "start_seconds": 36.686,
+      "text": "请咨询医生或医疗专业人员。"
+    }
+  ],
+  "language": "zh-CN",
+  "punctuation_used_as_delivery_direction": true,
+  "safety_footer_spoken": true,
+  "schema": "benchmark-neural-voice-transcript-v1",
+  "source_transcript": "../sample-003-2p5d/transcript-v1.json",
+  "source_transcript_sha256": "7b6a71e7bf133bf7c7e2fc57c348c35e67a031a0e82f7a92d13300a0e11e2d16"
+}

@@ -1,0 +1,62 @@
+{
+  "schema": "benchmark-original-topic-evidence-v1",
+  "content_id": "HC20260829-003",
+  "selection_method": "目标账号公开题面启发，重新核验并原创表达",
+  "benchmark": {
+    "account": "心上解忧铺减脂观",
+    "source_topic_id": "topic-da287ea36721c4f8e9ac96b5",
+    "raw_title": "上班族减肥，外卖这样点...",
+    "source_evidence": [
+      {
+        "kind": "seed_observation",
+        "observed_at": "2026-08-26T19:04:12+08:00",
+        "row_numbers": [
+          74
+        ],
+        "source_file": "public-ui-observation-20260826.json",
+        "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+      }
+    ]
+  },
+  "verified_claims": [
+    {
+      "claim": "日常餐食应重视食物多样与合理搭配。",
+      "source_urls": [
+        "https://www.myplate.gov/sites/default/files/2024-06/TipSheet-27-Healthy-Food-Prep.pdf",
+        "https://www.nhc.gov.cn/xcs/c100122/202206/d4941efa5d6544e2abac68127c3238c0.shtml",
+        "https://www.nhc.gov.cn/sps/c100088/202505/6b7a718abd4848e8a3e98fc561a8858b.shtml"
+      ]
+    },
+    {
+      "claim": "烹调方式和食品标签有助于识别钠、饱和脂肪与添加糖。",
+      "source_urls": [
+        "https://www.myplate.gov/sites/default/files/2024-06/TipSheet-27-Healthy-Food-Prep.pdf",
+        "https://www.nhc.gov.cn/xcs/c100122/202206/d4941efa5d6544e2abac68127c3238c0.shtml",
+        "https://www.nhc.gov.cn/sps/c100088/202505/6b7a718abd4848e8a3e98fc561a8858b.shtml"
+      ]
+    }
+  ],
+  "authoritative_sources": [
+    {
+      "title": "Healthy Food Preparation",
+      "publisher": "USDA MyPlate",
+      "url": "https://www.myplate.gov/sites/default/files/2024-06/TipSheet-27-Healthy-Food-Prep.pdf",
+      "published_at": "2022-03-01"
+    },
+    {
+      "title": "国家卫生健康委2022年6月27日新闻发布会文字实录",
+      "publisher": "中华人民共和国国家卫生健康委员会",
+      "url": "https://www.nhc.gov.cn/xcs/c100122/202206/d4941efa5d6544e2abac68127c3238c0.shtml",
+      "published_at": "2022-06-27"
+    },
+    {
+      "title": "2025年健康饮食核心信息",
+      "publisher": "中华人民共和国国家卫生健康委员会",
+      "url": "https://www.nhc.gov.cn/sps/c100088/202505/6b7a718abd4848e8a3e98fc561a8858b.shtml",
+      "published_at": "未标注",
+      "accessed_at": "2026-08-29"
+    }
+  ],
+  "medical_status": "pending_human_review",
+  "copying_boundary": "不得复用对标脚本、画面、声音、角色、封面或视觉识别组合。"
+}

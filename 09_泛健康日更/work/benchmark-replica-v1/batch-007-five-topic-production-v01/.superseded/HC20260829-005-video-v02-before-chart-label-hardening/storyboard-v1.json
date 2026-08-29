@@ -1,0 +1,176 @@
+{
+  "ai_voice_disclosure": "AI配音",
+  "canvas": [
+    1080,
+    1920
+  ],
+  "content_id": "HC20260829-005",
+  "distribution_capability_absent": true,
+  "duration_seconds": 30.1,
+  "fps": 24,
+  "phases": [
+    {
+      "end_seconds": 4.3,
+      "headline": "不动＝平台期？先别贴标签",
+      "index": 1,
+      "role": "钩子",
+      "start_seconds": 0.0,
+      "visual_interaction": "平台期标签悬停但不落下"
+    },
+    {
+      "end_seconds": 8.6,
+      "headline": "称重时间变了吗",
+      "index": 2,
+      "role": "排查一",
+      "start_seconds": 4.3,
+      "visual_interaction": "早晚时钟推动同一秤面变化"
+    },
+    {
+      "end_seconds": 12.9,
+      "headline": "盐分和进食量变了吗",
+      "index": 3,
+      "role": "排查二",
+      "start_seconds": 8.6,
+      "visual_interaction": "盐勺与餐盘调节数据条"
+    },
+    {
+      "end_seconds": 17.2,
+      "headline": "睡眠和活动变了吗",
+      "index": 4,
+      "role": "排查三",
+      "start_seconds": 12.9,
+      "visual_interaction": "睡眠环与步行动画同步变化"
+    },
+    {
+      "end_seconds": 21.5,
+      "headline": "是不是只挑几天看",
+      "index": 5,
+      "role": "排查四",
+      "start_seconds": 17.2,
+      "visual_interaction": "零散日期补齐为连续日历"
+    },
+    {
+      "end_seconds": 25.8,
+      "headline": "统一条件，看连续几周",
+      "index": 6,
+      "role": "重新判断",
+      "start_seconds": 21.5,
+      "visual_interaction": "校准标记后展开多周趋势线"
+    },
+    {
+      "end_seconds": 30.1,
+      "headline": "异常变化或用药影响，要专业判断",
+      "index": 7,
+      "role": "边界",
+      "start_seconds": 25.8,
+      "visual_interaction": "药物与不适图标触发咨询提示"
+    }
+  ],
+  "schema": "benchmark-five-topic-2p5d-production-storyboard-v1",
+  "source_media_policy": {
+    "programmatic_visuals_only": true,
+    "reference_audio_used": false,
+    "target_account_media_used": false,
+    "target_account_voice_copied_or_cloned": false
+  },
+  "style": "原创2.5D生活数据场景+程序化中文与图表互动",
+  "subtitle_cues": [
+    {
+      "end_seconds": 1.901,
+      "sequence": 1,
+      "start_seconds": 0.15,
+      "text": "体重一段时间没动，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 4.983,
+      "sequence": 2,
+      "start_seconds": 1.901,
+      "text": "先别立刻认定自己进入了平台期。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 6.354,
+      "sequence": 3,
+      "start_seconds": 4.983,
+      "text": "先核对四件事：",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 8.295,
+      "sequence": 4,
+      "start_seconds": 6.354,
+      "text": "是不是换了称重时间，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 10.997,
+      "sequence": 5,
+      "start_seconds": 8.295,
+      "text": "近期盐分和进食量有没有变化，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 13.128,
+      "sequence": 6,
+      "start_seconds": 10.997,
+      "text": "睡眠和活动有没有改变，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 15.64,
+      "sequence": 7,
+      "start_seconds": 13.128,
+      "text": "记录是不是只挑了几天看。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 17.2,
+      "sequence": 8,
+      "start_seconds": 15.64,
+      "text": "把测量条件统一，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 19.141,
+      "sequence": 9,
+      "start_seconds": 17.2,
+      "text": "再看连续几周的趋势，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 21.843,
+      "sequence": 10,
+      "start_seconds": 19.141,
+      "text": "往往比一天一个结论更可靠。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 24.736,
+      "sequence": 11,
+      "start_seconds": 21.843,
+      "text": "如果体重异常变化、伴随明显不适，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 27.819,
+      "sequence": 12,
+      "start_seconds": 24.736,
+      "text": "或你正在使用可能影响体重的药物，",
+      "timing_method": "approved-script character-weighted draft alignment"
+    },
+    {
+      "end_seconds": 29.95,
+      "sequence": 13,
+      "start_seconds": 27.819,
+      "text": "应咨询医疗专业人员。",
+      "timing_method": "approved-script character-weighted draft alignment"
+    }
+  ],
+  "voice_direction": "原创的中年中文男声，低而温和，稳定、随和、可信，像在跟一个熟人解释生活里的健康常识，不是照稿念。开头带一点关切；转折前后留短停顿；列举时自然分组；结尾提醒稍慢、克制收住。避免新闻主播、广告推销、夸张表演或模仿任何真人。",
+  "voice_selection": "试听-02",
+  "work_canvas": [
+    540,
+    960
+  ]
+}

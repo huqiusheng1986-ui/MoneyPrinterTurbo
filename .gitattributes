@@ -142,3 +142,6 @@
 /09_泛健康日更/data/trend-intelligence/HTI-????????-??/v01/evidence-summary.json text eol=lf
 /09_泛健康日更/data/trend-intelligence/HTI-????????-??/v01/bundle-manifest.json text eol=lf
 /test/services/test_health_trend_exchange.py text eol=lf
+
+# Benchmark replica review-pack bytes are SHA-256 bound
+/09_泛健康日更/work/benchmark-replica-v1/sample-001/*.json text eol=lf

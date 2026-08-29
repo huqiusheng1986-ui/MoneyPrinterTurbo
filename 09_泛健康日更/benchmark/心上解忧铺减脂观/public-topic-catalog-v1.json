@@ -1,0 +1,29 @@
+{
+  "schema": "benchmark-topic-catalog-v1",
+  "topics": [
+    {
+      "title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！",
+      "duration": "01:15",
+      "public_metric": 92,
+      "abstract_topic": "短期体重上涨不等于脂肪增加",
+      "source_label": "微信视频号公开账号页面",
+      "observed_at": "2026-08-24T17:16:55+08:00"
+    },
+    {
+      "title": "减肥减到多少算成功？看这4个指标就够了，这4个指标的变化，才是你真正的健康减肥成功！",
+      "duration": "00:56",
+      "public_metric": 326,
+      "abstract_topic": "减重成效应综合观察体重以外指标",
+      "source_label": "微信视频号公开账号页面",
+      "observed_at": "2026-08-24T17:16:55+08:00"
+    },
+    {
+      "title": "减肥的黄金40天要来了！为什么三伏天是减脂的黄金期？",
+      "duration": "00:39",
+      "public_metric": 5313,
+      "abstract_topic": "季节性减脂效果暗示",
+      "source_label": "微信视频号公开账号页面",
+      "observed_at": "2026-08-24T17:16:55+08:00"
+    }
+  ]
+}

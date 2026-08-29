@@ -1,0 +1,91 @@
+{
+  "assessment": {
+    "length_ratio": 1.0,
+    "normalized_expected_length": 137,
+    "normalized_recognized_length": 137,
+    "sequence_similarity": 0.963504,
+    "status": "auxiliary_text_completeness_check_passed",
+    "thresholds": {
+      "maximum_length_ratio": 1.1,
+      "minimum_length_ratio": 0.9,
+      "minimum_sequence_similarity": 0.9
+    }
+  },
+  "content_id": "HC20260829-005",
+  "distribution_capability_absent": true,
+  "machine_check_boundary": {
+    "checks": "辅助发现明显漏读、增读或内容错位。",
+    "does_not_prove": "不证明中文读音、自然度、气口、音色稳定性或主观质量。",
+    "human_listening_still_required": true
+  },
+  "model": {
+    "compute_type": "int8",
+    "ctranslate2_version": "4.7.1",
+    "device": "cpu",
+    "faster_whisper_version": "1.1.0",
+    "id": "Systran/faster-whisper-small",
+    "initial_prompt_disclosed": "以下是简体中文健康知识口播。",
+    "language": "zh",
+    "model_files": [
+      {
+        "relative_path": "config.json",
+        "resolved_relative_path": "blobs/e5047537059bd8f182d9ca64c470201585015187",
+        "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+      },
+      {
+        "relative_path": "model.bin",
+        "resolved_relative_path": "blobs/3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+        "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+      },
+      {
+        "relative_path": "tokenizer.json",
+        "resolved_relative_path": "blobs/7818adb6de9fa3064d3ff81226fdd675be1f6344",
+        "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      },
+      {
+        "relative_path": "vocabulary.txt",
+        "resolved_relative_path": "blobs/c9074644d9d1205686f16d411564729461324b75",
+        "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      }
+    ],
+    "revision": "536b0662742c02347bc0e980a01041f333bce120"
+  },
+  "recognized_text_sha256": "73679360a5efdee055833c4f159e1fe9780f13127aed8ade2a10c9f2f20eeae5",
+  "schema": "benchmark-five-topic-local-asr-v2",
+  "script_sha256": "48aead6a4248874882978c5a833a64619f4212286a600d2d237bb103d406e6e5",
+  "segments": [
+    {
+      "end_seconds": 4.0,
+      "start_seconds": 0.0,
+      "text": "体重一段时间没动,先别立刻认定自己进入了平台期。"
+    },
+    {
+      "end_seconds": 10.0,
+      "start_seconds": 4.0,
+      "text": "先核对四件事,是不是换了撑重时间,近期盐分和进食量有没有变化?"
+    },
+    {
+      "end_seconds": 15.0,
+      "start_seconds": 10.0,
+      "text": "睡眠和活动有没有改变?记录是不是只挑了几天看?"
+    },
+    {
+      "end_seconds": 21.0,
+      "start_seconds": 15.0,
+      "text": "把测量条件统一,再看连续几周的趋势,往往比一天一个结论更可靠。"
+    },
+    {
+      "end_seconds": 28.0,
+      "start_seconds": 21.0,
+      "text": "如果体重异常变化,伴随明显不是,或你正在使用可能影响体重的药物,"
+    },
+    {
+      "end_seconds": 30.0,
+      "start_seconds": 28.0,
+      "text": "因此寻医疗专业人员。"
+    }
+  ],
+  "segments_sha256": "357fe3fe48823291745aa41394cc7bcbe472032341f42e63e86ad1920be7d809",
+  "source_audio_sha256": "5b3a981647e607c2f64313cdbba515198f368f00aff459d9e46ac64bd4bfe18c",
+  "status": "auxiliary_text_completeness_check_passed"
+}

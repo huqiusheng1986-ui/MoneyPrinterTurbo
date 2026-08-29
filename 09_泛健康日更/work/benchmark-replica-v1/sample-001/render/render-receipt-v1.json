@@ -1,0 +1,107 @@
+{
+  "schema": "benchmark-card-render-receipt-v1",
+  "status": "render_complete",
+  "request_sha256": "531ede428a056a1a501b0448ff98ce35c28702dee881eb95c6d362279d6ca36a",
+  "brand_name": "生活节奏看得见",
+  "resolution": [
+    1080,
+    1920
+  ],
+  "palette": {
+    "cream": "#F3E6CE",
+    "deep_teal": "#123F43",
+    "coral": "#D96C5F",
+    "mustard": "#D5A43A",
+    "sage": "#78917C",
+    "ink": "#263638"
+  },
+  "card_count": 6,
+  "total_duration_seconds": 49,
+  "timing_sha256": "065342b95385bd88c6074b611c3a4602ee4f2ffeb615341e27c894374a8fed71",
+  "cards": [
+    {
+      "sequence": 1,
+      "file": "cards/card-01.png",
+      "sha256": "e0a3b45e10e588b7bcafffc95fd57d806d9d98d9e0658febc0773a4e969f6756"
+    },
+    {
+      "sequence": 2,
+      "file": "cards/card-02.png",
+      "sha256": "f490edfb08f6da2e10cd1f47e3831dac4b71f70773948d5838954652e302a814"
+    },
+    {
+      "sequence": 3,
+      "file": "cards/card-03.png",
+      "sha256": "a31aca412a7e9f5b8fe3de965e97a08c0405b7d00941278fe18fbc70989f0867"
+    },
+    {
+      "sequence": 4,
+      "file": "cards/card-04.png",
+      "sha256": "8d2e771235740abfbe15e2e62b48437baf265be8dc383da4df4a08b3056cd651"
+    },
+    {
+      "sequence": 5,
+      "file": "cards/card-05.png",
+      "sha256": "ce4210909ba8b9ce06488e0b0bab62c21716827c4a5c70aa5bf462adb2ea1020"
+    },
+    {
+      "sequence": 6,
+      "file": "cards/card-06.png",
+      "sha256": "48a0e1b7ed20121957506c4897626897f2d977add4a3a0e318651c24585fa037"
+    }
+  ],
+  "transitions": [
+    "cut",
+    "fade",
+    "slow_scale",
+    "cut",
+    "fade",
+    "slow_scale"
+  ],
+  "audio": {
+    "voice": {
+      "asset_kind": "voice",
+      "status": "not_requested",
+      "filename": null,
+      "sha256": null,
+      "duration_seconds": null,
+      "receipt_sha256": null,
+      "rights_basis": null,
+      "provenance_id": null,
+      "benchmark_source": null,
+      "allowed_purpose": null,
+      "approved_by": null,
+      "used": false
+    },
+    "bgm": {
+      "asset_kind": "bgm",
+      "status": "not_requested",
+      "filename": null,
+      "sha256": null,
+      "duration_seconds": null,
+      "receipt_sha256": null,
+      "rights_basis": null,
+      "provenance_id": null,
+      "benchmark_source": null,
+      "allowed_purpose": null,
+      "approved_by": null,
+      "used": false
+    },
+    "warnings": [],
+    "planned_mode": "silent",
+    "effective_mode": "silent"
+  },
+  "draft": {
+    "file": "draft.mp4",
+    "sha256": "8027d7b9173eecb5fd209b39c2dd3d68476b1ab1fe63fa97820efc33be071bb9",
+    "bytes": 2857326,
+    "width": 1080,
+    "height": 1920,
+    "duration_seconds": 49.0,
+    "fps": 24.0,
+    "video_codec": "h264",
+    "has_audio": false
+  },
+  "benchmark_asset_provenance_verified": true,
+  "benchmark_assets_used": false
+}

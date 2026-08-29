@@ -1,0 +1,62 @@
+{
+  "approval_statement": "批准本批次 HC20260829-001 至 HC20260829-005 的医学内容，审核者：胡秋生",
+  "approval_statement_sha256": "e6697f15be93f6ddf8ac9cce31db5f38f588f35cdc791239276a7abbe50be27d",
+  "attestation_method": "explicit_current_user_message",
+  "batch_id": "HB20260829",
+  "cryptographic_signature_present": false,
+  "distribution_capability_absent": true,
+  "items": [
+    {
+      "content_id": "HC20260829-001",
+      "evidence_sha256": "b81e5711eb68c6c95c865b19c3f72e2e24f52eb6f23d40e8f31c247710389f14",
+      "manifest_sha256": "5d8c388f7b63c9f5769c214b7cdebd60214b80591a8b0478b3b372af2bb261ef",
+      "script_sha256": "e082bec84a5b6aa7f453f90cb51bfa3b2343c870aa2f4d8eaa29ca799d120595",
+      "source_topic_id": "topic-56de7e1e8ab06cdef40ac4ac",
+      "storyboard_sha256": "f697cfcf81921a703e0caa543f6f14dca537ac42cf818c3bdc6568b83dd162b1",
+      "topic": "体重突然涨了一两斤，就是长胖了吗"
+    },
+    {
+      "content_id": "HC20260829-002",
+      "evidence_sha256": "df5ece12679e0fb947a98db63a8773eca312c419148e7457da1d3eb2fa18c438",
+      "manifest_sha256": "0e0995d3200903ed3ec34c48f44c76219b59a104edc660a8fb07652b5dd5036d",
+      "script_sha256": "13018d2ee0c88fff52d55ac5c97bb604135617231a050264dc18e46203c4bcda",
+      "source_topic_id": "topic-seed-13",
+      "storyboard_sha256": "e7ee1798300e7bf5f02d4e202492ae64f60af1f32737ef0c6d2ba89b55a1ac6a",
+      "topic": "体重没变、围度变了，算不算在进步"
+    },
+    {
+      "content_id": "HC20260829-003",
+      "evidence_sha256": "91e50431aa2af501941d9d93027bcd982bcbed17193f1f427fcdcab229a1709c",
+      "manifest_sha256": "b21b87c6e5e5b84ea11fc56eaab6dbcbdd9e8d31bfd1fdf88cedb13073781228",
+      "script_sha256": "8b2763854ebec488f42584edaaefe58cc3783d96f1d07178cbaddf6352f241f8",
+      "source_topic_id": "topic-da287ea36721c4f8e9ac96b5",
+      "storyboard_sha256": "61b963173d362f167684720eef94289a87523d79ecfd8f15edc423f73beab217",
+      "topic": "上班族点外卖，怎样搭配更均衡"
+    },
+    {
+      "content_id": "HC20260829-004",
+      "evidence_sha256": "1601093328142f0459bc3cf226dc8d205b09b6844a4496f93e25290e75ecd465",
+      "manifest_sha256": "e0c05fdcc171c48a53668cbfcf25dc074fab918cccbb19087d5ec0182adfb853",
+      "script_sha256": "e4166e5ea73733716a58b3bd216656a89f17d089fc434f8a10cc8f8b94a48938",
+      "source_topic_id": "topic-3e5470dd91271bda7b419577",
+      "storyboard_sha256": "f14b8f8e722d45a3f665330274e9b6c86b4749774ce39b78be3e1d3c9837946c",
+      "topic": "减脂期为什么不能忽略蛋白质"
+    },
+    {
+      "content_id": "HC20260829-005",
+      "evidence_sha256": "9fb01e998341871302447f5c7a9a975fb653850696b7645dda46348bd039e3e5",
+      "manifest_sha256": "4c6d8037de8c029e7c3256ddbb7151f9503ad8ed09c03fe0a1c58e2289832bae",
+      "script_sha256": "48aead6a4248874882978c5a833a64619f4212286a600d2d237bb103d406e6e5",
+      "source_topic_id": "topic-afe9fe694f274217c72dd436",
+      "storyboard_sha256": "4aadb13337e5e143f30a007447b9b13b95f06400eddc7921740f018b4058fac2",
+      "topic": "体重一段时间不动，先排查哪些干扰"
+    }
+  ],
+  "review_artifact_receipts_sha256": "1da5f721f29ae4c78c6e7eea8874618bad703c764decd310731f7c586e5cf25e",
+  "review_handoff_sha256": "70b3826792ee22d9cafb6bc5642e68e5adaf1f0a52fd5e2c03817f4ca5d425e0",
+  "reviewed_at": "2026-08-29T19:53:06.2113585+08:00",
+  "reviewer": "胡秋生",
+  "schema": "benchmark-five-topic-medical-approval-v1",
+  "scope": "仅批准已绑定的五条原创稿进入本地审核草稿生产；改稿必须重新审核。",
+  "status": "approved_for_draft_production"
+}

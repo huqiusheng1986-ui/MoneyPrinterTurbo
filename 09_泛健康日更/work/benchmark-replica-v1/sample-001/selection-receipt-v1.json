@@ -1,0 +1,30 @@
+{
+  "attempts": [
+    {
+      "abstract_topic": "短期体重上涨不等于脂肪增加",
+      "stage": "selection",
+      "status": "selected"
+    }
+  ],
+  "excluded_red_topics": [
+    {
+      "abstract_topic": "季节性减脂效果暗示",
+      "risk_flags": [
+        "medical_red_risk"
+      ]
+    }
+  ],
+  "preferred_abstract_topic": "短期体重上涨不等于脂肪增加",
+  "schema": "benchmark-topic-selection-receipt-v1",
+  "selected_topic": {
+    "abstract_topic": "短期体重上涨不等于脂肪增加",
+    "duration": "01:15",
+    "duration_seconds": 75,
+    "observed_at": "2026-08-24T17:16:55+08:00",
+    "public_metric": 92,
+    "risk_flags": [],
+    "source_label": "微信视频号公开账号页面",
+    "title": "体重突然涨了1-2斤，就是长胖了吗？90%的人都不知道长1斤纯脂肪究竟需要多大的热量缺口！"
+  },
+  "selection_policy": "explicit_preferred_safe_topic"
+}
