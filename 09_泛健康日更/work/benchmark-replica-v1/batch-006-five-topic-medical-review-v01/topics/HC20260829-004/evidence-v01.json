@@ -1,0 +1,54 @@
+{
+  "schema": "benchmark-original-topic-evidence-v1",
+  "content_id": "HC20260829-004",
+  "selection_method": "目标账号公开题面启发，重新核验并原创表达",
+  "benchmark": {
+    "account": "心上解忧铺减脂观",
+    "source_topic_id": "topic-3e5470dd91271bda7b419577",
+    "raw_title": "为什么减肥一定要吃够蛋白质？",
+    "source_evidence": [
+      {
+        "kind": "seed_observation",
+        "observed_at": "2026-08-26T19:04:12+08:00",
+        "row_numbers": [
+          72
+        ],
+        "source_file": "public-ui-observation-20260826.json",
+        "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+      }
+    ]
+  },
+  "verified_claims": [
+    {
+      "claim": "蛋白质类食物有多种动物性和植物性来源。",
+      "source_urls": [
+        "https://www.myplate.gov/web/web/eat-healthy/protein-foods",
+        "https://www.nhc.gov.cn/xcs/c100122/202411/f63a9692d1294dd19c595dce73404417.shtml"
+      ]
+    },
+    {
+      "claim": "具体需要量会受年龄、体型和活动量等因素影响。",
+      "source_urls": [
+        "https://www.myplate.gov/web/web/eat-healthy/protein-foods",
+        "https://www.nhc.gov.cn/xcs/c100122/202411/f63a9692d1294dd19c595dce73404417.shtml"
+      ]
+    }
+  ],
+  "authoritative_sources": [
+    {
+      "title": "Protein Foods",
+      "publisher": "USDA MyPlate",
+      "url": "https://www.myplate.gov/web/web/eat-healthy/protein-foods",
+      "published_at": "未标注",
+      "accessed_at": "2026-08-29"
+    },
+    {
+      "title": "国家卫生健康委2024年11月14日新闻发布会文字实录",
+      "publisher": "中华人民共和国国家卫生健康委员会",
+      "url": "https://www.nhc.gov.cn/xcs/c100122/202411/f63a9692d1294dd19c595dce73404417.shtml",
+      "published_at": "2024-11-14"
+    }
+  ],
+  "medical_status": "pending_human_review",
+  "copying_boundary": "不得复用对标脚本、画面、声音、角色、封面或视觉识别组合。"
+}

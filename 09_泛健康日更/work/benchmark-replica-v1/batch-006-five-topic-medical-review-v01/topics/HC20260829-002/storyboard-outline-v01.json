@@ -1,0 +1,60 @@
+{
+  "schema": "benchmark-original-storyboard-outline-v1",
+  "content_id": "HC20260829-002",
+  "format": "1080x1920",
+  "style": "2.5D生活场景+程序化数据互动",
+  "originality": {
+    "benchmark_reuse": "仅使用公开题面作为选题证据",
+    "prohibited": [
+      "对标原视频画面",
+      "对标原音轨",
+      "对标角色",
+      "对标视觉识别组合"
+    ],
+    "asset_plan": "原创生成式生活场景与人物；中文、数字、图表由程序渲染"
+  },
+  "cards": [
+    {
+      "index": 1,
+      "role": "钩子",
+      "on_screen_text": "体重没动，裤腰松了",
+      "visual_interaction": "人物拉开裤腰，秤面数字保持不变"
+    },
+    {
+      "index": 2,
+      "role": "判断",
+      "on_screen_text": "算进步吗？值得记录",
+      "visual_interaction": "进度章出现，但不显示夸张成功承诺"
+    },
+    {
+      "index": 3,
+      "role": "双指标",
+      "on_screen_text": "体重 ≠ 腰围",
+      "visual_interaction": "秤面和软尺在左右两侧独立变化"
+    },
+    {
+      "index": 4,
+      "role": "数据互动",
+      "on_screen_text": "再加两张生活数据卡",
+      "visual_interaction": "活动耐力与习惯卡滑入仪表盘"
+    },
+    {
+      "index": 5,
+      "role": "统一测量",
+      "on_screen_text": "同位置、同时间、同方法",
+      "visual_interaction": "三个量尺校准点依次锁定"
+    },
+    {
+      "index": 6,
+      "role": "看趋势",
+      "on_screen_text": "几周变化，比单次更完整",
+      "visual_interaction": "四条小趋势线同步展开"
+    },
+    {
+      "index": 7,
+      "role": "边界",
+      "on_screen_text": "健康风险要综合评估",
+      "visual_interaction": "数据面板收拢为专业咨询提示"
+    }
+  ]
+}

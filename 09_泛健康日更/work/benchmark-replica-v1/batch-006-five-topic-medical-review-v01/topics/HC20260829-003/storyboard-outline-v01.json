@@ -1,0 +1,60 @@
+{
+  "schema": "benchmark-original-storyboard-outline-v1",
+  "content_id": "HC20260829-003",
+  "format": "1080x1920",
+  "style": "2.5D生活场景+程序化数据互动",
+  "originality": {
+    "benchmark_reuse": "仅使用公开题面作为选题证据",
+    "prohibited": [
+      "对标原视频画面",
+      "对标原音轨",
+      "对标角色",
+      "对标视觉识别组合"
+    ],
+    "asset_plan": "原创生成式生活场景与人物；中文、数字、图表由程序渲染"
+  },
+  "cards": [
+    {
+      "index": 1,
+      "role": "钩子",
+      "on_screen_text": "外卖不必先算卡路里",
+      "visual_interaction": "菜单数字淡出，空餐盒成为主角"
+    },
+    {
+      "index": 2,
+      "role": "第一步",
+      "on_screen_text": "先找蔬菜",
+      "visual_interaction": "蔬菜从菜单飞入餐盒"
+    },
+    {
+      "index": 3,
+      "role": "第二步",
+      "on_screen_text": "再找一份蛋白质类食物",
+      "visual_interaction": "鱼、蛋、豆、瘦肉轮播可选"
+    },
+    {
+      "index": 4,
+      "role": "第三步",
+      "on_screen_text": "主食保留适量",
+      "visual_interaction": "主食滑杆从零回到适中位置"
+    },
+    {
+      "index": 5,
+      "role": "饮料",
+      "on_screen_text": "水或无糖选项优先",
+      "visual_interaction": "含糖饮料与水杯完成替换动画"
+    },
+    {
+      "index": 6,
+      "role": "频率",
+      "on_screen_text": "炸物浓汁，别每次占满",
+      "visual_interaction": "餐盒占比随点击动态变化"
+    },
+    {
+      "index": 7,
+      "role": "边界",
+      "on_screen_text": "特殊饮食限制听专业建议",
+      "visual_interaction": "过敏与医嘱图标出现"
+    }
+  ]
+}

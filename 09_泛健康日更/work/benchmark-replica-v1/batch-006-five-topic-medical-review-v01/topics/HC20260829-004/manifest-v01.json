@@ -1,0 +1,58 @@
+{
+  "content_id": "HC20260829-004",
+  "batch_id": "HB20260829",
+  "category": "protein_variety",
+  "audience": "中国大陆35—60岁关注体重管理的成年人",
+  "topic": "减脂期为什么不能忽略蛋白质",
+  "scenario": "为了控制体重而把正餐缩减成单一蔬菜",
+  "hook": "一说蛋白质，很多人只想到鸡胸肉和蛋白粉。",
+  "core_claim": "蛋白质类食物应在均衡饮食中占有位置，来源宜多样，不是越多越好。",
+  "mechanism": "蛋白质来源包括鱼、蛋、奶、豆类、坚果和瘦肉，个体需要量受多种因素影响。",
+  "action": "在每餐整体搭配中检查是否有一种合适的蛋白质来源，并与蔬菜和主食协调。",
+  "interaction": "鸡胸肉单选框扩展成鱼蛋奶豆坚果瘦肉转盘，再与蔬菜和主食拼成完整餐盘。",
+  "applicable_to": [
+    "希望改善普通日常膳食结构的成年人"
+  ],
+  "not_applicable_to": [
+    "患有肾脏疾病或需要限制蛋白质摄入的人群"
+  ],
+  "medical_attention": "肾脏疾病等特殊情况不要照搬网络摄入数字，应咨询医疗专业人员。",
+  "sources": [
+    {
+      "title": "Protein Foods",
+      "publisher": "USDA MyPlate",
+      "url": "https://www.myplate.gov/web/web/eat-healthy/protein-foods",
+      "published_at": "未标注",
+      "accessed_at": "2026-08-29"
+    },
+    {
+      "title": "国家卫生健康委2024年11月14日新闻发布会文字实录",
+      "publisher": "中华人民共和国国家卫生健康委员会",
+      "url": "https://www.nhc.gov.cn/xcs/c100122/202411/f63a9692d1294dd19c595dce73404417.shtml",
+      "published_at": "2024-11-14"
+    }
+  ],
+  "medical_review": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": "",
+    "notes": "等待真实医学人工审核；不得将批次范围确认视为医学批准。"
+  },
+  "automated_qa": {
+    "status": "pending",
+    "checked_at": ""
+  },
+  "final_qa": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": ""
+  },
+  "quality": {
+    "topic_value": 19,
+    "medical_credibility": 18,
+    "retention": 18,
+    "visual_explanation": 14,
+    "save_value": 14,
+    "follow_conversion": 8
+  }
+}

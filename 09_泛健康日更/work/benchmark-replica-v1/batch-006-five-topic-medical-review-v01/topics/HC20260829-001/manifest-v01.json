@@ -1,0 +1,57 @@
+{
+  "content_id": "HC20260829-001",
+  "batch_id": "HB20260829",
+  "category": "weight_fluctuation",
+  "audience": "中国大陆35—60岁关注体重管理的成年人",
+  "topic": "体重突然涨了一两斤，就是长胖了吗",
+  "scenario": "早晨称重时发现数字比前一天高了一两斤",
+  "hook": "一天多一两斤，先别急着把它全算成脂肪。",
+  "core_claim": "单次体重变化不能直接等同于脂肪变化，应统一条件观察连续趋势。",
+  "mechanism": "短期体重还会受到体内水分、钠和碳水摄入、胃肠内容物及排便等因素影响。",
+  "action": "使用同一台秤，在相近时间和相似穿着下规律记录，并以连续趋势代替单次判断。",
+  "interaction": "画面让水分、盐分、进食和排便四个变量依次进入体重数字，再切换到趋势线。",
+  "applicable_to": [
+    "希望更稳定观察日常体重趋势的成年人"
+  ],
+  "not_applicable_to": [
+    "需要医生监测液体平衡或处于孕期、重大疾病治疗期的人群"
+  ],
+  "medical_attention": "若体重无明显原因地快速、持续变化，或伴随水肿、气短等不适，应咨询医疗专业人员。",
+  "sources": [
+    {
+      "title": "How to record your weight",
+      "publisher": "NHS England",
+      "url": "https://www.england.nhs.uk/long-read/how-to-record-your-weight/",
+      "published_at": "2023-12-01"
+    },
+    {
+      "title": "7 Possible Reasons Why Your Weight Fluctuates",
+      "publisher": "Cleveland Clinic",
+      "url": "https://health.clevelandclinic.org/weight-fluctuations",
+      "published_at": "2024-07-26"
+    }
+  ],
+  "medical_review": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": "",
+    "notes": "等待真实医学人工审核；不得将批次范围确认视为医学批准。"
+  },
+  "automated_qa": {
+    "status": "pending",
+    "checked_at": ""
+  },
+  "final_qa": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": ""
+  },
+  "quality": {
+    "topic_value": 19,
+    "medical_credibility": 18,
+    "retention": 18,
+    "visual_explanation": 14,
+    "save_value": 14,
+    "follow_conversion": 8
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "content_id": "HC20260829-003",
+  "batch_id": "HB20260829",
+  "category": "takeout_balance",
+  "audience": "中国大陆35—60岁关注体重管理的成年人",
+  "topic": "上班族点外卖，怎样搭配更均衡",
+  "scenario": "工作日午餐在外卖菜单中快速做选择",
+  "hook": "点外卖不用先背一堆卡路里，先把餐盒分成几类。",
+  "core_claim": "外卖搭配可优先兼顾蔬菜、蛋白质类食物、适量主食和无糖饮水。",
+  "mechanism": "用食物类别和烹调方式做选择，比追逐一个统一热量数字更容易执行。",
+  "action": "先找蔬菜，再选鱼蛋豆或瘦肉，保留适量主食，饮料优先水或无糖选项。",
+  "interaction": "空餐盒被蔬菜、蛋白质类食物和主食依次填充，炸物与浓汁频率提示同步变化。",
+  "applicable_to": [
+    "需要在普通外卖菜单中做日常均衡选择的上班族"
+  ],
+  "not_applicable_to": [
+    "有明确医嘱饮食、严重食物过敏或吞咽障碍的人群"
+  ],
+  "medical_attention": "有特殊疾病、过敏或其他饮食限制的人，应听从医疗专业人员或专业建议。",
+  "sources": [
+    {
+      "title": "Healthy Food Preparation",
+      "publisher": "USDA MyPlate",
+      "url": "https://www.myplate.gov/sites/default/files/2024-06/TipSheet-27-Healthy-Food-Prep.pdf",
+      "published_at": "2022-03-01"
+    },
+    {
+      "title": "国家卫生健康委2022年6月27日新闻发布会文字实录",
+      "publisher": "中华人民共和国国家卫生健康委员会",
+      "url": "https://www.nhc.gov.cn/xcs/c100122/202206/d4941efa5d6544e2abac68127c3238c0.shtml",
+      "published_at": "2022-06-27"
+    },
+    {
+      "title": "2025年健康饮食核心信息",
+      "publisher": "中华人民共和国国家卫生健康委员会",
+      "url": "https://www.nhc.gov.cn/sps/c100088/202505/6b7a718abd4848e8a3e98fc561a8858b.shtml",
+      "published_at": "未标注",
+      "accessed_at": "2026-08-29"
+    }
+  ],
+  "medical_review": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": "",
+    "notes": "等待真实医学人工审核；不得将批次范围确认视为医学批准。"
+  },
+  "automated_qa": {
+    "status": "pending",
+    "checked_at": ""
+  },
+  "final_qa": {
+    "status": "pending",
+    "reviewer": "",
+    "reviewed_at": ""
+  },
+  "quality": {
+    "topic_value": 19,
+    "medical_credibility": 18,
+    "retention": 18,
+    "visual_explanation": 14,
+    "save_value": 14,
+    "follow_conversion": 8
+  }
+}

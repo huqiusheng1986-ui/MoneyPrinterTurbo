@@ -1,0 +1,91 @@
+{
+  "schema": "health-first-wave-v1",
+  "batch_id": "HB20260829",
+  "audience": "中国大陆35—60岁关注体重管理的成年人",
+  "content_style": "生活场景动画",
+  "article_format": "7页卡片组",
+  "platform_strategy": "一母版四包装",
+  "topics": [
+    {
+      "slot": 1,
+      "content_id": "HC20260829-001",
+      "category": "weight_fluctuation",
+      "topic": "体重突然涨了一两斤，就是长胖了吗",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 2,
+      "content_id": "HC20260829-002",
+      "category": "progress_measurement",
+      "topic": "体重没变、围度变了，算不算在进步",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 3,
+      "content_id": "HC20260829-003",
+      "category": "takeout_balance",
+      "topic": "上班族点外卖，怎样搭配更均衡",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 4,
+      "content_id": "HC20260829-004",
+      "category": "protein_variety",
+      "topic": "减脂期为什么不能忽略蛋白质",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 5,
+      "content_id": "HC20260829-005",
+      "category": "weight_trend_review",
+      "topic": "体重一段时间不动，先排查哪些干扰",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 6,
+      "content_id": "HC20260829-006",
+      "category": "drink_swap",
+      "topic": "想改善饮食，先从无糖饮水替换开始",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 7,
+      "content_id": "HC20260829-007",
+      "category": "setback_recovery",
+      "topic": "一次计划外进食，不等于整个计划失败",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 8,
+      "content_id": "HC20260829-008",
+      "category": "non_scale_progress",
+      "topic": "体重之外，还能记录哪些可持续改变",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 9,
+      "content_id": "HC20260829-009",
+      "category": "dinner_context",
+      "topic": "晚餐本身不是唯一变量，先看全天节奏",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    },
+    {
+      "slot": 10,
+      "content_id": "HC20260829-010",
+      "category": "sustainable_habits",
+      "topic": "能长期坚持的习惯，比短期极端更重要",
+      "audience": "中国大陆35—60岁关注体重管理的成年人",
+      "state": "research_pending"
+    }
+  ],
+  "content_profile": "general_wellness_uncredentialed"
+}

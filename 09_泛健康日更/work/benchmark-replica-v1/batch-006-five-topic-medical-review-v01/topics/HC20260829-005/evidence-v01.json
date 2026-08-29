@@ -1,0 +1,61 @@
+{
+  "schema": "benchmark-original-topic-evidence-v1",
+  "content_id": "HC20260829-005",
+  "selection_method": "目标账号公开题面启发，重新核验并原创表达",
+  "benchmark": {
+    "account": "心上解忧铺减脂观",
+    "source_topic_id": "topic-afe9fe694f274217c72dd436",
+    "raw_title": "体重不动也许是遇到了平台期，试试以下4个小技巧",
+    "source_evidence": [
+      {
+        "kind": "seed_observation",
+        "observed_at": "2026-08-26T19:04:12+08:00",
+        "row_numbers": [
+          83
+        ],
+        "source_file": "public-ui-observation-20260826.json",
+        "source_sha256": "e00c5305e8b03ca80da1158d99685eacae5e40ba45181df7ee4b480470c04f3c"
+      }
+    ]
+  },
+  "verified_claims": [
+    {
+      "claim": "体重管理记录可以同时关注饮食、活动、睡眠和压力等因素。",
+      "source_urls": [
+        "https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html",
+        "https://www.england.nhs.uk/long-read/how-to-record-your-weight/",
+        "https://www.chinacdc.cn/jkkp/mxfcrb/fpdx/202506/t20250603_307226.html"
+      ]
+    },
+    {
+      "claim": "称重条件一致和观察连续趋势有助于减少单次数字的误导。",
+      "source_urls": [
+        "https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html",
+        "https://www.england.nhs.uk/long-read/how-to-record-your-weight/",
+        "https://www.chinacdc.cn/jkkp/mxfcrb/fpdx/202506/t20250603_307226.html"
+      ]
+    }
+  ],
+  "authoritative_sources": [
+    {
+      "title": "Steps for Losing Weight",
+      "publisher": "U.S. Centers for Disease Control and Prevention",
+      "url": "https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html",
+      "published_at": "2025-01-17"
+    },
+    {
+      "title": "How to record your weight",
+      "publisher": "NHS England",
+      "url": "https://www.england.nhs.uk/long-read/how-to-record-your-weight/",
+      "published_at": "2023-12-01"
+    },
+    {
+      "title": "体重管理年，这些核心知识请记牢",
+      "publisher": "中国疾病预防控制中心",
+      "url": "https://www.chinacdc.cn/jkkp/mxfcrb/fpdx/202506/t20250603_307226.html",
+      "published_at": "2025-06-03"
+    }
+  ],
+  "medical_status": "pending_human_review",
+  "copying_boundary": "不得复用对标脚本、画面、声音、角色、封面或视觉识别组合。"
+}

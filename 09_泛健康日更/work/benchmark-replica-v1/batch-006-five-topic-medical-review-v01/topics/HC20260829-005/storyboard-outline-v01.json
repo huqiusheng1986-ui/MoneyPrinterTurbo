@@ -1,0 +1,60 @@
+{
+  "schema": "benchmark-original-storyboard-outline-v1",
+  "content_id": "HC20260829-005",
+  "format": "1080x1920",
+  "style": "2.5D生活场景+程序化数据互动",
+  "originality": {
+    "benchmark_reuse": "仅使用公开题面作为选题证据",
+    "prohibited": [
+      "对标原视频画面",
+      "对标原音轨",
+      "对标角色",
+      "对标视觉识别组合"
+    ],
+    "asset_plan": "原创生成式生活场景与人物；中文、数字、图表由程序渲染"
+  },
+  "cards": [
+    {
+      "index": 1,
+      "role": "钩子",
+      "on_screen_text": "不动＝平台期？先别贴标签",
+      "visual_interaction": "平台期标签悬停但不落下"
+    },
+    {
+      "index": 2,
+      "role": "排查一",
+      "on_screen_text": "称重时间变了吗",
+      "visual_interaction": "早晚时钟推动同一秤面变化"
+    },
+    {
+      "index": 3,
+      "role": "排查二",
+      "on_screen_text": "盐分和进食量变了吗",
+      "visual_interaction": "盐勺与餐盘调节数据条"
+    },
+    {
+      "index": 4,
+      "role": "排查三",
+      "on_screen_text": "睡眠和活动变了吗",
+      "visual_interaction": "睡眠环与步行动画同步变化"
+    },
+    {
+      "index": 5,
+      "role": "排查四",
+      "on_screen_text": "是不是只挑几天看",
+      "visual_interaction": "零散日期补齐为连续日历"
+    },
+    {
+      "index": 6,
+      "role": "重新判断",
+      "on_screen_text": "统一条件，看连续几周",
+      "visual_interaction": "校准标记后展开多周趋势线"
+    },
+    {
+      "index": 7,
+      "role": "边界",
+      "on_screen_text": "异常变化或用药影响，要专业判断",
+      "visual_interaction": "药物与不适图标触发咨询提示"
+    }
+  ]
+}
