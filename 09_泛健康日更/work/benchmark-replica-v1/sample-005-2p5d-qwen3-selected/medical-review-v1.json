@@ -1,0 +1,11 @@
+{
+  "classification": "green",
+  "medical_escalation_is_spoken": true,
+  "production_text_sha256": "32079f88634aca192390ddb353e44f22844b2d7cb23b82c6a670fd8071319a5f",
+  "reviewer": "胡秋生",
+  "schema": "benchmark-selected-voice-medical-review-v1",
+  "scope": "general wellness observation; not diagnosis or treatment",
+  "script_sha256": "17eb5c181db93f9b152d7e1d90e9fc79745168383dbfca2da3ea21a34f981661",
+  "spoken_text_sha256": "7e6cf7289b9c6261c835a7a1dadc44e0740f21d3f35915d7cd66fa4fe6755ac2",
+  "status": "approved_for_draft_production"
+}

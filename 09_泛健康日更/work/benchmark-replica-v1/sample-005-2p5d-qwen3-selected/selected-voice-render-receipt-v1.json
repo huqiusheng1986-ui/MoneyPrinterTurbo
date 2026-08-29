@@ -1,0 +1,113 @@
+{
+  "artifacts": [
+    {
+      "bytes": 44,
+      "path": "AI-披露.txt",
+      "sha256": "3e756503e859a58637bf989419da1ee1dbd0c290c7663088887f3dae4d262a85"
+    },
+    {
+      "bytes": 848,
+      "path": "evidence-receipt-v1.json",
+      "sha256": "df8c2adf2063ae3b55d1e83ffb5a5f61dfc05b0fbd6d370988e6d1f44fe95efc"
+    },
+    {
+      "bytes": 559,
+      "path": "medical-review-v1.json",
+      "sha256": "8a597e6a3e48dabce0ba93fd10e00e0f950fc71babfb942f6b8e2b627532f3d5"
+    },
+    {
+      "bytes": 650893,
+      "path": "preview/critical-frame-qa.png",
+      "sha256": "217f065517d9124607dd9062f7a79856bfb069c0e9ae64a7d9d38e37f52f1268"
+    },
+    {
+      "bytes": 5286259,
+      "path": "render/draft.mp4",
+      "sha256": "0c00083fa4ba6eb22e6dad68361205c812b7a18c3f970711b8771cf9fed9d578"
+    },
+    {
+      "bytes": 2893,
+      "path": "storyboard-v1.json",
+      "sha256": "cb7675f0f24c1b597d5cec99308c3d0b60efef995194df11a4e95d35df5bd60b"
+    },
+    {
+      "bytes": 1228,
+      "path": "subtitles.srt",
+      "sha256": "3e058c5f447f92a249d22c32bd3ba1e84052bb29dd5cf39750f4486fa2d7f965"
+    },
+    {
+      "bytes": 3709,
+      "path": "transcript-v1.json",
+      "sha256": "4751f0022ffbf751f96f06cb775031f2e831ffb15ca24b38581d0e53f567a2ba"
+    }
+  ],
+  "distribution_capability_absent": true,
+  "formal_sample_replaced": false,
+  "medical_review": {
+    "classification": "green",
+    "medical_escalation_is_spoken": true,
+    "production_text_sha256": "32079f88634aca192390ddb353e44f22844b2d7cb23b82c6a670fd8071319a5f",
+    "reviewer": "胡秋生",
+    "schema": "benchmark-selected-voice-medical-review-v1",
+    "scope": "general wellness observation; not diagnosis or treatment",
+    "script_sha256": "17eb5c181db93f9b152d7e1d90e9fc79745168383dbfca2da3ea21a34f981661",
+    "spoken_text_sha256": "7e6cf7289b9c6261c835a7a1dadc44e0740f21d3f35915d7cd66fa4fe6755ac2",
+    "status": "approved_for_draft_production"
+  },
+  "preview": {
+    "bytes": 650893,
+    "height": 640,
+    "path": "preview/critical-frame-qa.png",
+    "sha256": "217f065517d9124607dd9062f7a79856bfb069c0e9ae64a7d9d38e37f52f1268",
+    "source": "decoded_final_mp4",
+    "timestamps_seconds": [
+      10.8,
+      24.2,
+      38.0
+    ],
+    "width": 1080
+  },
+  "render": {
+    "audio_codec": "aac",
+    "bytes": 5286259,
+    "channels": 1,
+    "duration_seconds": 39.291667,
+    "fps": 24.0,
+    "has_audio": true,
+    "height": 1920,
+    "integrated_loudness_lufs": -19.15,
+    "path": "render/draft.mp4",
+    "pixel_format": "yuv420p",
+    "sample_rate": 48000,
+    "sha256": "0c00083fa4ba6eb22e6dad68361205c812b7a18c3f970711b8771cf9fed9d578",
+    "true_peak_dbtp": -1.89,
+    "video_codec": "h264",
+    "width": 1080
+  },
+  "schema": "benchmark-qwen3-selected-2p5d-review-v1",
+  "selected_blind_label": "试听-02",
+  "source": {
+    "asr_receipt_sha256": "f16499f24c9a819b445050943189529e97609d338087dc2c0b66c47bfb806aff",
+    "mp3_sha256": "3144508242f92072eb3565a2a0e900bfbd3dc2d8a12da6adbb2a806d4a3fc436",
+    "voice_pack_manifest_sha256": "10e2d8b3140a69b3f2de7a4bcd53050cf85ea36dcaf01b71137fd4fa0a8facfa",
+    "wav_sha256": "73d7ff6c56f8f7550420bd1c57da64a914df88c7ffdac0ab1cb2e4007ec85f75"
+  },
+  "status": "ready_for_human_review",
+  "visual": {
+    "asset_sha256": "8356780d390ce466d7a8a1ab6aedc7fe9c8c178b4d9ccca97de67fab2f8e03a1",
+    "canvas": [
+      1080,
+      1920
+    ],
+    "fps": 24,
+    "original_project_visual_reused": true,
+    "target_account_media_used": false
+  },
+  "voice": {
+    "ai_disclosure": "本视频使用人工智能合成配音。",
+    "audio_time_stretching_used": false,
+    "provider": "Qwen3-TTS VoiceDesign",
+    "synthetic_voice": true,
+    "target_account_voice_copied_or_cloned": false
+  }
+}

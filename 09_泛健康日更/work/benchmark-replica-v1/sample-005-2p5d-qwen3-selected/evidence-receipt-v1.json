@@ -1,0 +1,19 @@
+{
+  "accessed_on": "2026-08-29",
+  "claim_boundary": "只支持睡眠、活动与持续困倦需要专业评估的日常健康背景；不证明某顿饭是原因，也不用于诊断。",
+  "schema": "benchmark-selected-voice-evidence-v1",
+  "sources": [
+    {
+      "organization": "NHS",
+      "supports": "疲倦可能有多种常见背景；若持续、原因不明或影响日常生活，应寻求医疗专业人员评估，避免自行诊断。",
+      "title": "Tiredness and fatigue",
+      "url": "https://www.nhs.uk/symptoms/tiredness-and-fatigue/"
+    },
+    {
+      "organization": "CDC",
+      "supports": "睡眠质量与白天正常活动有关；睡眠记录可同时记下睡眠、小睡与运动等情境。",
+      "title": "About Sleep",
+      "url": "https://www.cdc.gov/sleep/about/index.html"
+    }
+  ]
+}
