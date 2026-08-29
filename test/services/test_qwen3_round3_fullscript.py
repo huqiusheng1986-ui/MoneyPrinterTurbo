@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 from types import ModuleType
 
 import pytest
@@ -52,6 +56,31 @@ def test_round3_resolves_blind_winner_02_to_original_voice_design() -> None:
     assert selected["reference_audio_used"] is False
 
 
+def test_round3_rejects_a_redirected_blind_filename(tmp_path: Path) -> None:
+    """JSON may not redirect label 02 away from the file the user actually heard."""
+    module = _render_module()
+    copied = tmp_path / "round2"
+    shutil.copytree(module.ROUND2_ROOT, copied)
+    delivery = copied / "blind-delivery"
+    heard_02 = delivery / "试听-02.mp3"
+    heard_03 = delivery / "试听-03.mp3"
+    bytes_02, bytes_03 = heard_02.read_bytes(), heard_03.read_bytes()
+    heard_02.write_bytes(bytes_03)
+    heard_03.write_bytes(bytes_02)
+    hashes_path = delivery / "hashes-v1.json"
+    hashes = json.loads(hashes_path.read_text(encoding="utf-8"))
+    selected = next(
+        item for item in hashes["playbacks"] if item["blind_label"] == "试听-02"
+    )
+    selected["file"] = "试听-03.mp3"
+    hashes_path.write_text(
+        json.dumps(hashes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+    with pytest.raises(module.Qwen3Round3Error, match="canonical blind file"):
+        module.resolve_selected_candidate(copied)
+
+
 def test_round3_refuses_output_or_model_location_escape(tmp_path: Path) -> None:
     """Full-script generation must not write outside its isolated final directory."""
     module = _render_module()
@@ -66,6 +95,44 @@ def test_round3_refuses_output_or_model_location_escape(tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction regression")
+def test_round3_rejects_windows_junctions(tmp_path: Path) -> None:
+    """A junction may not make an approved path resolve to an unapproved directory."""
+    module = _render_module()
+    target = tmp_path / "real"
+    junction = tmp_path / "junction"
+    target.mkdir()
+    completed = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(junction), str(target)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if completed.returncode != 0:
+        pytest.skip("cannot create a junction in this test environment")
+    try:
+        with pytest.raises(module.Qwen3Round3Error, match="reparse point"):
+            module.reject_reparse_points(junction, "test junction")
+    finally:
+        junction.rmdir()
+
+
+def test_round3_staging_rolls_back_after_a_failed_build(tmp_path: Path) -> None:
+    """A model failure must not leave a final-looking directory that blocks retry."""
+    module = _render_module()
+    final = tmp_path / "fullscript"
+
+    def fail(staging: Path) -> None:
+        (staging / "partial.txt").write_text("partial", encoding="utf-8")
+        raise RuntimeError("simulated model failure")
+
+    with pytest.raises(RuntimeError, match="simulated model failure"):
+        module.run_staged_build(final, fail)
+
+    assert not final.exists()
+    assert not list(tmp_path.glob(".fullscript.staging-*"))
+
+
 def test_round3_caps_voice_tokens_to_prevent_runaway_generation() -> None:
     """The model call must not be allowed to synthesize an implausibly long monologue."""
     module = _render_module()
@@ -76,6 +143,41 @@ def test_round3_caps_voice_tokens_to_prevent_runaway_generation() -> None:
         "temperature": 0.7,
         "max_new_tokens": 1024,
     }
+
+
+def test_round3_asr_receipt_accepts_punctuation_only_differences() -> None:
+    """ASR may vary punctuation while still proving the same spoken characters."""
+    module = _render_module()
+    recognized = module.FULLSCRIPT_TEXT.replace("？", ",").replace("：", ",")
+
+    receipt = module.build_asr_receipt(
+        audio_sha256="a" * 64,
+        recognized_text=recognized,
+        segments=[{"start_seconds": 0.0, "end_seconds": 39.28, "text": recognized}],
+    )
+
+    assert receipt["status"] == "auxiliary_text_completeness_check_passed"
+    assert receipt["text_match"] is True
+
+
+def test_round3_asr_receipt_marks_a_content_mismatch() -> None:
+    """An ASR omission must never be recorded as a successful completeness check."""
+    module = _render_module()
+
+    receipt = module.build_asr_receipt(
+        audio_sha256="b" * 64,
+        recognized_text="你是不是也有过这种时候",
+        segments=[
+            {
+                "start_seconds": 0.0,
+                "end_seconds": 2.0,
+                "text": "你是不是也有过这种时候",
+            }
+        ],
+    )
+
+    assert receipt["status"] == "auxiliary_text_completeness_check_failed"
+    assert receipt["text_match"] is False
 
 
 def test_round3_selected_fullscript_pack_is_currently_valid() -> None:
@@ -89,3 +191,90 @@ def test_round3_selected_fullscript_pack_is_currently_valid() -> None:
     assert receipt["status"] == "ready_for_human_review"
     assert receipt["selected_blind_label"] == "试听-02"
     assert receipt["formal_sample_replaced"] is False
+    assert receipt["asr_text_match"] is True
+
+
+def test_round3_rejects_contradictory_manifest_receipts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Self-consistent audio hashes may not hide contradictory selection or QA claims."""
+    module = _render_module()
+    copied = tmp_path / "qwen3-round3-fullscript"
+    shutil.copytree(module.DEFAULT_OUTPUT, copied)
+    monkeypatch.setattr(module, "DEFAULT_OUTPUT", copied)
+    manifest_path = copied / "manifest-v1.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["selection"]["candidate_id"] = "candidate-a"
+    manifest["disclosure"]["ai_generated_voice"] = False
+    manifest["audio"]["mp3_media"]["bit_rate"] = 1
+    manifest["audio"]["normalization"]["measured_integrated_loudness_lufs"] = 99
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+    with pytest.raises(module.Qwen3Round3Error, match="manifest selection|disclosure|media"):
+        module.validate_fullscript_pack(copied)
+
+
+def test_round3_rejects_a_false_ai_disclosure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A manifest may not relabel the synthesized narration as non-AI audio."""
+    module = _render_module()
+    copied = tmp_path / "qwen3-round3-fullscript"
+    shutil.copytree(module.DEFAULT_OUTPUT, copied)
+    monkeypatch.setattr(module, "DEFAULT_OUTPUT", copied)
+    manifest_path = copied / "manifest-v1.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["disclosure"]["ai_generated_voice"] = False
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+    with pytest.raises(module.Qwen3Round3Error, match="AI disclosure"):
+        module.validate_fullscript_pack(copied)
+
+
+def test_round3_rejects_forged_media_measurements(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Recorded bitrate and loudness must remain bound to fresh media inspection."""
+    module = _render_module()
+    copied = tmp_path / "qwen3-round3-fullscript"
+    shutil.copytree(module.DEFAULT_OUTPUT, copied)
+    monkeypatch.setattr(module, "DEFAULT_OUTPUT", copied)
+    manifest_path = copied / "manifest-v1.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["audio"]["mp3_media"]["bit_rate"] = 1
+    manifest["audio"]["normalization"]["measured_integrated_loudness_lufs"] = 99
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+    with pytest.raises(module.Qwen3Round3Error, match="media inspection|normalization"):
+        module.validate_fullscript_pack(copied)
+
+
+def test_round3_rejects_a_tampered_asr_transcript(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An auxiliary ASR receipt cannot claim a match after its transcript is altered."""
+    module = _render_module()
+    copied = tmp_path / "qwen3-round3-fullscript"
+    shutil.copytree(module.DEFAULT_OUTPUT, copied)
+    monkeypatch.setattr(module, "DEFAULT_OUTPUT", copied)
+    asr_path = copied / "asr-receipt-v1.json"
+    asr = json.loads(asr_path.read_text(encoding="utf-8"))
+    asr["recognized_text"] = "你是不是也有过这种时候"
+    asr_path.write_text(
+        json.dumps(asr, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    manifest_path = copied / "manifest-v1.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["text_qa"]["sha256"] = module.sha256_file(asr_path)
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+    with pytest.raises(module.Qwen3Round3Error, match="ASR receipt"):
+        module.validate_fullscript_pack(copied)

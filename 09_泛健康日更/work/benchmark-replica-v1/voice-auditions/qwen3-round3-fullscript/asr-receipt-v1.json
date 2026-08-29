@@ -1,0 +1,71 @@
+{
+  "schema": "qwen3-tts-round3-local-asr-receipt-v1",
+  "status": "auxiliary_text_completeness_check_passed",
+  "model": {
+    "id": "Systran/faster-whisper-small",
+    "revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "faster_whisper_version": "1.1.0",
+    "device": "cpu",
+    "compute_type": "int8",
+    "language": "zh",
+    "model_files": [
+      {
+        "relative_path": "config.json",
+        "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+      },
+      {
+        "relative_path": "model.bin",
+        "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+      },
+      {
+        "relative_path": "tokenizer.json",
+        "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+      },
+      {
+        "relative_path": "vocabulary.txt",
+        "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      }
+    ]
+  },
+  "source_audio": {
+    "file": "selected-02-fullscript.mp3",
+    "sha256": "3144508242f92072eb3565a2a0e900bfbd3dc2d8a12da6adbb2a806d4a3fc436"
+  },
+  "expected_text_sha256": "17eb5c181db93f9b152d7e1d90e9fc79745168383dbfca2da3ea21a34f981661",
+  "recognized_text": "你是不是也有过这种时候,中午饭刚吃完,眼皮就开始打架。很多人第一反应就是,是不是这顿饭吃错了,先别急,真不一定。昨晚没睡踏实,上午又一直坐着。人到了中午,本来就容易没精神。所以,先别急着给自己下结论。连续记上三天,昨晚睡得怎么样,吃了什么,上午动没动。把这几件事放在一起看,通常更容易找到线索。如果白天总是犯困,原因不清楚,或者已经影响生活,最好咨询医生或医疗专业人员。",
+  "recognized_text_sha256": "e99aac040cdfa5f6cf7ea5352c1d307f3f291372ec90abe8f4b962711a5e69d0",
+  "normalized_expected_sha256": "b3760d93aa7f637e19b27d5baa2a1e5a30b1e136a5bf8d9cc33da16c1bf2061f",
+  "normalized_recognized_sha256": "b3760d93aa7f637e19b27d5baa2a1e5a30b1e136a5bf8d9cc33da16c1bf2061f",
+  "text_match": true,
+  "segments": [
+    {
+      "start_seconds": 0.0,
+      "end_seconds": 5.7,
+      "text": "你是不是也有过这种时候,中午饭刚吃完,眼皮就开始打架。"
+    },
+    {
+      "start_seconds": 5.7,
+      "end_seconds": 12.8,
+      "text": "很多人第一反应就是,是不是这顿饭吃错了,先别急,真不一定。"
+    },
+    {
+      "start_seconds": 12.8,
+      "end_seconds": 19.0,
+      "text": "昨晚没睡踏实,上午又一直坐着。人到了中午,本来就容易没精神。"
+    },
+    {
+      "start_seconds": 19.0,
+      "end_seconds": 28.3,
+      "text": "所以,先别急着给自己下结论。连续记上三天,昨晚睡得怎么样,吃了什么,上午动没动。"
+    },
+    {
+      "start_seconds": 28.3,
+      "end_seconds": 40.3,
+      "text": "把这几件事放在一起看,通常更容易找到线索。如果白天总是犯困,原因不清楚,或者已经影响生活,最好咨询医生或医疗专业人员。"
+    }
+  ],
+  "machine_check_boundary": {
+    "checks": "离线 ASR 用于辅助发现明显漏读、增读或内容错位。",
+    "does_not_prove": "该检查不证明中文读音、自然度、气口、音色稳定性或主观质量。"
+  }
+}

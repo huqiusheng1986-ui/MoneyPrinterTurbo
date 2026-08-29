@@ -8,6 +8,7 @@
     "试听-01"
   ],
   "reference_audio_used": false,
+  "round2_delivery_hashes_sha256": "50a2ddffebe6f9287777b94530010886f753b7cafd4231b4d2ed1c9b2e41911a",
   "round2_manifest_sha256": "215587a705dd27d9d5464ec12e72071f7f52dfc5d2c96172368e34a81e58f216",
   "round2_mp3_sha256": "bc7a469ad2c59a54b6c8e66429d0579c529027e1f1a28104fcff1d40291cf168",
   "round2_review_receipt_sha256": "b4de9df53de6acf3b01c35537bd31e5bc4beef81f78c997ad1f25dd7e74520ef",

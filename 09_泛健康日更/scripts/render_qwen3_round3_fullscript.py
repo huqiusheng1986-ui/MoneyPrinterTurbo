@@ -14,10 +14,13 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
+import stat
 import subprocess
 import sys
 import time
 from typing import Any, Mapping
+import unicodedata
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +44,20 @@ class Qwen3Round3Error(ValueError):
 MODEL_ROOT = Path(r"D:\AI\models\qwen3-tts")
 VOICE_DESIGN_MODEL_DIR = "Qwen3-TTS-12Hz-1.7B-VoiceDesign"
 VOICE_DESIGN_MODEL_ID = f"Qwen/{VOICE_DESIGN_MODEL_DIR}"
+ASR_MODEL_ID = "Systran/faster-whisper-small"
+ASR_MODEL_REVISION = "536b0662742c02347bc0e980a01041f333bce120"
+ASR_MODEL_ROOT = (
+    Path(r"D:\AI\models\faster-whisper")
+    / "models--Systran--faster-whisper-small"
+    / "snapshots"
+    / ASR_MODEL_REVISION
+)
+ASR_MODEL_FILES = {
+    "config.json": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828",
+    "model.bin": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+    "tokenizer.json": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+    "vocabulary.txt": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+}
 ROUND2_ROOT = (
     PROJECT_ROOT
     / "09_泛健康日更"
@@ -68,6 +85,7 @@ SEED = 1203
 ALLOWED_FILES = frozenset(
     {
         "AI-披露.txt",
+        "asr-receipt-v1.json",
         "manifest-v1.json",
         "script-v1.txt",
         "selection-receipt-v1.json",
@@ -86,6 +104,131 @@ def generation_options() -> dict[str, object]:
         "temperature": 0.7,
         "max_new_tokens": 1024,
     }
+
+
+def normalize_asr_text(text: str) -> str:
+    normalized = unicodedata.normalize("NFKC", text)
+    return "".join(
+        character.lower()
+        for character in normalized
+        if not unicodedata.category(character).startswith(("P", "Z"))
+    )
+
+
+def build_asr_receipt(
+    *,
+    audio_sha256: str,
+    recognized_text: str,
+    segments: list[dict[str, object]],
+) -> dict[str, object]:
+    expected_normalized = normalize_asr_text(FULLSCRIPT_TEXT)
+    recognized_normalized = normalize_asr_text(recognized_text)
+    text_match = recognized_normalized == expected_normalized
+    return {
+        "schema": "qwen3-tts-round3-local-asr-receipt-v1",
+        "status": (
+            "auxiliary_text_completeness_check_passed"
+            if text_match
+            else "auxiliary_text_completeness_check_failed"
+        ),
+        "model": {
+            "id": ASR_MODEL_ID,
+            "revision": ASR_MODEL_REVISION,
+            "faster_whisper_version": "1.1.0",
+            "device": "cpu",
+            "compute_type": "int8",
+            "language": "zh",
+            "model_files": [
+                {"relative_path": name, "sha256": digest}
+                for name, digest in ASR_MODEL_FILES.items()
+            ],
+        },
+        "source_audio": {
+            "file": "selected-02-fullscript.mp3",
+            "sha256": audio_sha256,
+        },
+        "expected_text_sha256": sha256_text(FULLSCRIPT_TEXT),
+        "recognized_text": recognized_text,
+        "recognized_text_sha256": sha256_text(recognized_text),
+        "normalized_expected_sha256": sha256_text(expected_normalized),
+        "normalized_recognized_sha256": sha256_text(recognized_normalized),
+        "text_match": text_match,
+        "segments": segments,
+        "machine_check_boundary": {
+            "checks": "离线 ASR 用于辅助发现明显漏读、增读或内容错位。",
+            "does_not_prove": "该检查不证明中文读音、自然度、气口、音色稳定性或主观质量。",
+        },
+    }
+
+
+def _require_pack_or_staging_location(output: Path) -> Path:
+    output = Path(os.path.abspath(output))
+    expected = Path(os.path.abspath(DEFAULT_OUTPUT))
+    allowed_staging = (
+        output.parent == expected.parent
+        and output.name.startswith(f".{expected.name}.staging-")
+    )
+    if output != expected and not allowed_staging:
+        raise Qwen3Round3Error("ASR receipt output is outside the owned full-script pack")
+    reject_reparse_points(output.parent, "ASR pack parent")
+    if output.exists():
+        reject_reparse_points(output, "ASR pack")
+    return output
+
+
+def record_asr_receipt(output: Path) -> dict[str, object]:
+    """Run local-only ASR and bind its auxiliary transcript to the selected MP3."""
+    output = _require_pack_or_staging_location(output)
+    receipt_path = output / "asr-receipt-v1.json"
+    if receipt_path.exists():
+        raise Qwen3Round3Error("ASR receipt already exists; refusing to overwrite it")
+    audio = _safe_file(output, "selected-02-fullscript.mp3", "ASR source audio")
+    for name, digest in ASR_MODEL_FILES.items():
+        path = ASR_MODEL_ROOT / name
+        if not path.is_file() or sha256_file(path) != digest:
+            raise Qwen3Round3Error("ASR model file hash changed")
+
+    from faster_whisper import WhisperModel
+
+    model = WhisperModel(
+        str(ASR_MODEL_ROOT), device="cpu", compute_type="int8", local_files_only=True
+    )
+    generated, _ = model.transcribe(
+        str(audio), language="zh", beam_size=5, vad_filter=True
+    )
+    segments = [
+        {
+            "start_seconds": round(float(segment.start), 2),
+            "end_seconds": round(float(segment.end), 2),
+            "text": segment.text.strip(),
+        }
+        for segment in generated
+    ]
+    recognized = "".join(str(segment["text"]) for segment in segments)
+    receipt = build_asr_receipt(
+        audio_sha256=sha256_file(audio),
+        recognized_text=recognized,
+        segments=segments,
+    )
+    _write_json(receipt_path, receipt)
+    if receipt["text_match"] is not True:
+        raise Qwen3Round3Error("local ASR found a full-script content mismatch")
+    return receipt
+
+
+def _record_asr_in_project_environment(output: Path) -> None:
+    python = PROJECT_ROOT / ".venv" / "Scripts" / "python.exe"
+    if not python.is_file():
+        raise Qwen3Round3Error("project Python for local ASR is unavailable")
+    _run(
+        [
+            str(python),
+            str(Path(__file__).resolve()),
+            "--record-asr-only",
+            "--output",
+            str(output),
+        ]
+    )
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -113,12 +256,65 @@ def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
     return completed
 
 
+def reject_reparse_points(path: Path, label: str) -> None:
+    """Reject symlinks, Windows junctions, and other reparse points in a path."""
+    current = Path(os.path.abspath(path))
+    candidates = (current, *current.parents)
+    for candidate in candidates:
+        if not candidate.exists():
+            continue
+        try:
+            details = os.lstat(candidate)
+        except OSError as exc:
+            raise Qwen3Round3Error(f"cannot inspect {label} path") from exc
+        attributes = int(getattr(details, "st_file_attributes", 0))
+        reparse_flag = int(getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+        if stat.S_ISLNK(details.st_mode) or attributes & reparse_flag:
+            raise Qwen3Round3Error(f"{label} path contains a reparse point")
+
+
+def run_staged_build(
+    final: Path,
+    builder: Any,
+    validator: Any | None = None,
+) -> Path:
+    """Build in an owned sibling directory and promote only after validation."""
+    final = Path(final)
+    if final.exists():
+        raise Qwen3Round3Error("output already exists; refusing to overwrite full-script review")
+    final.parent.mkdir(parents=True, exist_ok=True)
+    reject_reparse_points(final.parent, "staging parent")
+    staging = final.parent / f".{final.name}.staging-{os.getpid()}-{time.time_ns()}"
+    if staging.exists():
+        raise Qwen3Round3Error("owned staging directory already exists")
+    staging.mkdir()
+    try:
+        builder(staging)
+        if validator is not None:
+            validator(staging)
+        if not staging.is_dir() or staging.is_symlink() or final.exists():
+            raise Qwen3Round3Error("staged full-script output is unsafe")
+        staging.replace(final)
+        return final
+    except BaseException:
+        expected_prefix = f".{final.name}.staging-"
+        if (
+            staging.exists()
+            and staging.parent == final.parent
+            and staging.name.startswith(expected_prefix)
+        ):
+            shutil.rmtree(staging)
+        raise
+
+
 def _safe_file(root: Path, value: object, label: str) -> Path:
     if not isinstance(value, str) or not value:
         raise Qwen3Round3Error(f"{label} path is invalid")
     relative = Path(value)
     if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
         raise Qwen3Round3Error(f"{label} path must be relative")
+    reject_reparse_points(root, label)
+    reject_reparse_points(root / relative, label)
     try:
         root_resolved = root.resolve(strict=True)
         resolved = (root / relative).resolve(strict=True)
@@ -131,18 +327,38 @@ def _safe_file(root: Path, value: object, label: str) -> Path:
 
 
 def require_generation_locations(*, output: Path, model_root: Path) -> None:
-    actual_output = Path(output).resolve(strict=False)
-    expected_output = DEFAULT_OUTPUT.resolve(strict=False)
+    actual_output = Path(os.path.abspath(output))
+    expected_output = Path(os.path.abspath(DEFAULT_OUTPUT))
     if actual_output != expected_output:
         raise Qwen3Round3Error(
             f"only permitted output is {expected_output}; received {actual_output}"
         )
-    actual_models = Path(model_root).resolve(strict=False)
-    expected_models = MODEL_ROOT.resolve(strict=False)
+    reject_reparse_points(actual_output, "full-script output")
+    actual_models = Path(os.path.abspath(model_root))
+    expected_models = Path(os.path.abspath(MODEL_ROOT))
     if actual_models != expected_models:
         raise Qwen3Round3Error(
             f"models and caches must remain at {expected_models}; received {actual_models}"
         )
+    reject_reparse_points(actual_models, "model root")
+
+
+def reject_runtime_receipt_reparse(
+    model_root: Path, receipt: Mapping[str, object]
+) -> None:
+    model_id = receipt.get("model_id")
+    runtime_files = receipt.get("runtime_files")
+    if not isinstance(model_id, str) or not isinstance(runtime_files, list):
+        raise Qwen3Round3Error("model runtime receipt paths are invalid")
+    model_path = model_root / model_id.removeprefix("Qwen/")
+    reject_reparse_points(model_path, "model runtime")
+    for entry in runtime_files:
+        if not isinstance(entry, Mapping):
+            raise Qwen3Round3Error("model runtime receipt file is invalid")
+        relative = entry.get("relative_path")
+        if not isinstance(relative, str):
+            raise Qwen3Round3Error("model runtime receipt file path is invalid")
+        reject_reparse_points(model_path / relative, "model runtime file")
 
 
 def resolve_selected_candidate(round2_root: Path) -> dict[str, object]:
@@ -161,18 +377,31 @@ def resolve_selected_candidate(round2_root: Path) -> dict[str, object]:
     candidates = manifest.get("candidates")
     if not all(isinstance(value, list) for value in (playbacks, public_playbacks, candidates)):
         raise Qwen3Round3Error("round-two selection data is invalid")
-    internal = next(
-        (item for item in playbacks if item.get("blind_label") == SELECTED_BLIND_LABEL),
-        None,
-    )
-    public = next(
-        (item for item in public_playbacks if item.get("blind_label") == SELECTED_BLIND_LABEL),
-        None,
-    )
+    internal_matches = [
+        item for item in playbacks if item.get("blind_label") == SELECTED_BLIND_LABEL
+    ]
+    public_matches = [
+        item
+        for item in public_playbacks
+        if item.get("blind_label") == SELECTED_BLIND_LABEL
+    ]
+    internal = internal_matches[0] if len(internal_matches) == 1 else None
+    public = public_matches[0] if len(public_matches) == 1 else None
     if not isinstance(internal, Mapping) or not isinstance(public, Mapping):
         raise Qwen3Round3Error("selected blind label is missing")
+    canonical_name = f"{SELECTED_BLIND_LABEL}.mp3"
+    if (
+        public.get("file") != canonical_name
+        or internal.get("blind_mp3_file") != canonical_name
+    ):
+        raise Qwen3Round3Error("selected canonical blind file is inconsistent")
+    labels = [item.get("blind_label") for item in public_playbacks]
+    files = [item.get("file") for item in public_playbacks]
+    hashes = [item.get("mp3_sha256") for item in public_playbacks]
+    if len(labels) != len(set(labels)) or len(files) != len(set(files)) or len(hashes) != len(set(hashes)):
+        raise Qwen3Round3Error("blind delivery labels, files, and hashes must be unique")
     delivery = _safe_file(
-        round2_root / "blind-delivery", public.get("file"), "selected blind delivery"
+        round2_root / "blind-delivery", canonical_name, "selected blind delivery"
     )
     source = _safe_file(round2_root, internal.get("source_mp3_file"), "selected source")
     expected_hash = internal.get("mp3_sha256")
@@ -183,10 +412,13 @@ def resolve_selected_candidate(round2_root: Path) -> dict[str, object]:
         or sha256_file(source) != expected_hash
     ):
         raise Qwen3Round3Error("selected blind audio hash mapping is invalid")
-    candidate = next(
-        (item for item in candidates if item.get("mp3_file") == internal.get("source_mp3_file")),
-        None,
-    )
+    candidate_matches = [
+        item
+        for item in candidates
+        if item.get("mp3_file") == internal.get("source_mp3_file")
+        and item.get("mp3_sha256") == expected_hash
+    ]
+    candidate = candidate_matches[0] if len(candidate_matches) == 1 else None
     if not isinstance(candidate, Mapping):
         raise Qwen3Round3Error("selected source candidate is missing")
     if (
@@ -208,6 +440,9 @@ def resolve_selected_candidate(round2_root: Path) -> dict[str, object]:
         "round2_manifest_sha256": sha256_file(round2_root / "manifest-v1.json"),
         "round2_review_receipt_sha256": sha256_file(
             round2_root / "blind-review-receipt-v1.json"
+        ),
+        "round2_delivery_hashes_sha256": sha256_file(
+            round2_root / "blind-delivery" / "hashes-v1.json"
         ),
         "selection_received_on": "2026-08-29",
         "selection_was_blind": True,
@@ -325,10 +560,9 @@ def _save_raw(path: Path, wav: Any, sample_rate: int) -> None:
     sf.write(path, wav, sample_rate, subtype="PCM_24")
 
 
-def validate_fullscript_pack(output: Path) -> dict[str, object]:
+def _validate_fullscript_pack_contents(output: Path) -> dict[str, object]:
     output = Path(output)
-    if output.resolve(strict=False) != DEFAULT_OUTPUT.resolve(strict=False):
-        raise Qwen3Round3Error("full-script pack must remain in its isolated directory")
+    reject_reparse_points(output, "full-script pack")
     if output.is_symlink() or not output.is_dir():
         raise Qwen3Round3Error("full-script pack directory is missing or unsafe")
     if {item.name for item in output.iterdir()} != ALLOWED_FILES:
@@ -374,6 +608,13 @@ def validate_fullscript_pack(output: Path) -> dict[str, object]:
         or not isinstance(bindings, Mapping)
     ):
         raise Qwen3Round3Error("full-script manifest contract is invalid")
+    if manifest.get("selection") != selection:
+        raise Qwen3Round3Error("manifest selection does not match the human receipt")
+    if manifest.get("disclosure") != {
+        "ai_generated_voice": True,
+        "text": "本整稿试听使用人工智能合成配音。",
+    }:
+        raise Qwen3Round3Error("AI disclosure is invalid")
     if (output / "script-v1.txt").read_text(encoding="utf-8") != FULLSCRIPT_TEXT + "\n":
         raise Qwen3Round3Error("full-script text artifact changed")
     if (output / "AI-披露.txt").read_text(encoding="utf-8").strip() != "本整稿试听使用人工智能合成配音。":
@@ -384,6 +625,7 @@ def validate_fullscript_pack(output: Path) -> dict[str, object]:
         model_id=VOICE_DESIGN_MODEL_ID,
         revision=str(model.get("revision")),
     )
+    reject_runtime_receipt_reparse(MODEL_ROOT, expected_runtime)
     if model.get("runtime_receipt") != expected_runtime:
         raise Qwen3Round3Error("VoiceDesign runtime receipt changed")
     current_binding = protected_sample_binding(PROJECT_ROOT)
@@ -399,20 +641,117 @@ def validate_fullscript_pack(output: Path) -> dict[str, object]:
         or audio.get("mp3_sha256") != sha256_file(mp3)
     ):
         raise Qwen3Round3Error("full-script audio hash changed")
+    raw_media = _probe_audio(raw)
     wav_media = _probe_audio(wav)
     mp3_media = _probe_audio(mp3)
     if (
-        wav_media.get("sample_rate") != 48000
+        audio.get("raw_media") != raw_media
+        or audio.get("wav_media") != wav_media
+        or audio.get("mp3_media") != mp3_media
+    ):
+        raise Qwen3Round3Error("recorded media inspection does not match actual audio")
+    if (
+        raw_media.get("sample_rate") != 24000
+        or raw_media.get("channels") != 1
+        or raw_media.get("codec") != "pcm_s24le"
+        or wav_media.get("sample_rate") != 48000
         or wav_media.get("channels") != 1
         or wav_media.get("codec") != "pcm_s24le"
         or mp3_media.get("sample_rate") != 48000
         or mp3_media.get("channels") != 1
         or mp3_media.get("codec") != "mp3"
+        or not 185000 <= int(mp3_media.get("bit_rate", 0)) <= 200000
     ):
         raise Qwen3Round3Error("full-script media format is invalid")
+    durations = [
+        float(raw_media["duration_seconds"]),
+        float(wav_media["duration_seconds"]),
+        float(mp3_media["duration_seconds"]),
+    ]
+    if max(durations) - min(durations) > 0.02:
+        raise Qwen3Round3Error("raw, WAV, and MP3 durations do not match")
     metrics = _loudnorm_stats(wav)
+    normalization = audio.get("normalization")
+    if (
+        not isinstance(normalization, Mapping)
+        or normalization.get("target_integrated_loudness_lufs") != -19.0
+        or normalization.get("target_true_peak_dbtp") != -2.0
+        or abs(
+            float(normalization.get("measured_integrated_loudness_lufs", 999))
+            - metrics["input_i"]
+        )
+        > 0.1
+        or abs(
+            float(normalization.get("measured_true_peak_dbtp", 999))
+            - metrics["input_tp"]
+        )
+        > 0.1
+    ):
+        raise Qwen3Round3Error("recorded media normalization does not match actual audio")
     if abs(metrics["input_i"] - (-19.0)) > 0.5 or metrics["input_tp"] > -1.5:
         raise Qwen3Round3Error("full-script loudness is outside review limits")
+
+    asr_path = _safe_file(output, "asr-receipt-v1.json", "ASR receipt")
+    asr = _load_json(asr_path)
+    asr_model = asr.get("model")
+    asr_source = asr.get("source_audio")
+    segments = asr.get("segments")
+    expected_normalized = normalize_asr_text(FULLSCRIPT_TEXT)
+    recognized = asr.get("recognized_text")
+    if (
+        asr.get("schema") != "qwen3-tts-round3-local-asr-receipt-v1"
+        or asr.get("status") != "auxiliary_text_completeness_check_passed"
+        or not isinstance(asr_model, Mapping)
+        or asr_model.get("id") != ASR_MODEL_ID
+        or asr_model.get("revision") != ASR_MODEL_REVISION
+        or asr_model.get("faster_whisper_version") != "1.1.0"
+        or asr_model.get("device") != "cpu"
+        or asr_model.get("compute_type") != "int8"
+        or asr_model.get("language") != "zh"
+        or not isinstance(asr_source, Mapping)
+        or asr_source.get("file") != audio.get("mp3_file")
+        or asr_source.get("sha256") != sha256_file(mp3)
+        or asr.get("expected_text_sha256") != sha256_text(FULLSCRIPT_TEXT)
+        or not isinstance(recognized, str)
+        or asr.get("recognized_text_sha256") != sha256_text(recognized)
+        or asr.get("normalized_expected_sha256")
+        != sha256_text(expected_normalized)
+        or asr.get("normalized_recognized_sha256")
+        != sha256_text(normalize_asr_text(recognized))
+        or normalize_asr_text(recognized) != expected_normalized
+        or asr.get("text_match") is not True
+        or not isinstance(segments, list)
+        or normalize_asr_text(
+            "".join(
+                str(segment.get("text", ""))
+                for segment in segments
+                if isinstance(segment, Mapping)
+            )
+        )
+        != expected_normalized
+        or asr.get("machine_check_boundary")
+        != {
+            "checks": "离线 ASR 用于辅助发现明显漏读、增读或内容错位。",
+            "does_not_prove": "该检查不证明中文读音、自然度、气口、音色稳定性或主观质量。",
+        }
+    ):
+        raise Qwen3Round3Error("ASR receipt does not prove text completeness")
+    expected_asr_files = [
+        {"relative_path": name, "sha256": digest}
+        for name, digest in ASR_MODEL_FILES.items()
+    ]
+    if asr_model.get("model_files") != expected_asr_files:
+        raise Qwen3Round3Error("ASR model receipt is invalid")
+    for name, digest in ASR_MODEL_FILES.items():
+        path = ASR_MODEL_ROOT / name
+        if not path.is_file() or sha256_file(path) != digest:
+            raise Qwen3Round3Error("ASR model file hash changed")
+    if manifest.get("text_qa") != {
+        "file": "asr-receipt-v1.json",
+        "sha256": sha256_file(asr_path),
+        "machine_check_only": True,
+    }:
+        raise Qwen3Round3Error("manifest ASR receipt binding is invalid")
     return {
         "status": "ready_for_human_review",
         "selected_blind_label": selection["blind_label"],
@@ -420,33 +759,29 @@ def validate_fullscript_pack(output: Path) -> dict[str, object]:
         "duration_seconds": wav_media["duration_seconds"],
         "integrated_loudness_lufs": metrics["input_i"],
         "true_peak_dbtp": metrics["input_tp"],
+        "asr_text_match": True,
         "wav_sha256": audio["wav_sha256"],
         "mp3_sha256": audio["mp3_sha256"],
     }
 
 
-def build_fullscript_pack(*, output: Path, model_root: Path) -> dict[str, object]:
-    require_generation_locations(output=output, model_root=model_root)
-    if output.exists():
-        raise Qwen3Round3Error("output already exists; refusing to overwrite full-script review")
-    model_path = model_root / VOICE_DESIGN_MODEL_DIR
-    if not model_path.is_dir():
-        raise Qwen3Round3Error("official local VoiceDesign model directory is missing")
-    selection = resolve_selected_candidate(ROUND2_ROOT)
-    round2_manifest = _load_json(ROUND2_ROOT / "manifest-v1.json")
-    round2_source = round2_manifest.get("model_source")
-    if not isinstance(round2_source, Mapping):
-        raise Qwen3Round3Error("round-two model source is invalid")
-    revision = round2_source.get("voice_design_revision")
-    if not isinstance(revision, str):
-        raise Qwen3Round3Error("round-two VoiceDesign revision is missing")
-    _configure_cache(model_root)
-    runtime_receipt = build_model_runtime_receipt(
-        model_root, model_id=VOICE_DESIGN_MODEL_ID, revision=revision
-    )
-    before = protected_sample_binding(PROJECT_ROOT)
+def validate_fullscript_pack(output: Path) -> dict[str, object]:
+    output = Path(output)
+    if Path(os.path.abspath(output)) != Path(os.path.abspath(DEFAULT_OUTPUT)):
+        raise Qwen3Round3Error("full-script pack must remain in its isolated directory")
+    return _validate_fullscript_pack_contents(output)
 
-    output.mkdir(parents=True)
+
+def _populate_fullscript_pack(
+    output: Path,
+    *,
+    model_root: Path,
+    model_path: Path,
+    selection: Mapping[str, object],
+    revision: str,
+    runtime_receipt: Mapping[str, object],
+    before: Mapping[str, str],
+) -> None:
     raw_dir = output / "raw"
     raw_dir.mkdir()
     raw_path = raw_dir / "selected-02-fullscript.wav"
@@ -484,6 +819,7 @@ def build_fullscript_pack(*, output: Path, model_root: Path) -> dict[str, object
         "本整稿试听使用人工智能合成配音。\n", encoding="utf-8"
     )
     _write_json(output / "selection-receipt-v1.json", selection)
+    _record_asr_in_project_environment(output)
     manifest = {
         "schema": "qwen3-tts-round3-selected-fullscript-v1",
         "status": "ready_for_human_review",
@@ -494,6 +830,11 @@ def build_fullscript_pack(*, output: Path, model_root: Path) -> dict[str, object
             "text_sha256": sha256_text(FULLSCRIPT_TEXT),
             "direction": VOICE_DIRECTION,
             "meaning_basis": "conversational rewrite of sample-003-2p5d transcript with its medical safety footer retained",
+        },
+        "text_qa": {
+            "file": "asr-receipt-v1.json",
+            "sha256": sha256_file(output / "asr-receipt-v1.json"),
+            "machine_check_only": True,
         },
         "policy": {
             "paid_cloud_calls": False,
@@ -530,6 +871,7 @@ def build_fullscript_pack(*, output: Path, model_root: Path) -> dict[str, object
             "raw_sha256": sha256_file(raw_path),
             "wav_sha256": sha256_file(wav_path),
             "mp3_sha256": sha256_file(mp3_path),
+            "raw_media": _probe_audio(raw_path),
             "wav_media": _probe_audio(wav_path),
             "mp3_media": _probe_audio(mp3_path),
             "normalization": normalization,
@@ -541,6 +883,47 @@ def build_fullscript_pack(*, output: Path, model_root: Path) -> dict[str, object
         },
     }
     _write_json(output / "manifest-v1.json", manifest)
+
+
+def build_fullscript_pack(*, output: Path, model_root: Path) -> dict[str, object]:
+    require_generation_locations(output=output, model_root=model_root)
+    if output.exists():
+        raise Qwen3Round3Error("output already exists; refusing to overwrite full-script review")
+    model_path = model_root / VOICE_DESIGN_MODEL_DIR
+    reject_reparse_points(model_path, "VoiceDesign model")
+    if not model_path.is_dir():
+        raise Qwen3Round3Error("official local VoiceDesign model directory is missing")
+    selection = resolve_selected_candidate(ROUND2_ROOT)
+    round2_manifest = _load_json(ROUND2_ROOT / "manifest-v1.json")
+    round2_source = round2_manifest.get("model_source")
+    if not isinstance(round2_source, Mapping):
+        raise Qwen3Round3Error("round-two model source is invalid")
+    revision = round2_source.get("voice_design_revision")
+    if not isinstance(revision, str):
+        raise Qwen3Round3Error("round-two VoiceDesign revision is missing")
+    _configure_cache(model_root)
+    runtime_receipt = build_model_runtime_receipt(
+        model_root, model_id=VOICE_DESIGN_MODEL_ID, revision=revision
+    )
+    reject_runtime_receipt_reparse(model_root, runtime_receipt)
+    before = protected_sample_binding(PROJECT_ROOT)
+
+    def populate(staging: Path) -> None:
+        _populate_fullscript_pack(
+            staging,
+            model_root=model_root,
+            model_path=model_path,
+            selection=selection,
+            revision=revision,
+            runtime_receipt=runtime_receipt,
+            before=before,
+        )
+
+    run_staged_build(
+        output,
+        populate,
+        validator=_validate_fullscript_pack_contents,
+    )
     return validate_fullscript_pack(output)
 
 
@@ -550,15 +933,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--models-root", type=Path, default=MODEL_ROOT)
-    parser.add_argument("--verify-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-only", action="store_true")
+    mode.add_argument("--record-asr-only", action="store_true")
     args = parser.parse_args(argv)
     try:
-        receipt = (
-            validate_fullscript_pack(args.output)
-            if args.verify_only
-            else build_fullscript_pack(output=args.output, model_root=args.models_root)
-        )
-    except (Qwen3Round3Error, Qwen3Round2AuditionError, OSError, ValueError) as exc:
+        if args.record_asr_only:
+            receipt = record_asr_receipt(args.output)
+        elif args.verify_only:
+            receipt = validate_fullscript_pack(args.output)
+        else:
+            receipt = build_fullscript_pack(
+                output=args.output, model_root=args.models_root
+            )
+    except (
+        Qwen3Round3Error,
+        Qwen3Round2AuditionError,
+        OSError,
+        ValueError,
+        RuntimeError,
+        ImportError,
+    ) as exc:
         print(json.dumps({"status": "invalid", "error": str(exc)}, ensure_ascii=False))
         return 3
     print(json.dumps(receipt, ensure_ascii=False))
