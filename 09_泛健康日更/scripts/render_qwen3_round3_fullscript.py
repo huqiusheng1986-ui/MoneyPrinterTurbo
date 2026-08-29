@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+from importlib.metadata import PackageNotFoundError, version as package_version
 import json
 import os
 from pathlib import Path
@@ -46,9 +47,11 @@ VOICE_DESIGN_MODEL_DIR = "Qwen3-TTS-12Hz-1.7B-VoiceDesign"
 VOICE_DESIGN_MODEL_ID = f"Qwen/{VOICE_DESIGN_MODEL_DIR}"
 ASR_MODEL_ID = "Systran/faster-whisper-small"
 ASR_MODEL_REVISION = "536b0662742c02347bc0e980a01041f333bce120"
+ASR_MODEL_REPO_ROOT = Path(
+    r"D:\AI\models\faster-whisper\models--Systran--faster-whisper-small"
+)
 ASR_MODEL_ROOT = (
-    Path(r"D:\AI\models\faster-whisper")
-    / "models--Systran--faster-whisper-small"
+    ASR_MODEL_REPO_ROOT
     / "snapshots"
     / ASR_MODEL_REVISION
 )
@@ -57,6 +60,10 @@ ASR_MODEL_FILES = {
     "model.bin": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
     "tokenizer.json": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
     "vocabulary.txt": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+}
+APPROVED_ASR_RUNTIME_VERSIONS = {
+    "faster-whisper": "1.1.0",
+    "ctranslate2": "4.7.1",
 }
 ROUND2_ROOT = (
     PROJECT_ROOT
@@ -115,12 +122,82 @@ def normalize_asr_text(text: str) -> str:
     )
 
 
+def current_asr_runtime_versions() -> dict[str, str]:
+    """Read and enforce the local ASR wrapper and native inference versions."""
+    installed: dict[str, str] = {}
+    for package, approved in APPROVED_ASR_RUNTIME_VERSIONS.items():
+        try:
+            actual = package_version(package)
+        except PackageNotFoundError as exc:
+            raise Qwen3Round3Error(f"ASR runtime package is unavailable: {package}") from exc
+        if actual != approved:
+            raise Qwen3Round3Error(
+                f"ASR runtime version changed for {package}: expected {approved}, got {actual}"
+            )
+        installed[package] = actual
+    return installed
+
+
+def asr_model_file_receipts(
+    *,
+    repo_root: Path | None = None,
+    snapshot_root: Path | None = None,
+    expected_files: Mapping[str, str] | None = None,
+) -> list[dict[str, str]]:
+    """Bind approved HF snapshot links to regular files inside their own repo."""
+    repo_root = Path(repo_root if repo_root is not None else ASR_MODEL_REPO_ROOT)
+    snapshot_root = Path(snapshot_root if snapshot_root is not None else ASR_MODEL_ROOT)
+    expected_files = expected_files if expected_files is not None else ASR_MODEL_FILES
+    reject_reparse_points(repo_root, "ASR model repository")
+    reject_reparse_points(snapshot_root, "ASR model snapshot")
+    try:
+        approved_root = repo_root.resolve(strict=True)
+        approved_snapshot = snapshot_root.resolve(strict=True)
+        approved_snapshot.relative_to(approved_root)
+    except (OSError, ValueError) as exc:
+        raise Qwen3Round3Error("ASR snapshot is outside approved ASR model root") from exc
+
+    receipts: list[dict[str, str]] = []
+    for name, digest in expected_files.items():
+        relative = Path(name)
+        if relative.is_absolute() or any(
+            part in {"", ".", ".."} for part in relative.parts
+        ):
+            raise Qwen3Round3Error("ASR model file path is invalid")
+        snapshot_file = snapshot_root / relative
+        try:
+            os.lstat(snapshot_file)
+            resolved = snapshot_file.resolve(strict=True)
+            resolved_relative = resolved.relative_to(approved_root)
+            details = os.stat(resolved)
+        except ValueError as exc:
+            raise Qwen3Round3Error(
+                "ASR model file resolves outside approved ASR model root"
+            ) from exc
+        except OSError as exc:
+            raise Qwen3Round3Error("cannot inspect ASR model file") from exc
+        if not stat.S_ISREG(details.st_mode):
+            raise Qwen3Round3Error("ASR model target must be a regular file")
+        if sha256_file(snapshot_file) != digest:
+            raise Qwen3Round3Error("ASR model file hash changed")
+        receipts.append(
+            {
+                "relative_path": relative.as_posix(),
+                "resolved_relative_path": resolved_relative.as_posix(),
+                "sha256": digest,
+            }
+        )
+    return receipts
+
+
 def build_asr_receipt(
     *,
     audio_sha256: str,
     recognized_text: str,
     segments: list[dict[str, object]],
 ) -> dict[str, object]:
+    runtime_versions = current_asr_runtime_versions()
+    model_files = asr_model_file_receipts()
     expected_normalized = normalize_asr_text(FULLSCRIPT_TEXT)
     recognized_normalized = normalize_asr_text(recognized_text)
     text_match = recognized_normalized == expected_normalized
@@ -134,14 +211,12 @@ def build_asr_receipt(
         "model": {
             "id": ASR_MODEL_ID,
             "revision": ASR_MODEL_REVISION,
-            "faster_whisper_version": "1.1.0",
+            "faster_whisper_version": runtime_versions["faster-whisper"],
+            "ctranslate2_version": runtime_versions["ctranslate2"],
             "device": "cpu",
             "compute_type": "int8",
             "language": "zh",
-            "model_files": [
-                {"relative_path": name, "sha256": digest}
-                for name, digest in ASR_MODEL_FILES.items()
-            ],
+            "model_files": model_files,
         },
         "source_audio": {
             "file": "selected-02-fullscript.mp3",
@@ -183,10 +258,8 @@ def record_asr_receipt(output: Path) -> dict[str, object]:
     if receipt_path.exists():
         raise Qwen3Round3Error("ASR receipt already exists; refusing to overwrite it")
     audio = _safe_file(output, "selected-02-fullscript.mp3", "ASR source audio")
-    for name, digest in ASR_MODEL_FILES.items():
-        path = ASR_MODEL_ROOT / name
-        if not path.is_file() or sha256_file(path) != digest:
-            raise Qwen3Round3Error("ASR model file hash changed")
+    current_asr_runtime_versions()
+    asr_model_file_receipts()
 
     from faster_whisper import WhisperModel
 
@@ -704,7 +777,10 @@ def _validate_fullscript_pack_contents(output: Path) -> dict[str, object]:
         or not isinstance(asr_model, Mapping)
         or asr_model.get("id") != ASR_MODEL_ID
         or asr_model.get("revision") != ASR_MODEL_REVISION
-        or asr_model.get("faster_whisper_version") != "1.1.0"
+        or asr_model.get("faster_whisper_version")
+        != APPROVED_ASR_RUNTIME_VERSIONS["faster-whisper"]
+        or asr_model.get("ctranslate2_version")
+        != APPROVED_ASR_RUNTIME_VERSIONS["ctranslate2"]
         or asr_model.get("device") != "cpu"
         or asr_model.get("compute_type") != "int8"
         or asr_model.get("language") != "zh"
@@ -736,16 +812,9 @@ def _validate_fullscript_pack_contents(output: Path) -> dict[str, object]:
         }
     ):
         raise Qwen3Round3Error("ASR receipt does not prove text completeness")
-    expected_asr_files = [
-        {"relative_path": name, "sha256": digest}
-        for name, digest in ASR_MODEL_FILES.items()
-    ]
+    expected_asr_files = asr_model_file_receipts()
     if asr_model.get("model_files") != expected_asr_files:
         raise Qwen3Round3Error("ASR model receipt is invalid")
-    for name, digest in ASR_MODEL_FILES.items():
-        path = ASR_MODEL_ROOT / name
-        if not path.is_file() or sha256_file(path) != digest:
-            raise Qwen3Round3Error("ASR model file hash changed")
     if manifest.get("text_qa") != {
         "file": "asr-receipt-v1.json",
         "sha256": sha256_file(asr_path),

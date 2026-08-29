@@ -227,7 +227,7 @@
   "text_qa": {
     "file": "asr-receipt-v1.json",
     "machine_check_only": true,
-    "sha256": "e01f4d2982a8cacb387c6cf2cfdb3ca971cf271330bbb67743e369fed6c7d649"
+    "sha256": "f16499f24c9a819b445050943189529e97609d338087dc2c0b66c47bfb806aff"
   },
   "timing_seconds": {
     "generation": 320.452,

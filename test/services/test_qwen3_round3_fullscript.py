@@ -180,6 +180,91 @@ def test_round3_asr_receipt_marks_a_content_mismatch() -> None:
     assert receipt["text_match"] is False
 
 
+def test_round3_rejects_asr_snapshot_link_outside_approved_repo(
+    tmp_path: Path,
+) -> None:
+    """A Hugging Face snapshot link may target blobs, but only in its own repo."""
+    module = _render_module()
+    repo = tmp_path / "models--Systran--faster-whisper-small"
+    snapshot = repo / "snapshots" / "revision"
+    snapshot.mkdir(parents=True)
+    outside = tmp_path / "outside-model.bin"
+    outside.write_bytes(b"unapproved model")
+    link = snapshot / "model.bin"
+    try:
+        os.symlink(outside, link)
+    except OSError:
+        pytest.skip("cannot create a file symlink in this test environment")
+
+    with pytest.raises(module.Qwen3Round3Error, match="outside approved ASR model root"):
+        module.asr_model_file_receipts(
+            repo_root=repo,
+            snapshot_root=snapshot,
+            expected_files={"model.bin": module.sha256_file(outside)},
+        )
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction regression")
+def test_round3_rejects_asr_model_repo_junction(tmp_path: Path) -> None:
+    """The approved ASR repository itself may not be redirected by a junction."""
+    module = _render_module()
+    real_repo = tmp_path / "real-repo"
+    snapshot = real_repo / "snapshots" / "revision"
+    snapshot.mkdir(parents=True)
+    model = snapshot / "model.bin"
+    model.write_bytes(b"model")
+    junction = tmp_path / "models--Systran--faster-whisper-small"
+    completed = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(junction), str(real_repo)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if completed.returncode != 0:
+        pytest.skip("cannot create a junction in this test environment")
+    try:
+        with pytest.raises(module.Qwen3Round3Error, match="reparse point"):
+            module.asr_model_file_receipts(
+                repo_root=junction,
+                snapshot_root=junction / "snapshots" / "revision",
+                expected_files={"model.bin": module.sha256_file(model)},
+            )
+    finally:
+        junction.rmdir()
+
+
+def test_round3_reads_and_rejects_unapproved_asr_runtime_versions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ASR provenance must come from installed packages, not hard-coded claims."""
+    module = _render_module()
+    installed = {"faster-whisper": "9.9.9", "ctranslate2": "4.7.1"}
+    monkeypatch.setattr(module, "package_version", installed.__getitem__)
+
+    with pytest.raises(module.Qwen3Round3Error, match="runtime version changed"):
+        module.current_asr_runtime_versions()
+
+
+def test_round3_asr_receipt_records_both_approved_runtime_versions() -> None:
+    """The committed ASR receipt must bind both the wrapper and inference runtime."""
+    module = _render_module()
+
+    receipt = module.build_asr_receipt(
+        audio_sha256="c" * 64,
+        recognized_text=module.FULLSCRIPT_TEXT,
+        segments=[
+            {
+                "start_seconds": 0.0,
+                "end_seconds": 39.28,
+                "text": module.FULLSCRIPT_TEXT,
+            }
+        ],
+    )
+
+    assert receipt["model"]["faster_whisper_version"] == "1.1.0"
+    assert receipt["model"]["ctranslate2_version"] == "4.7.1"
+
+
 def test_round3_selected_fullscript_pack_is_currently_valid() -> None:
     """Once generated, the committed full-script pack must remain independently verifiable."""
     module = _render_module()

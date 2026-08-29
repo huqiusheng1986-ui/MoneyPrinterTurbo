@@ -5,24 +5,29 @@
     "id": "Systran/faster-whisper-small",
     "revision": "536b0662742c02347bc0e980a01041f333bce120",
     "faster_whisper_version": "1.1.0",
+    "ctranslate2_version": "4.7.1",
     "device": "cpu",
     "compute_type": "int8",
     "language": "zh",
     "model_files": [
       {
         "relative_path": "config.json",
+        "resolved_relative_path": "blobs/e5047537059bd8f182d9ca64c470201585015187",
         "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
       },
       {
         "relative_path": "model.bin",
+        "resolved_relative_path": "blobs/3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
         "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
       },
       {
         "relative_path": "tokenizer.json",
+        "resolved_relative_path": "blobs/7818adb6de9fa3064d3ff81226fdd675be1f6344",
         "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
       },
       {
         "relative_path": "vocabulary.txt",
+        "resolved_relative_path": "blobs/c9074644d9d1205686f16d411564729461324b75",
         "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
       }
     ]
