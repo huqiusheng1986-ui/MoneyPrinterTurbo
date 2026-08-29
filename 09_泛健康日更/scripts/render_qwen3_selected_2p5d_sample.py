@@ -8,10 +8,13 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import time
 from typing import Any, Mapping, Sequence
 import unicodedata
+
+import numpy as np
 
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -27,7 +30,10 @@ for root in (PROJECT_ROOT, SCRIPTS_ROOT):
 
 from app.services.benchmark_2p5d_sample import (  # noqa: E402
     ASSET_SHA256,
+    WORK_CANVAS_SIZE,
+    _layer_set,
     _measure_media_loudness,
+    _render_frame,
     assert_no_publish_contract,
     build_encoded_frame_qa,
     build_storyboard,
@@ -43,8 +49,13 @@ from app.services.benchmark_neural_voice_audition import (  # noqa: E402
     retime_storyboard,
 )
 from render_qwen3_round3_fullscript import (  # noqa: E402
+    APPROVED_ASR_RUNTIME_VERSIONS,
+    ASR_MODEL_ID,
+    ASR_MODEL_REVISION,
+    ASR_MODEL_ROOT,
     FULLSCRIPT_TEXT,
     Qwen3Round3Error,
+    current_asr_runtime_versions,
     reject_reparse_points,
     validate_fullscript_pack,
 )
@@ -94,6 +105,20 @@ CATALOG_PATH = (
 MEDICAL_REVIEWER = "胡秋生"
 AI_DISCLOSURE = "本视频使用人工智能合成配音。"
 PREVIEW_TIMESTAMPS = (10.8, 24.2, 38.0)
+IMMUTABLE_ARTIFACT_SHA256 = {
+    "render/draft.mp4": (
+        "3c298b0b54bb8866ad469d32e8f130e6a3df465657597adbd9c6699fc7e233c9"
+    ),
+    "preview/critical-frame-qa.png": (
+        "a9275542e96dbedbccd8f782e7fe0199cef57ec9625e7dd0f185f3b03b1a056f"
+    ),
+    "word-alignment-v1.json": (
+        "84eaefa1a6b455b9e894e67234e9566b8f747bd3a012080d044fa95924d29212"
+    ),
+    "selected-voice-render-receipt-v1.json": (
+        "6832a7f65cb156f308e38b3231a23aa15cf92ac27d35949b6a3536cfac1a078d"
+    ),
+}
 ALLOWED_FILES = frozenset(
     {
         "AI-披露.txt",
@@ -105,6 +130,7 @@ ALLOWED_FILES = frozenset(
         "storyboard-v1.json",
         "subtitles.srt",
         "transcript-v1.json",
+        "word-alignment-v1.json",
     }
 )
 _CUE_ROWS = (
@@ -219,12 +245,14 @@ def _timeline_cues(cues: Sequence[Mapping[str, object]]) -> tuple[TimelineCue, .
 def build_selected_storyboard(
     cues: Sequence[Mapping[str, object]],
 ) -> dict[str, object]:
-    return retime_storyboard(
+    storyboard = retime_storyboard(
         build_storyboard(),
         _timeline_cues(cues),
         duration_seconds=SELECTED_DURATION_SECONDS,
         phase_end_cue_indexes=(1, 4, 5, 7, 12),
     )
+    storyboard["ai_voice_disclosure"] = "AI配音"
+    return storyboard
 
 
 def _srt_timestamp(seconds: float) -> str:
@@ -327,7 +355,9 @@ def _expected_medical_review(
     }
 
 
-def _expected_transcript(cues: Sequence[Mapping[str, object]]) -> dict[str, object]:
+def _expected_transcript(
+    cues: Sequence[Mapping[str, object]], alignment_sha256: str
+) -> dict[str, object]:
     return {
         "schema": "benchmark-qwen3-selected-transcript-v1",
         "language": "zh-CN",
@@ -336,19 +366,376 @@ def _expected_transcript(cues: Sequence[Mapping[str, object]]) -> dict[str, obje
         "script_sha256": hashlib.sha256(FULLSCRIPT_TEXT.encode("utf-8")).hexdigest(),
         "alignment": {
             "method": "offline faster-whisper word timestamps grouped into safe subtitle lines",
-            "model": "Systran/faster-whisper-small",
+            "model": ASR_MODEL_ID,
+            "model_revision": ASR_MODEL_REVISION,
             "machine_check_only": True,
+            "receipt_path": "word-alignment-v1.json",
+            "receipt_sha256": alignment_sha256,
         },
         "medical_escalation_spoken": True,
         "cues": list(cues),
     }
 
 
+def _safe_relative_path(value: object, label: str) -> Path:
+    if not isinstance(value, str) or not value:
+        raise SelectedSampleError(f"{label} path is invalid")
+    relative = Path(value)
+    if relative.is_absolute() or any(
+        part in {"", ".", ".."} for part in relative.parts
+    ):
+        raise SelectedSampleError(f"{label} path must be relative")
+    return relative
+
+
+def _safe_directory(root: Path, relative: str, label: str) -> Path:
+    relative_path = _safe_relative_path(relative, label)
+    root_absolute = Path(os.path.abspath(root))
+    candidate = root_absolute / relative_path
+    reject_reparse_points(root_absolute, label)
+    reject_reparse_points(candidate, label)
+    try:
+        root_resolved = root_absolute.resolve(strict=True)
+        resolved = candidate.resolve(strict=True)
+        resolved.relative_to(root_resolved)
+    except (OSError, ValueError) as exc:
+        raise SelectedSampleError(f"{label} path escapes selected sample") from exc
+    if resolved.is_symlink() or not resolved.is_dir():
+        raise SelectedSampleError(f"{label} must be a regular directory")
+    return resolved
+
+
+def _safe_artifact(root: Path, relative: str, label: str) -> Path:
+    relative_path = _safe_relative_path(relative, label)
+    root_absolute = Path(os.path.abspath(root))
+    candidate = root_absolute / relative_path
+    reject_reparse_points(root_absolute, label)
+    reject_reparse_points(candidate, label)
+    try:
+        root_resolved = root_absolute.resolve(strict=True)
+        resolved = candidate.resolve(strict=True)
+        resolved.relative_to(root_resolved)
+    except (OSError, ValueError) as exc:
+        raise SelectedSampleError(f"{label} path escapes selected sample") from exc
+    if resolved.is_symlink() or not resolved.is_file():
+        raise SelectedSampleError(f"{label} must be a regular file")
+    return resolved
+
+
 def _artifact(root: Path, relative: str) -> dict[str, object]:
-    path = root / relative
-    if path.is_symlink() or not path.is_file():
-        raise SelectedSampleError(f"missing selected sample artifact: {relative}")
+    path = _safe_artifact(root, relative, f"selected artifact {relative}")
     return {"path": relative, "sha256": sha256_file(path), "bytes": path.stat().st_size}
+
+
+def _validate_immutable_artifact_anchors(root: Path) -> None:
+    """Bind the approved review deliverable outside its self-reported receipt."""
+    for relative, expected_sha256 in IMMUTABLE_ARTIFACT_SHA256.items():
+        path = _safe_artifact(root, relative, f"immutable artifact {relative}")
+        if sha256_file(path) != expected_sha256:
+            raise SelectedSampleError(f"immutable artifact changed: {relative}")
+
+
+def _decode_audio_f32(path: Path) -> np.ndarray:
+    completed = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-map",
+            "0:a:0",
+            "-ac",
+            "1",
+            "-ar",
+            "48000",
+            "-f",
+            "f32le",
+            "pipe:1",
+        ],
+        check=False,
+        capture_output=True,
+    )
+    if completed.returncode != 0 or not completed.stdout:
+        detail = completed.stderr.decode("utf-8", errors="replace").strip()
+        raise SelectedSampleError(f"cannot decode selected audio: {detail}")
+    samples = np.frombuffer(completed.stdout, dtype="<f4")
+    if samples.size < 48_000:
+        raise SelectedSampleError("selected audio decode is unexpectedly short")
+    return samples
+
+
+def verify_render_audio_match(render_path: Path, approved_wav: Path) -> dict[str, object]:
+    """Prove that the final encoded audio is the approved narration, allowing AAC loss."""
+    rendered = _decode_audio_f32(render_path)
+    approved = _decode_audio_f32(approved_wav)
+    compared_samples = min(rendered.size, approved.size)
+    rendered_window = rendered[:compared_samples].astype(np.float64, copy=False)
+    approved_window = approved[:compared_samples].astype(np.float64, copy=False)
+    denominator = float(
+        np.linalg.norm(rendered_window) * np.linalg.norm(approved_window)
+    )
+    if denominator <= 0:
+        raise SelectedSampleError("approved voice comparison is silent")
+    correlation = float(np.dot(rendered_window, approved_window) / denominator)
+    duration_delta = abs(rendered.size - approved.size) / 48_000
+    minimum_correlation = 0.999
+    maximum_duration_delta = 0.03
+    if (
+        correlation < minimum_correlation
+        or duration_delta > maximum_duration_delta
+    ):
+        raise SelectedSampleError("final render audio is not the approved voice")
+    return {
+        "algorithm": "pcm-f32le-48k-mono-normalized-correlation-v1",
+        "sample_rate_hz": 48_000,
+        "compared_samples": int(compared_samples),
+        "correlation": round(correlation, 8),
+        "minimum_correlation": minimum_correlation,
+        "duration_delta_seconds": round(duration_delta, 6),
+        "maximum_duration_delta_seconds": maximum_duration_delta,
+        "approved_wav_sha256": SELECTED_WAV_SHA256,
+    }
+
+
+def _decode_video_frame(render_path: Path, timestamp: float) -> np.ndarray:
+    width, height = WORK_CANVAS_SIZE
+    completed = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(render_path),
+            "-ss",
+            f"{timestamp:.6f}",
+            "-frames:v",
+            "1",
+            "-vf",
+            f"scale={width}:{height}:flags=lanczos",
+            "-pix_fmt",
+            "rgb24",
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ],
+        check=False,
+        capture_output=True,
+    )
+    expected_bytes = width * height * 3
+    if completed.returncode != 0 or len(completed.stdout) != expected_bytes:
+        detail = completed.stderr.decode("utf-8", errors="replace").strip()
+        raise SelectedSampleError(f"cannot decode selected video frame: {detail}")
+    return np.frombuffer(completed.stdout, dtype=np.uint8).reshape(height, width, 3)
+
+
+def verify_render_visual_match(
+    render_path: Path,
+    approved_asset: Path,
+    storyboard: Mapping[str, object],
+    cues: Sequence[Mapping[str, object]],
+) -> dict[str, object]:
+    """Compare decoded hook/final frames to the approved deterministic renderer."""
+    validate_hash_bound_file(approved_asset, ASSET_SHA256, "selected visual asset")
+    layers = _layer_set(approved_asset)
+    timestamps = (0.5, 38.0)
+    minimum_correlation = 0.995
+    maximum_mean_absolute_error = 4.0
+    frames: list[dict[str, object]] = []
+    for timestamp in timestamps:
+        expected_image = _render_frame(
+            layers,
+            time_seconds=timestamp,
+            duration_seconds=SELECTED_DURATION_SECONDS,
+            storyboard=storyboard,
+            cues=cues,
+        )
+        expected = np.asarray(expected_image, dtype=np.uint8)
+        decoded = _decode_video_frame(render_path, timestamp)
+        expected_float = expected.astype(np.float64).reshape(-1)
+        decoded_float = decoded.astype(np.float64).reshape(-1)
+        expected_centered = expected_float - float(expected_float.mean())
+        decoded_centered = decoded_float - float(decoded_float.mean())
+        denominator = float(
+            np.linalg.norm(expected_centered) * np.linalg.norm(decoded_centered)
+        )
+        if denominator <= 0:
+            raise SelectedSampleError("approved visual comparison is blank")
+        correlation = float(
+            np.dot(expected_centered, decoded_centered) / denominator
+        )
+        mean_absolute_error = float(np.mean(np.abs(expected_float - decoded_float)))
+        if (
+            correlation < minimum_correlation
+            or mean_absolute_error > maximum_mean_absolute_error
+        ):
+            raise SelectedSampleError(
+                "final render visual does not match approved hook/final frames"
+            )
+        frames.append(
+            {
+                "timestamp_seconds": timestamp,
+                "cue_sequence": 1 if timestamp == timestamps[0] else len(cues),
+                "expected_rgb_sha256": hashlib.sha256(expected.tobytes()).hexdigest(),
+                "correlation": round(correlation, 8),
+                "minimum_correlation": minimum_correlation,
+                "mean_absolute_error": round(mean_absolute_error, 6),
+                "maximum_mean_absolute_error": maximum_mean_absolute_error,
+            }
+        )
+    return {
+        "algorithm": "decoded-rgb-hook-final-correlation-v1",
+        "decoded_size": list(WORK_CANVAS_SIZE),
+        "frames": frames,
+    }
+
+
+def _group_words_into_cues(
+    words: Sequence[Mapping[str, object]],
+    cues: Sequence[Mapping[str, object]],
+) -> list[dict[str, object]]:
+    groups: list[dict[str, object]] = []
+    word_index = 0
+    for cue in cues:
+        expected = normalize_spoken_text(str(cue["text"]))
+        collected = ""
+        start_index = word_index
+        while word_index < len(words) and len(collected) < len(expected):
+            piece = normalize_spoken_text(str(words[word_index]["text"]))
+            if not piece or not expected.startswith(collected + piece):
+                raise SelectedSampleError("word alignment does not follow subtitle text")
+            collected += piece
+            word_index += 1
+        if collected != expected or start_index == word_index:
+            raise SelectedSampleError("word alignment does not cover a subtitle cue")
+        first = words[start_index]
+        last = words[word_index - 1]
+        groups.append(
+            {
+                "cue_sequence": cue["sequence"],
+                "word_start_index": start_index,
+                "word_end_index": word_index - 1,
+                "start_seconds": first["start_seconds"],
+                "end_seconds": last["end_seconds"],
+                "text": cue["text"],
+            }
+        )
+    if word_index != len(words):
+        raise SelectedSampleError("word alignment has unassigned words")
+    return groups
+
+
+def record_word_alignment_receipt(
+    source_mp3: Path,
+    *,
+    upstream_asr_receipt_sha256: str,
+) -> dict[str, object]:
+    """Create a local word-timestamp trace for the committed subtitle boundaries."""
+    validate_hash_bound_file(source_mp3, SELECTED_MP3_SHA256, "alignment MP3")
+    runtime_versions = current_asr_runtime_versions()
+    from faster_whisper import WhisperModel
+
+    model = WhisperModel(
+        str(ASR_MODEL_ROOT), device="cpu", compute_type="int8", local_files_only=True
+    )
+    generated, _ = model.transcribe(
+        str(source_mp3),
+        language="zh",
+        beam_size=5,
+        vad_filter=True,
+        word_timestamps=True,
+    )
+    words: list[dict[str, object]] = []
+    for segment in generated:
+        for word in segment.words or ():
+            text = word.word.strip()
+            if not normalize_spoken_text(text):
+                continue
+            words.append(
+                {
+                    "index": len(words),
+                    "start_seconds": round(float(word.start), 2),
+                    "end_seconds": round(float(word.end), 2),
+                    "text": text,
+                }
+            )
+    cues = build_selected_cues()
+    receipt = {
+        "schema": "benchmark-qwen3-selected-word-alignment-v1",
+        "source_mp3_sha256": SELECTED_MP3_SHA256,
+        "upstream_asr_receipt_sha256": upstream_asr_receipt_sha256,
+        "model": {
+            "id": ASR_MODEL_ID,
+            "revision": ASR_MODEL_REVISION,
+            "word_timestamps": True,
+        },
+        "runtime_versions": runtime_versions,
+        "words": words,
+        "cue_groups": _group_words_into_cues(words, cues),
+    }
+    validate_word_alignment_receipt(
+        receipt,
+        cues,
+        expected_asr_receipt_sha256=upstream_asr_receipt_sha256,
+    )
+    return receipt
+
+
+def validate_word_alignment_receipt(
+    receipt: Mapping[str, object],
+    cues: Sequence[Mapping[str, object]],
+    *,
+    expected_asr_receipt_sha256: str | None = None,
+) -> dict[str, int]:
+    if (
+        receipt.get("schema") != "benchmark-qwen3-selected-word-alignment-v1"
+        or receipt.get("source_mp3_sha256") != SELECTED_MP3_SHA256
+        or receipt.get("model")
+        != {
+            "id": ASR_MODEL_ID,
+            "revision": ASR_MODEL_REVISION,
+            "word_timestamps": True,
+        }
+        or receipt.get("runtime_versions") != APPROVED_ASR_RUNTIME_VERSIONS
+    ):
+        raise SelectedSampleError("word alignment provenance is invalid")
+    if (
+        expected_asr_receipt_sha256 is not None
+        and receipt.get("upstream_asr_receipt_sha256")
+        != expected_asr_receipt_sha256
+    ):
+        raise SelectedSampleError("word alignment upstream receipt changed")
+    words = receipt.get("words")
+    groups = receipt.get("cue_groups")
+    if not isinstance(words, list) or not isinstance(groups, list):
+        raise SelectedSampleError("word alignment rows are invalid")
+    previous_end = -1.0
+    for index, word in enumerate(words):
+        if not isinstance(word, Mapping) or word.get("index") != index:
+            raise SelectedSampleError("word alignment index is invalid")
+        start = word.get("start_seconds")
+        end = word.get("end_seconds")
+        text = word.get("text")
+        if (
+            not isinstance(start, (int, float))
+            or not isinstance(end, (int, float))
+            or not isinstance(text, str)
+            or not normalize_spoken_text(text)
+            or float(start) < previous_end
+            or not 0 <= float(start) < float(end) <= SELECTED_DURATION_SECONDS
+        ):
+            raise SelectedSampleError("word alignment timestamp is invalid")
+        previous_end = float(end)
+    expected_groups = _group_words_into_cues(words, cues)
+    if groups != expected_groups:
+        raise SelectedSampleError("word alignment cue boundary changed")
+    for cue, group in zip(cues, groups, strict=True):
+        if (
+            float(group["start_seconds"]) != float(cue["start_seconds"])
+            or float(group["end_seconds"]) != float(cue["end_seconds"])
+        ):
+            raise SelectedSampleError("word alignment does not bind subtitle timing")
+    return {"word_count": len(words), "cue_count": len(groups)}
 
 
 def _validate_selected_sample_contents(output: Path) -> dict[str, object]:
@@ -357,14 +744,19 @@ def _validate_selected_sample_contents(output: Path) -> dict[str, object]:
     reject_reparse_points(output, "selected sample")
     if {item.name for item in output.iterdir()} != ALLOWED_FILES:
         raise SelectedSampleError("selected sample file set is invalid")
-    if {item.name for item in (output / "preview").iterdir()} != {
+    preview_directory = _safe_directory(output, "preview", "selected preview directory")
+    render_directory = _safe_directory(output, "render", "selected render directory")
+    if {item.name for item in preview_directory.iterdir()} != {
         "critical-frame-qa.png"
     }:
         raise SelectedSampleError("selected sample preview file set is invalid")
-    if {item.name for item in (output / "render").iterdir()} != {"draft.mp4"}:
+    if {item.name for item in render_directory.iterdir()} != {"draft.mp4"}:
         raise SelectedSampleError("selected sample render file set is invalid")
+    _validate_immutable_artifact_anchors(output)
 
     source = validate_selected_source(DEFAULT_VOICE_PACK)
+    validate_hash_bound_file(DEFAULT_ASSET, ASSET_SHA256, "selected visual asset")
+    reject_reparse_points(DEFAULT_ASSET, "selected visual asset")
     cues = build_selected_cues()
     storyboard = build_selected_storyboard(cues)
     gate = validate_green_concept(
@@ -373,31 +765,62 @@ def _validate_selected_sample_contents(output: Path) -> dict[str, object]:
         storyboard=storyboard,
         cues=cues,
     )
-    if _load_json(output / "storyboard-v1.json") != storyboard:
+    alignment_path = _safe_artifact(
+        output, "word-alignment-v1.json", "selected word alignment"
+    )
+    alignment = _load_json(alignment_path)
+    alignment_summary = validate_word_alignment_receipt(
+        alignment,
+        cues,
+        expected_asr_receipt_sha256=str(source["asr_receipt_sha256"]),
+    )
+    alignment_sha256 = sha256_file(alignment_path)
+    if _load_json(
+        _safe_artifact(output, "storyboard-v1.json", "selected storyboard")
+    ) != storyboard:
         raise SelectedSampleError("selected storyboard changed")
-    if _load_json(output / "transcript-v1.json") != _expected_transcript(cues):
+    if _load_json(
+        _safe_artifact(output, "transcript-v1.json", "selected transcript")
+    ) != _expected_transcript(cues, alignment_sha256):
         raise SelectedSampleError("selected transcript changed")
-    if (output / "subtitles.srt").read_text(encoding="utf-8") != build_srt(cues):
+    if _safe_artifact(
+        output, "subtitles.srt", "selected subtitles"
+    ).read_text(encoding="utf-8") != build_srt(cues):
         raise SelectedSampleError("selected subtitles changed")
-    if _load_json(output / "medical-review-v1.json") != _expected_medical_review(
-        gate, cues
-    ):
+    if _load_json(
+        _safe_artifact(output, "medical-review-v1.json", "selected medical review")
+    ) != _expected_medical_review(gate, cues):
         raise SelectedSampleError("medical approval receipt changed")
-    if _load_json(output / "evidence-receipt-v1.json") != build_evidence_receipt():
+    if _load_json(
+        _safe_artifact(output, "evidence-receipt-v1.json", "selected evidence")
+    ) != build_evidence_receipt():
         raise SelectedSampleError("medical evidence receipt changed")
-    if (output / "AI-披露.txt").read_text(encoding="utf-8").strip() != AI_DISCLOSURE:
+    if _safe_artifact(
+        output, "AI-披露.txt", "selected AI disclosure"
+    ).read_text(encoding="utf-8").strip() != AI_DISCLOSURE:
         raise SelectedSampleError("AI disclosure changed")
 
-    draft = output / "render" / "draft.mp4"
+    draft = _safe_artifact(output, "render/draft.mp4", "selected final render")
     render = inspect_render(draft, expected_duration=SELECTED_DURATION_SECONDS)
     loudness = _measure_media_loudness(draft)
+    audio_match = verify_render_audio_match(
+        draft, DEFAULT_VOICE_PACK / "selected-02-fullscript.wav"
+    )
+    visual_match = verify_render_visual_match(
+        draft, DEFAULT_ASSET, storyboard, cues
+    )
     if abs(loudness["integrated_loudness_lufs"] - (-19.0)) > 0.5:
         raise SelectedSampleError("selected sample loudness is outside review limits")
     if loudness["true_peak_dbtp"] > -1.5:
         raise SelectedSampleError("selected sample true peak is outside review limits")
-    preview = output / "preview" / "critical-frame-qa.png"
+    _safe_artifact(output, "preview/critical-frame-qa.png", "selected final preview")
     preview_receipt = _artifact(output, "preview/critical-frame-qa.png")
-    receipt = _load_json(output / "selected-voice-render-receipt-v1.json")
+    receipt_path = _safe_artifact(
+        output,
+        "selected-voice-render-receipt-v1.json",
+        "selected review receipt",
+    )
+    receipt = _load_json(receipt_path)
     expected_receipt = {
         "schema": "benchmark-qwen3-selected-2p5d-review-v1",
         "status": "ready_for_human_review",
@@ -416,13 +839,21 @@ def _validate_selected_sample_contents(output: Path) -> dict[str, object]:
             "ai_disclosure": AI_DISCLOSURE,
             "target_account_voice_copied_or_cloned": False,
             "audio_time_stretching_used": False,
+            "final_render_match": audio_match,
         },
         "visual": {
             "asset_sha256": ASSET_SHA256,
             "original_project_visual_reused": True,
             "target_account_media_used": False,
+            "on_frame_ai_voice_disclosure": "AI配音",
+            "final_render_match": visual_match,
             "canvas": [1080, 1920],
             "fps": 24,
+        },
+        "alignment": {
+            "path": "word-alignment-v1.json",
+            "sha256": alignment_sha256,
+            **alignment_summary,
         },
         "medical_review": _expected_medical_review(gate, cues),
         "render": {**render, **loudness, "path": "render/draft.mp4"},
@@ -444,14 +875,13 @@ def _validate_selected_sample_contents(output: Path) -> dict[str, object]:
                 "storyboard-v1.json",
                 "subtitles.srt",
                 "transcript-v1.json",
+                "word-alignment-v1.json",
             )
         ],
     }
     if receipt != expected_receipt:
         raise SelectedSampleError("selected sample review receipt changed")
     assert_no_publish_contract(receipt)
-    if not preview.is_file():
-        raise SelectedSampleError("selected sample preview is missing")
     return {
         "status": receipt["status"],
         "selected_blind_label": receipt["selected_blind_label"],
@@ -481,8 +911,21 @@ def _populate(output: Path) -> None:
         storyboard=storyboard,
         cues=cues,
     )
+    alignment = record_word_alignment_receipt(
+        DEFAULT_VOICE_PACK / "selected-02-fullscript.mp3",
+        upstream_asr_receipt_sha256=str(source["asr_receipt_sha256"]),
+    )
+    _write_json(output / "word-alignment-v1.json", alignment)
+    alignment_sha256 = sha256_file(output / "word-alignment-v1.json")
+    alignment_summary = validate_word_alignment_receipt(
+        alignment,
+        cues,
+        expected_asr_receipt_sha256=str(source["asr_receipt_sha256"]),
+    )
     _write_json(output / "storyboard-v1.json", storyboard)
-    _write_json(output / "transcript-v1.json", _expected_transcript(cues))
+    _write_json(
+        output / "transcript-v1.json", _expected_transcript(cues, alignment_sha256)
+    )
     (output / "subtitles.srt").write_text(build_srt(cues), encoding="utf-8")
     _write_json(output / "medical-review-v1.json", _expected_medical_review(gate, cues))
     _write_json(output / "evidence-receipt-v1.json", build_evidence_receipt())
@@ -498,6 +941,12 @@ def _populate(output: Path) -> None:
     )
     render = inspect_render(draft, expected_duration=SELECTED_DURATION_SECONDS)
     loudness = _measure_media_loudness(draft)
+    audio_match = verify_render_audio_match(
+        draft, DEFAULT_VOICE_PACK / "selected-02-fullscript.wav"
+    )
+    visual_match = verify_render_visual_match(
+        draft, DEFAULT_ASSET, storyboard, cues
+    )
     preview_path = output / "preview" / "critical-frame-qa.png"
     preview = build_encoded_frame_qa(
         draft, preview_path, timestamps=PREVIEW_TIMESTAMPS
@@ -521,13 +970,21 @@ def _populate(output: Path) -> None:
             "ai_disclosure": AI_DISCLOSURE,
             "target_account_voice_copied_or_cloned": False,
             "audio_time_stretching_used": False,
+            "final_render_match": audio_match,
         },
         "visual": {
             "asset_sha256": ASSET_SHA256,
             "original_project_visual_reused": True,
             "target_account_media_used": False,
+            "on_frame_ai_voice_disclosure": "AI配音",
+            "final_render_match": visual_match,
             "canvas": [1080, 1920],
             "fps": 24,
+        },
+        "alignment": {
+            "path": "word-alignment-v1.json",
+            "sha256": alignment_sha256,
+            **alignment_summary,
         },
         "medical_review": medical_review,
         "render": {**render, **loudness, "path": "render/draft.mp4"},
@@ -551,6 +1008,7 @@ def _populate(output: Path) -> None:
                 "storyboard-v1.json",
                 "subtitles.srt",
                 "transcript-v1.json",
+                "word-alignment-v1.json",
             )
         ],
     }

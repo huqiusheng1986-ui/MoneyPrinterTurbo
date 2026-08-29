@@ -2,7 +2,10 @@
   "alignment": {
     "machine_check_only": true,
     "method": "offline faster-whisper word timestamps grouped into safe subtitle lines",
-    "model": "Systran/faster-whisper-small"
+    "model": "Systran/faster-whisper-small",
+    "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "receipt_path": "word-alignment-v1.json",
+    "receipt_sha256": "84eaefa1a6b455b9e894e67234e9566b8f747bd3a012080d044fa95924d29212"
   },
   "cues": [
     {

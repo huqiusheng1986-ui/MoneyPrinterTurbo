@@ -1,0 +1,986 @@
+{
+  "cue_groups": [
+    {
+      "cue_sequence": 1,
+      "end_seconds": 1.38,
+      "start_seconds": 0.0,
+      "text": "你是不是也有过这种时候",
+      "word_end_index": 7,
+      "word_start_index": 0
+    },
+    {
+      "cue_sequence": 2,
+      "end_seconds": 4.78,
+      "start_seconds": 2.16,
+      "text": "中午饭刚吃完，眼皮就开始打架",
+      "word_end_index": 19,
+      "word_start_index": 8
+    },
+    {
+      "cue_sequence": 3,
+      "end_seconds": 7.26,
+      "start_seconds": 5.86,
+      "text": "很多人第一反应就是",
+      "word_end_index": 25,
+      "word_start_index": 20
+    },
+    {
+      "cue_sequence": 4,
+      "end_seconds": 9.26,
+      "start_seconds": 7.98,
+      "text": "是不是这顿饭吃错了",
+      "word_end_index": 32,
+      "word_start_index": 26
+    },
+    {
+      "cue_sequence": 5,
+      "end_seconds": 11.6,
+      "start_seconds": 10.04,
+      "text": "先别急，真不一定",
+      "word_end_index": 38,
+      "word_start_index": 33
+    },
+    {
+      "cue_sequence": 6,
+      "end_seconds": 13.84,
+      "start_seconds": 12.88,
+      "text": "昨晚没睡踏实",
+      "word_end_index": 44,
+      "word_start_index": 39
+    },
+    {
+      "cue_sequence": 7,
+      "end_seconds": 15.1,
+      "start_seconds": 14.18,
+      "text": "上午又一直坐着",
+      "word_end_index": 50,
+      "word_start_index": 45
+    },
+    {
+      "cue_sequence": 8,
+      "end_seconds": 18.3,
+      "start_seconds": 16.0,
+      "text": "人到了中午，本来就容易没精神",
+      "word_end_index": 61,
+      "word_start_index": 51
+    },
+    {
+      "cue_sequence": 9,
+      "end_seconds": 21.54,
+      "start_seconds": 19.62,
+      "text": "所以，先别急着给自己下结论",
+      "word_end_index": 71,
+      "word_start_index": 62
+    },
+    {
+      "cue_sequence": 10,
+      "end_seconds": 23.38,
+      "start_seconds": 22.36,
+      "text": "连续记上三天",
+      "word_end_index": 77,
+      "word_start_index": 72
+    },
+    {
+      "cue_sequence": 11,
+      "end_seconds": 24.72,
+      "start_seconds": 23.92,
+      "text": "昨晚睡得怎么样",
+      "word_end_index": 82,
+      "word_start_index": 78
+    },
+    {
+      "cue_sequence": 12,
+      "end_seconds": 25.74,
+      "start_seconds": 25.26,
+      "text": "吃了什么",
+      "word_end_index": 85,
+      "word_start_index": 83
+    },
+    {
+      "cue_sequence": 13,
+      "end_seconds": 26.76,
+      "start_seconds": 26.14,
+      "text": "上午动没动",
+      "word_end_index": 90,
+      "word_start_index": 86
+    },
+    {
+      "cue_sequence": 14,
+      "end_seconds": 29.74,
+      "start_seconds": 28.14,
+      "text": "把这几件事放在一起看",
+      "word_end_index": 99,
+      "word_start_index": 91
+    },
+    {
+      "cue_sequence": 15,
+      "end_seconds": 31.56,
+      "start_seconds": 30.2,
+      "text": "通常更容易找到线索",
+      "word_end_index": 107,
+      "word_start_index": 100
+    },
+    {
+      "cue_sequence": 16,
+      "end_seconds": 33.64,
+      "start_seconds": 32.28,
+      "text": "如果白天总是犯困",
+      "word_end_index": 114,
+      "word_start_index": 108
+    },
+    {
+      "cue_sequence": 17,
+      "end_seconds": 34.68,
+      "start_seconds": 34.02,
+      "text": "原因不清楚",
+      "word_end_index": 117,
+      "word_start_index": 115
+    },
+    {
+      "cue_sequence": 18,
+      "end_seconds": 36.5,
+      "start_seconds": 35.32,
+      "text": "或者已经影响生活",
+      "word_end_index": 122,
+      "word_start_index": 118
+    },
+    {
+      "cue_sequence": 19,
+      "end_seconds": 39.1,
+      "start_seconds": 37.08,
+      "text": "最好咨询医生或医疗专业人员",
+      "word_end_index": 135,
+      "word_start_index": 123
+    }
+  ],
+  "model": {
+    "id": "Systran/faster-whisper-small",
+    "revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "word_timestamps": true
+  },
+  "runtime_versions": {
+    "ctranslate2": "4.7.1",
+    "faster-whisper": "1.1.0"
+  },
+  "schema": "benchmark-qwen3-selected-word-alignment-v1",
+  "source_mp3_sha256": "3144508242f92072eb3565a2a0e900bfbd3dc2d8a12da6adbb2a806d4a3fc436",
+  "upstream_asr_receipt_sha256": "f16499f24c9a819b445050943189529e97609d338087dc2c0b66c47bfb806aff",
+  "words": [
+    {
+      "end_seconds": 0.12,
+      "index": 0,
+      "start_seconds": 0.0,
+      "text": "你"
+    },
+    {
+      "end_seconds": 0.34,
+      "index": 1,
+      "start_seconds": 0.12,
+      "text": "是不是"
+    },
+    {
+      "end_seconds": 0.58,
+      "index": 2,
+      "start_seconds": 0.34,
+      "text": "也"
+    },
+    {
+      "end_seconds": 0.7,
+      "index": 3,
+      "start_seconds": 0.58,
+      "text": "有"
+    },
+    {
+      "end_seconds": 0.82,
+      "index": 4,
+      "start_seconds": 0.7,
+      "text": "过"
+    },
+    {
+      "end_seconds": 0.96,
+      "index": 5,
+      "start_seconds": 0.82,
+      "text": "这"
+    },
+    {
+      "end_seconds": 1.08,
+      "index": 6,
+      "start_seconds": 0.96,
+      "text": "种"
+    },
+    {
+      "end_seconds": 1.38,
+      "index": 7,
+      "start_seconds": 1.08,
+      "text": "时候,"
+    },
+    {
+      "end_seconds": 2.3,
+      "index": 8,
+      "start_seconds": 2.16,
+      "text": "中"
+    },
+    {
+      "end_seconds": 2.42,
+      "index": 9,
+      "start_seconds": 2.3,
+      "text": "午"
+    },
+    {
+      "end_seconds": 2.58,
+      "index": 10,
+      "start_seconds": 2.42,
+      "text": "饭"
+    },
+    {
+      "end_seconds": 2.68,
+      "index": 11,
+      "start_seconds": 2.58,
+      "text": "刚"
+    },
+    {
+      "end_seconds": 2.92,
+      "index": 12,
+      "start_seconds": 2.68,
+      "text": "吃"
+    },
+    {
+      "end_seconds": 3.14,
+      "index": 13,
+      "start_seconds": 2.92,
+      "text": "完,"
+    },
+    {
+      "end_seconds": 3.92,
+      "index": 14,
+      "start_seconds": 3.82,
+      "text": "眼"
+    },
+    {
+      "end_seconds": 4.06,
+      "index": 15,
+      "start_seconds": 3.92,
+      "text": "皮"
+    },
+    {
+      "end_seconds": 4.2,
+      "index": 16,
+      "start_seconds": 4.06,
+      "text": "就"
+    },
+    {
+      "end_seconds": 4.38,
+      "index": 17,
+      "start_seconds": 4.2,
+      "text": "开始"
+    },
+    {
+      "end_seconds": 4.6,
+      "index": 18,
+      "start_seconds": 4.38,
+      "text": "打"
+    },
+    {
+      "end_seconds": 4.78,
+      "index": 19,
+      "start_seconds": 4.6,
+      "text": "架。"
+    },
+    {
+      "end_seconds": 6.18,
+      "index": 20,
+      "start_seconds": 5.86,
+      "text": "很多"
+    },
+    {
+      "end_seconds": 6.36,
+      "index": 21,
+      "start_seconds": 6.18,
+      "text": "人"
+    },
+    {
+      "end_seconds": 6.56,
+      "index": 22,
+      "start_seconds": 6.36,
+      "text": "第一"
+    },
+    {
+      "end_seconds": 6.78,
+      "index": 23,
+      "start_seconds": 6.56,
+      "text": "反"
+    },
+    {
+      "end_seconds": 6.92,
+      "index": 24,
+      "start_seconds": 6.78,
+      "text": "应"
+    },
+    {
+      "end_seconds": 7.26,
+      "index": 25,
+      "start_seconds": 6.92,
+      "text": "就是,"
+    },
+    {
+      "end_seconds": 8.22,
+      "index": 26,
+      "start_seconds": 7.98,
+      "text": "是不是"
+    },
+    {
+      "end_seconds": 8.5,
+      "index": 27,
+      "start_seconds": 8.22,
+      "text": "这"
+    },
+    {
+      "end_seconds": 8.6,
+      "index": 28,
+      "start_seconds": 8.5,
+      "text": "顿"
+    },
+    {
+      "end_seconds": 8.76,
+      "index": 29,
+      "start_seconds": 8.6,
+      "text": "饭"
+    },
+    {
+      "end_seconds": 8.92,
+      "index": 30,
+      "start_seconds": 8.76,
+      "text": "吃"
+    },
+    {
+      "end_seconds": 9.1,
+      "index": 31,
+      "start_seconds": 8.92,
+      "text": "错"
+    },
+    {
+      "end_seconds": 9.26,
+      "index": 32,
+      "start_seconds": 9.1,
+      "text": "了,"
+    },
+    {
+      "end_seconds": 10.18,
+      "index": 33,
+      "start_seconds": 10.04,
+      "text": "先"
+    },
+    {
+      "end_seconds": 10.28,
+      "index": 34,
+      "start_seconds": 10.18,
+      "text": "别"
+    },
+    {
+      "end_seconds": 10.46,
+      "index": 35,
+      "start_seconds": 10.28,
+      "text": "急,"
+    },
+    {
+      "end_seconds": 11.24,
+      "index": 36,
+      "start_seconds": 11.06,
+      "text": "真"
+    },
+    {
+      "end_seconds": 11.36,
+      "index": 37,
+      "start_seconds": 11.24,
+      "text": "不"
+    },
+    {
+      "end_seconds": 11.6,
+      "index": 38,
+      "start_seconds": 11.36,
+      "text": "一定。"
+    },
+    {
+      "end_seconds": 13.04,
+      "index": 39,
+      "start_seconds": 12.88,
+      "text": "昨"
+    },
+    {
+      "end_seconds": 13.18,
+      "index": 40,
+      "start_seconds": 13.04,
+      "text": "晚"
+    },
+    {
+      "end_seconds": 13.3,
+      "index": 41,
+      "start_seconds": 13.18,
+      "text": "没"
+    },
+    {
+      "end_seconds": 13.42,
+      "index": 42,
+      "start_seconds": 13.3,
+      "text": "睡"
+    },
+    {
+      "end_seconds": 13.64,
+      "index": 43,
+      "start_seconds": 13.42,
+      "text": "踏"
+    },
+    {
+      "end_seconds": 13.84,
+      "index": 44,
+      "start_seconds": 13.64,
+      "text": "实,"
+    },
+    {
+      "end_seconds": 14.28,
+      "index": 45,
+      "start_seconds": 14.18,
+      "text": "上"
+    },
+    {
+      "end_seconds": 14.4,
+      "index": 46,
+      "start_seconds": 14.28,
+      "text": "午"
+    },
+    {
+      "end_seconds": 14.5,
+      "index": 47,
+      "start_seconds": 14.4,
+      "text": "又"
+    },
+    {
+      "end_seconds": 14.68,
+      "index": 48,
+      "start_seconds": 14.5,
+      "text": "一直"
+    },
+    {
+      "end_seconds": 14.92,
+      "index": 49,
+      "start_seconds": 14.68,
+      "text": "坐"
+    },
+    {
+      "end_seconds": 15.1,
+      "index": 50,
+      "start_seconds": 14.92,
+      "text": "着。"
+    },
+    {
+      "end_seconds": 16.14,
+      "index": 51,
+      "start_seconds": 16.0,
+      "text": "人"
+    },
+    {
+      "end_seconds": 16.3,
+      "index": 52,
+      "start_seconds": 16.14,
+      "text": "到了"
+    },
+    {
+      "end_seconds": 16.56,
+      "index": 53,
+      "start_seconds": 16.3,
+      "text": "中"
+    },
+    {
+      "end_seconds": 16.78,
+      "index": 54,
+      "start_seconds": 16.56,
+      "text": "午,"
+    },
+    {
+      "end_seconds": 17.34,
+      "index": 55,
+      "start_seconds": 17.22,
+      "text": "本"
+    },
+    {
+      "end_seconds": 17.48,
+      "index": 56,
+      "start_seconds": 17.34,
+      "text": "来"
+    },
+    {
+      "end_seconds": 17.6,
+      "index": 57,
+      "start_seconds": 17.48,
+      "text": "就"
+    },
+    {
+      "end_seconds": 17.78,
+      "index": 58,
+      "start_seconds": 17.6,
+      "text": "容易"
+    },
+    {
+      "end_seconds": 17.98,
+      "index": 59,
+      "start_seconds": 17.78,
+      "text": "没"
+    },
+    {
+      "end_seconds": 18.14,
+      "index": 60,
+      "start_seconds": 17.98,
+      "text": "精"
+    },
+    {
+      "end_seconds": 18.3,
+      "index": 61,
+      "start_seconds": 18.14,
+      "text": "神。"
+    },
+    {
+      "end_seconds": 19.94,
+      "index": 62,
+      "start_seconds": 19.62,
+      "text": "所以,"
+    },
+    {
+      "end_seconds": 20.26,
+      "index": 63,
+      "start_seconds": 19.94,
+      "text": "先"
+    },
+    {
+      "end_seconds": 20.4,
+      "index": 64,
+      "start_seconds": 20.26,
+      "text": "别"
+    },
+    {
+      "end_seconds": 20.56,
+      "index": 65,
+      "start_seconds": 20.4,
+      "text": "急"
+    },
+    {
+      "end_seconds": 20.68,
+      "index": 66,
+      "start_seconds": 20.56,
+      "text": "着"
+    },
+    {
+      "end_seconds": 20.8,
+      "index": 67,
+      "start_seconds": 20.68,
+      "text": "给"
+    },
+    {
+      "end_seconds": 20.98,
+      "index": 68,
+      "start_seconds": 20.8,
+      "text": "自己"
+    },
+    {
+      "end_seconds": 21.2,
+      "index": 69,
+      "start_seconds": 20.98,
+      "text": "下"
+    },
+    {
+      "end_seconds": 21.38,
+      "index": 70,
+      "start_seconds": 21.2,
+      "text": "结"
+    },
+    {
+      "end_seconds": 21.54,
+      "index": 71,
+      "start_seconds": 21.38,
+      "text": "论。"
+    },
+    {
+      "end_seconds": 22.52,
+      "index": 72,
+      "start_seconds": 22.36,
+      "text": "连"
+    },
+    {
+      "end_seconds": 22.66,
+      "index": 73,
+      "start_seconds": 22.52,
+      "text": "续"
+    },
+    {
+      "end_seconds": 22.8,
+      "index": 74,
+      "start_seconds": 22.66,
+      "text": "记"
+    },
+    {
+      "end_seconds": 22.96,
+      "index": 75,
+      "start_seconds": 22.8,
+      "text": "上"
+    },
+    {
+      "end_seconds": 23.12,
+      "index": 76,
+      "start_seconds": 22.96,
+      "text": "三"
+    },
+    {
+      "end_seconds": 23.38,
+      "index": 77,
+      "start_seconds": 23.12,
+      "text": "天,"
+    },
+    {
+      "end_seconds": 24.04,
+      "index": 78,
+      "start_seconds": 23.92,
+      "text": "昨"
+    },
+    {
+      "end_seconds": 24.2,
+      "index": 79,
+      "start_seconds": 24.04,
+      "text": "晚"
+    },
+    {
+      "end_seconds": 24.32,
+      "index": 80,
+      "start_seconds": 24.2,
+      "text": "睡"
+    },
+    {
+      "end_seconds": 24.42,
+      "index": 81,
+      "start_seconds": 24.32,
+      "text": "得"
+    },
+    {
+      "end_seconds": 24.72,
+      "index": 82,
+      "start_seconds": 24.42,
+      "text": "怎么样,"
+    },
+    {
+      "end_seconds": 25.42,
+      "index": 83,
+      "start_seconds": 25.26,
+      "text": "吃"
+    },
+    {
+      "end_seconds": 25.54,
+      "index": 84,
+      "start_seconds": 25.42,
+      "text": "了"
+    },
+    {
+      "end_seconds": 25.74,
+      "index": 85,
+      "start_seconds": 25.54,
+      "text": "什么,"
+    },
+    {
+      "end_seconds": 26.24,
+      "index": 86,
+      "start_seconds": 26.14,
+      "text": "上"
+    },
+    {
+      "end_seconds": 26.36,
+      "index": 87,
+      "start_seconds": 26.24,
+      "text": "午"
+    },
+    {
+      "end_seconds": 26.46,
+      "index": 88,
+      "start_seconds": 26.36,
+      "text": "动"
+    },
+    {
+      "end_seconds": 26.6,
+      "index": 89,
+      "start_seconds": 26.46,
+      "text": "没"
+    },
+    {
+      "end_seconds": 26.76,
+      "index": 90,
+      "start_seconds": 26.6,
+      "text": "动。"
+    },
+    {
+      "end_seconds": 28.46,
+      "index": 91,
+      "start_seconds": 28.14,
+      "text": "把"
+    },
+    {
+      "end_seconds": 28.62,
+      "index": 92,
+      "start_seconds": 28.46,
+      "text": "这"
+    },
+    {
+      "end_seconds": 28.74,
+      "index": 93,
+      "start_seconds": 28.62,
+      "text": "几"
+    },
+    {
+      "end_seconds": 28.86,
+      "index": 94,
+      "start_seconds": 28.74,
+      "text": "件"
+    },
+    {
+      "end_seconds": 28.98,
+      "index": 95,
+      "start_seconds": 28.86,
+      "text": "事"
+    },
+    {
+      "end_seconds": 29.12,
+      "index": 96,
+      "start_seconds": 28.98,
+      "text": "放"
+    },
+    {
+      "end_seconds": 29.26,
+      "index": 97,
+      "start_seconds": 29.12,
+      "text": "在"
+    },
+    {
+      "end_seconds": 29.44,
+      "index": 98,
+      "start_seconds": 29.26,
+      "text": "一起"
+    },
+    {
+      "end_seconds": 29.74,
+      "index": 99,
+      "start_seconds": 29.44,
+      "text": "看,"
+    },
+    {
+      "end_seconds": 30.38,
+      "index": 100,
+      "start_seconds": 30.2,
+      "text": "通"
+    },
+    {
+      "end_seconds": 30.54,
+      "index": 101,
+      "start_seconds": 30.38,
+      "text": "常"
+    },
+    {
+      "end_seconds": 30.68,
+      "index": 102,
+      "start_seconds": 30.54,
+      "text": "更"
+    },
+    {
+      "end_seconds": 30.9,
+      "index": 103,
+      "start_seconds": 30.68,
+      "text": "容易"
+    },
+    {
+      "end_seconds": 31.08,
+      "index": 104,
+      "start_seconds": 30.9,
+      "text": "找"
+    },
+    {
+      "end_seconds": 31.2,
+      "index": 105,
+      "start_seconds": 31.08,
+      "text": "到"
+    },
+    {
+      "end_seconds": 31.36,
+      "index": 106,
+      "start_seconds": 31.2,
+      "text": "线"
+    },
+    {
+      "end_seconds": 31.56,
+      "index": 107,
+      "start_seconds": 31.36,
+      "text": "索。"
+    },
+    {
+      "end_seconds": 32.6,
+      "index": 108,
+      "start_seconds": 32.28,
+      "text": "如果"
+    },
+    {
+      "end_seconds": 32.82,
+      "index": 109,
+      "start_seconds": 32.6,
+      "text": "白"
+    },
+    {
+      "end_seconds": 33.0,
+      "index": 110,
+      "start_seconds": 32.82,
+      "text": "天"
+    },
+    {
+      "end_seconds": 33.12,
+      "index": 111,
+      "start_seconds": 33.0,
+      "text": "总"
+    },
+    {
+      "end_seconds": 33.26,
+      "index": 112,
+      "start_seconds": 33.12,
+      "text": "是"
+    },
+    {
+      "end_seconds": 33.42,
+      "index": 113,
+      "start_seconds": 33.26,
+      "text": "犯"
+    },
+    {
+      "end_seconds": 33.64,
+      "index": 114,
+      "start_seconds": 33.42,
+      "text": "困,"
+    },
+    {
+      "end_seconds": 34.14,
+      "index": 115,
+      "start_seconds": 34.02,
+      "text": "原因"
+    },
+    {
+      "end_seconds": 34.34,
+      "index": 116,
+      "start_seconds": 34.14,
+      "text": "不"
+    },
+    {
+      "end_seconds": 34.68,
+      "index": 117,
+      "start_seconds": 34.34,
+      "text": "清楚,"
+    },
+    {
+      "end_seconds": 35.52,
+      "index": 118,
+      "start_seconds": 35.32,
+      "text": "或者"
+    },
+    {
+      "end_seconds": 35.8,
+      "index": 119,
+      "start_seconds": 35.52,
+      "text": "已经"
+    },
+    {
+      "end_seconds": 35.98,
+      "index": 120,
+      "start_seconds": 35.8,
+      "text": "影"
+    },
+    {
+      "end_seconds": 36.12,
+      "index": 121,
+      "start_seconds": 35.98,
+      "text": "响"
+    },
+    {
+      "end_seconds": 36.5,
+      "index": 122,
+      "start_seconds": 36.12,
+      "text": "生活,"
+    },
+    {
+      "end_seconds": 37.26,
+      "index": 123,
+      "start_seconds": 37.08,
+      "text": "最"
+    },
+    {
+      "end_seconds": 37.42,
+      "index": 124,
+      "start_seconds": 37.26,
+      "text": "好"
+    },
+    {
+      "end_seconds": 37.58,
+      "index": 125,
+      "start_seconds": 37.42,
+      "text": "咨"
+    },
+    {
+      "end_seconds": 37.74,
+      "index": 126,
+      "start_seconds": 37.58,
+      "text": "询"
+    },
+    {
+      "end_seconds": 37.9,
+      "index": 127,
+      "start_seconds": 37.74,
+      "text": "医"
+    },
+    {
+      "end_seconds": 38.1,
+      "index": 128,
+      "start_seconds": 37.9,
+      "text": "生"
+    },
+    {
+      "end_seconds": 38.22,
+      "index": 129,
+      "start_seconds": 38.1,
+      "text": "或"
+    },
+    {
+      "end_seconds": 38.4,
+      "index": 130,
+      "start_seconds": 38.22,
+      "text": "医"
+    },
+    {
+      "end_seconds": 38.52,
+      "index": 131,
+      "start_seconds": 38.4,
+      "text": "疗"
+    },
+    {
+      "end_seconds": 38.66,
+      "index": 132,
+      "start_seconds": 38.52,
+      "text": "专"
+    },
+    {
+      "end_seconds": 38.8,
+      "index": 133,
+      "start_seconds": 38.66,
+      "text": "业"
+    },
+    {
+      "end_seconds": 38.94,
+      "index": 134,
+      "start_seconds": 38.8,
+      "text": "人"
+    },
+    {
+      "end_seconds": 39.1,
+      "index": 135,
+      "start_seconds": 38.94,
+      "text": "员。"
+    }
+  ]
+}

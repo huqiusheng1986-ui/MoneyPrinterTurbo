@@ -1,4 +1,10 @@
 {
+  "alignment": {
+    "cue_count": 19,
+    "path": "word-alignment-v1.json",
+    "sha256": "84eaefa1a6b455b9e894e67234e9566b8f747bd3a012080d044fa95924d29212",
+    "word_count": 136
+  },
   "artifacts": [
     {
       "bytes": 44,
@@ -13,22 +19,22 @@
     {
       "bytes": 559,
       "path": "medical-review-v1.json",
-      "sha256": "8a597e6a3e48dabce0ba93fd10e00e0f950fc71babfb942f6b8e2b627532f3d5"
+      "sha256": "ba746ecdce3ad369a978bf39ded2f0f4470021581629e15d60642bae20efffe6"
     },
     {
-      "bytes": 650893,
+      "bytes": 652902,
       "path": "preview/critical-frame-qa.png",
-      "sha256": "217f065517d9124607dd9062f7a79856bfb069c0e9ae64a7d9d38e37f52f1268"
+      "sha256": "a9275542e96dbedbccd8f782e7fe0199cef57ec9625e7dd0f185f3b03b1a056f"
     },
     {
-      "bytes": 5286259,
+      "bytes": 5291731,
       "path": "render/draft.mp4",
-      "sha256": "0c00083fa4ba6eb22e6dad68361205c812b7a18c3f970711b8771cf9fed9d578"
+      "sha256": "3c298b0b54bb8866ad469d32e8f130e6a3df465657597adbd9c6699fc7e233c9"
     },
     {
-      "bytes": 2893,
+      "bytes": 2931,
       "path": "storyboard-v1.json",
-      "sha256": "cb7675f0f24c1b597d5cec99308c3d0b60efef995194df11a4e95d35df5bd60b"
+      "sha256": "5c9bbc7f834c254346558ccfe4caee5e46cbcc5ea48589ad572b4e2ebc753722"
     },
     {
       "bytes": 1228,
@@ -36,9 +42,14 @@
       "sha256": "3e058c5f447f92a249d22c32bd3ba1e84052bb29dd5cf39750f4486fa2d7f965"
     },
     {
-      "bytes": 3709,
+      "bytes": 3914,
       "path": "transcript-v1.json",
-      "sha256": "4751f0022ffbf751f96f06cb775031f2e831ffb15ca24b38581d0e53f567a2ba"
+      "sha256": "8e5e5ce7d3fb471eee98276b51be3d4ffc8ef0b5eca60860d56914723b881435"
+    },
+    {
+      "bytes": 20236,
+      "path": "word-alignment-v1.json",
+      "sha256": "84eaefa1a6b455b9e894e67234e9566b8f747bd3a012080d044fa95924d29212"
     }
   ],
   "distribution_capability_absent": true,
@@ -46,7 +57,7 @@
   "medical_review": {
     "classification": "green",
     "medical_escalation_is_spoken": true,
-    "production_text_sha256": "32079f88634aca192390ddb353e44f22844b2d7cb23b82c6a670fd8071319a5f",
+    "production_text_sha256": "9635c9da87d4506d918e84a7d0ac66c0faddb91db9357391ceeb0154a851c275",
     "reviewer": "胡秋生",
     "schema": "benchmark-selected-voice-medical-review-v1",
     "scope": "general wellness observation; not diagnosis or treatment",
@@ -55,10 +66,10 @@
     "status": "approved_for_draft_production"
   },
   "preview": {
-    "bytes": 650893,
+    "bytes": 652902,
     "height": 640,
     "path": "preview/critical-frame-qa.png",
-    "sha256": "217f065517d9124607dd9062f7a79856bfb069c0e9ae64a7d9d38e37f52f1268",
+    "sha256": "a9275542e96dbedbccd8f782e7fe0199cef57ec9625e7dd0f185f3b03b1a056f",
     "source": "decoded_final_mp4",
     "timestamps_seconds": [
       10.8,
@@ -69,7 +80,7 @@
   },
   "render": {
     "audio_codec": "aac",
-    "bytes": 5286259,
+    "bytes": 5291731,
     "channels": 1,
     "duration_seconds": 39.291667,
     "fps": 24.0,
@@ -79,7 +90,7 @@
     "path": "render/draft.mp4",
     "pixel_format": "yuv420p",
     "sample_rate": 48000,
-    "sha256": "0c00083fa4ba6eb22e6dad68361205c812b7a18c3f970711b8771cf9fed9d578",
+    "sha256": "3c298b0b54bb8866ad469d32e8f130e6a3df465657597adbd9c6699fc7e233c9",
     "true_peak_dbtp": -1.89,
     "video_codec": "h264",
     "width": 1080
@@ -99,13 +110,51 @@
       1080,
       1920
     ],
+    "final_render_match": {
+      "algorithm": "decoded-rgb-hook-final-correlation-v1",
+      "decoded_size": [
+        540,
+        960
+      ],
+      "frames": [
+        {
+          "correlation": 0.99932068,
+          "cue_sequence": 1,
+          "expected_rgb_sha256": "f8f142370848a420538542ca6a89e1147d8f0f23bc10f68a5773247d98a6096c",
+          "maximum_mean_absolute_error": 4.0,
+          "mean_absolute_error": 1.985848,
+          "minimum_correlation": 0.995,
+          "timestamp_seconds": 0.5
+        },
+        {
+          "correlation": 0.99906517,
+          "cue_sequence": 19,
+          "expected_rgb_sha256": "3d6e632358d9177a071be4c2039151e2e0333224b59c19e11806f3e6da8297e3",
+          "maximum_mean_absolute_error": 4.0,
+          "mean_absolute_error": 2.015992,
+          "minimum_correlation": 0.995,
+          "timestamp_seconds": 38.0
+        }
+      ]
+    },
     "fps": 24,
+    "on_frame_ai_voice_disclosure": "AI配音",
     "original_project_visual_reused": true,
     "target_account_media_used": false
   },
   "voice": {
     "ai_disclosure": "本视频使用人工智能合成配音。",
     "audio_time_stretching_used": false,
+    "final_render_match": {
+      "algorithm": "pcm-f32le-48k-mono-normalized-correlation-v1",
+      "approved_wav_sha256": "73d7ff6c56f8f7550420bd1c57da64a914df88c7ffdac0ab1cb2e4007ec85f75",
+      "compared_samples": 1885440,
+      "correlation": 0.99951825,
+      "duration_delta_seconds": 0.0,
+      "maximum_duration_delta_seconds": 0.03,
+      "minimum_correlation": 0.999,
+      "sample_rate_hz": 48000
+    },
     "provider": "Qwen3-TTS VoiceDesign",
     "synthetic_voice": true,
     "target_account_voice_copied_or_cloned": false

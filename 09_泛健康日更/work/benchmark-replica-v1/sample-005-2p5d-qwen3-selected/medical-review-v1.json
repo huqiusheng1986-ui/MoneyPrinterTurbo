@@ -1,7 +1,7 @@
 {
   "classification": "green",
   "medical_escalation_is_spoken": true,
-  "production_text_sha256": "32079f88634aca192390ddb353e44f22844b2d7cb23b82c6a670fd8071319a5f",
+  "production_text_sha256": "9635c9da87d4506d918e84a7d0ac66c0faddb91db9357391ceeb0154a851c275",
   "reviewer": "胡秋生",
   "schema": "benchmark-selected-voice-medical-review-v1",
   "scope": "general wellness observation; not diagnosis or treatment",

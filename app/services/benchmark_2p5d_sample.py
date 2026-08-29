@@ -1187,7 +1187,7 @@ def _draw_typography(
         draw.text((270, 838), text, font=font, fill="#FFFFFF", anchor="mm")
     draw.text(
         (270, 920),
-        _RENDERED_FIXED_COPY["watermark"],
+        _watermark_text(storyboard),
         font=_font(13),
         fill=(255, 255, 255, 220),
         anchor="mm",
@@ -1202,6 +1202,16 @@ def _draw_typography(
         (round(panel_motion["dx"]), round(panel_motion["dy"])),
     )
     return Image.alpha_composite(frame, moved_overlay)
+
+
+def _watermark_text(storyboard: Mapping[str, object]) -> str:
+    """Return the stable footer, with an explicit AI-voice marker when requested."""
+    disclosure = storyboard.get("ai_voice_disclosure")
+    if disclosure is None:
+        return _RENDERED_FIXED_COPY["watermark"]
+    if disclosure != "AI配音":
+        raise Sample2p5dError("AI voice disclosure is invalid")
+    return f"{_RENDERED_FIXED_COPY['watermark']} · {disclosure}"
 
 
 def _render_frame(
